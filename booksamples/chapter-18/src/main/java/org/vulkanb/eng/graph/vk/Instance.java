@@ -51,7 +51,7 @@ public class Instance {
             }
             Logger.debug("Validation: {}", supportsValidation);
 
-            // Set required  layers
+            // Set required layers
             PointerBuffer requiredLayers = null;
             if (supportsValidation) {
                 requiredLayers = stack.mallocPointer(numValidationLayers);
@@ -100,7 +100,7 @@ public class Instance {
                     .ppEnabledLayerNames(requiredLayers)
                     .ppEnabledExtensionNames(requiredExtensions);
             if (usePortability) {
-                instanceInfo.flags(0x00000001); // VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR
+                instanceInfo.flags(KHRPortabilityEnumeration.VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR);
             }
 
             PointerBuffer pInstance = stack.mallocPointer(1);

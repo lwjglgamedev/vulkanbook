@@ -100,7 +100,7 @@ public class VkUtils {
     public static List<CheckPoint> dumpCheckPoints(Queue queue) {
         List<CheckPoint> result = new ArrayList<>();
 
-        try (MemoryStack stack = MemoryStack.stackPush()) {
+        try (var stack = MemoryStack.stackPush()) {
             var count = stack.callocInt(1);
             vkGetQueueCheckpointDataNV(queue.getVkQueue(), count, null);
             int numCheckPoints = count.get(0);

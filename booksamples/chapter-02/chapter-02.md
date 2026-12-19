@@ -27,7 +27,7 @@ public class Instance {
     ...
     public Instance(boolean validate) {
         LOGGER.debug("Creating Vulkan instance");
-        try (MemoryStack stack = MemoryStack.stackPush()) {
+        try (var stack = MemoryStack.stackPush()) {
             ...
         }
         ...
@@ -192,7 +192,7 @@ Let's move out of the constructor code and check the contents of the `getSupport
 public class Instance {
     ...
     private List<String> getSupportedValidationLayers() {
-    	try (MemoryStack stack = MemoryStack.stackPush()) {
+    	try (var stack = MemoryStack.stackPush()) {
 			IntBuffer numLayersArr = stack.callocInt(1);
 			vkEnumerateInstanceLayerProperties(numLayersArr, null);
 			int numLayers = numLayersArr.get(0);
@@ -218,7 +218,7 @@ The next fragment shows how we do retrieve these properties to get their name an
 public class Instance {
     ...
     private List<String> getSupportedValidationLayers() {
-    	try (MemoryStack stack = MemoryStack.stackPush()) {
+    	try (var stack = MemoryStack.stackPush()) {
         ...
 			VkLayerProperties.Buffer propsBuf = VkLayerProperties.calloc(numLayers, stack);
 			vkEnumerateInstanceLayerProperties(numLayersArr, propsBuf);
@@ -242,7 +242,7 @@ Once we have the supported layers, we need to select which ones we want to activ
 public class Instance {
     ...
     private List<String> getSupportedValidationLayers() {
-    	try (MemoryStack stack = MemoryStack.stackPush()) {
+    	try (var stack = MemoryStack.stackPush()) {
         ...
 			List<String> layersToUse = new ArrayList<>();
 
@@ -287,7 +287,7 @@ public class Instance {
     ...
     public Instance(boolean validate) {
         ...
-            // Set required  layers
+            // Set required layers
             PointerBuffer requiredLayers = null;
             if (supportsValidation) {
                 requiredLayers = stack.mallocPointer(numValidationLayers);
@@ -309,7 +309,7 @@ public class Instance {
     ...
     private Set<String> getInstanceExtensions() {
         Set<String> instanceExtensions = new HashSet<>();
-        try (MemoryStack stack = MemoryStack.stackPush()) {
+        try (var stack = MemoryStack.stackPush()) {
             IntBuffer numExtensionsBuf = stack.callocInt(1);
             vkEnumerateInstanceExtensionProperties((String) null, numExtensionsBuf, null);
             int numExtensions = numExtensionsBuf.get(0);
@@ -505,7 +505,7 @@ public class Instance {
                     .ppEnabledLayerNames(requiredLayers)
                     .ppEnabledExtensionNames(requiredExtensions);
             if (usePortability) {
-                instanceInfo.flags(0x00000001); // VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR
+                instanceInfo.flags(KHRPortabilityEnumeration.VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR);
             }
 
             PointerBuffer pInstance = stack.mallocPointer(1);
