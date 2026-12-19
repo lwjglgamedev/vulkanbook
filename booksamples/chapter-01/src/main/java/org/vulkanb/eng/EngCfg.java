@@ -11,8 +11,8 @@ public class EngCfg {
     private static EngCfg instance;
     private int ups;
 
+    // Singleton
     private EngCfg() {
-        // Singleton
         var props = new Properties();
 
         try (InputStream stream = EngCfg.class.getResourceAsStream("/" + FILENAME)) {

@@ -15,8 +15,8 @@ public class EngCfg {
     private boolean vSync;
     private boolean vkValidate;
 
+    // Singleton
     private EngCfg() {
-        // Singleton
         var props = new Properties();
 
         try (InputStream stream = EngCfg.class.getResourceAsStream("/" + FILENAME)) {

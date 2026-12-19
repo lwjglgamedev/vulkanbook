@@ -1,8 +1,6 @@
 package org.vulkanb.eng.graph;
 
 import org.vulkanb.eng.EngCtx;
-import org.vulkanb.eng.wnd.Window;
-import org.vulkanb.eng.scene.Scene;
 
 public class Render {
 

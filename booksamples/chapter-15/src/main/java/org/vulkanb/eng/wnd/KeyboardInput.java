@@ -10,7 +10,7 @@ public class KeyboardInput implements GLFWKeyCallbackI {
 
     private final Map<Integer, Boolean> singlePressKeyMap;
     private final long windowHandle;
-    private List<GLFWKeyCallbackI> callbacks;
+    private final List<GLFWKeyCallbackI> callbacks;
 
     public KeyboardInput(long windowHandle) {
         this.windowHandle = windowHandle;

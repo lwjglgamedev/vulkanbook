@@ -21,8 +21,8 @@ public class EngCfg {
     private float zFar;
     private float zNear;
 
+    // Singleton
     private EngCfg() {
-        // Singleton
         var props = new Properties();
 
         try (InputStream stream = EngCfg.class.getResourceAsStream("/" + FILENAME)) {
