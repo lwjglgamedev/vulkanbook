@@ -44,7 +44,7 @@ the handles that will allow us to create Vulkan physical devices. After that, we
 code for that loop:
 
 ```java
-public class PhysicalDevice {
+public class PhysDevice {
     ...
     public static PhysDevice createPhysicalDevice(Instance instance, String prefDeviceName) {
         ...
@@ -87,7 +87,7 @@ Each `PhysDevice` instance will retrieve all the properties and features we need
 check for two things:
 
 - That the device supports the graphics queue family. This is done by calling the `hasGraphicsQueueFamily` method.
-- That the device is capable of presenting images to a screen. This is done by calling the `hasKHRSwapChainExtension` method.
+- That the device is capable of presenting images to a screen. This is done by calling the `supportsExtensions` method.
 
 You may be surprised that this is not part of the core API, but think that you may have GPUs that may be used just for computing or that are
 not even attached to any display (they may do off-screen rendering). So being this capability optional, we need to be sure that the selected
@@ -151,9 +151,9 @@ public class PhysDevice {
 ```
 
 It is just another static method that enumerates the available physical devices by calling the `vkEnumeratePhysicalDevices` function. This
-function receives the Vulkan instance, and an `IntBuffer` where the number of devices will be returned. As in some other cases, we use that
-call twice the first function to return the number of devices, and after that we call the same function again, after allocating a
-`PointerBuffer` to store the results, to get a list of pointers to access the data of each of them.
+function receives the Vulkan instance, and an `IntBuffer` where the number of devices will be returned. As in some other cases, we call it
+twice: the first call returns the number of devices, and the second, after allocating a `PointerBuffer` for the results,
+returns the list of device handles.
 
 Let's now review the definition of the instance attributes and methods of the `PhysDevice` class itself. Let's start with attributes.
 
@@ -302,7 +302,7 @@ public class PhysDevice {
 
 ## Queue families
 
-Since the only method lwft to show is the one named `hasGraphicsQueueFamily` it is now the moment to talk a little bit about
+Since the only method left to show is the one named `hasGraphicsQueueFamily` it is now the moment to talk a little bit about
 Vulkan queues. In Vulkan, any work is performed by submitting command buffers through specific queues. We do not command the GPU to
 immediately draw a specific shape, we submit a command to a queue which contains the instructions to perform an operation like rendering the
 vertices that are part of that shape. Commands in those queues are consumed and executed asynchronously. Devices have different types of
@@ -399,17 +399,17 @@ public class Device {
 }
 ```
 
-The Vulkan structure `VkDevice` is the one that will hold our Vulkan logical device. We will use that structure for the creation of the
-resources we will need later on. In the constructor we start the familiar `try/finally` block to allocate short-lived objects in the LWJGL
-stack and start by allocating the required extensions, which will be returned by the `createReqExtensions` method (we will see this later).
-Then we need to enable the queue families that this logical device will use. Later on, when we create queues, we will need to specify the
-queue family they belong to. If that queue family has not been enabled for the logical device we will get an error. In this case
+The Vulkan handle wrapper `VkDevice` is the one that will hold our Vulkan logical device. We will use that wrapper for the creation of the
+resources we will need later on. In the constructor we start the familiar `try-with-resources` block to allocate short-lived objects in the
+LWJGL stack and start by allocating the required extensions, which will be returned by the `createReqExtensions` method (we will see this
+later). Then we need to enable the queue families that this logical device will use. Later on, when we create queues, we will need to
+specify the queue family they belong to. If that queue family has not been enabled for the logical device we will get an error. In this case
 we will opt for enabling all the supported queue families (which is a buffer of structures that we obtained while creating the physical
 device).
 
 We basically create a `Buffer` of `VkDeviceQueueCreateInfo` structures which will hold the index of each queue family and its priority.
 The priority is a mechanism that allows us to instruct the driver to prioritize the work submitted by using the priorities assigned to each
-queue family. However, this prioritization mechanism is not mandated in the specification. Drivers are free to apply the algorithms they
+queue. However, this prioritization mechanism is not mandated in the specification. Drivers are free to apply the algorithms they
 consider in order to balance the work. Therefore, in our case we will just set priorities to a fixed value of `0.0` (which is the default
 value for the lowest priority; we simply don't care).
 
@@ -460,13 +460,12 @@ and the portability subset extension is supported, we need to enable it. Additio
 checked if it supported the KHR swapchain extension; now it is time to explicitly say that we are going to use it. In order to define
 required extensions, we create a `PointerBuffer` which will hold a list of `null`-terminated strings.
 The `getDeviceExtensions` method is similar to the one defined to get instance extensions. We just first call the
-`vkEnumerateDeviceExtensionProperties` function to get the number
-of extensions, create a `VkExtensionProperties` buffer to hold all the values and call `vkEnumerateDeviceExtensionProperties` to populate
-it. After that we just transfer all the data to a `Set` of `String`s. You will notice that we do not use the `stack` to allocate device
-extensions. Depending on your local configuration, the number of extensions can be quite large, and the memory required to allocate all
-that information can exceed the default stack size. To prevent an "Out of stack space" error, we will allocate `VkExtensionProperties` in a
-`try` `catch` block to automatically allocate and deallocate it without using LWJGL's stack.
-
+`vkEnumerateDeviceExtensionProperties` function to get the number of extensions, create a `VkExtensionProperties` buffer to hold all the
+values and call `vkEnumerateDeviceExtensionProperties` to populate it. After that we just transfer all the data to a `Set` of `String`s.
+You will notice that we do not use the `stack` to allocate device extensions. Depending on your local configuration, the number of
+extensions can be quite large, and the memory required to allocate all that information can exceed the default stack size. To prevent an
+"Out of stack space" error, we will allocate `VkExtensionProperties` in a `try-with-resources` block to automatically allocate and
+deallocate it without using LWJGL's stack.
 
 ```java
 public class Device {
@@ -518,7 +517,7 @@ public class Device {
 
 As you can see they are basically a *getter* to get the `Device` handle, a `cleanup` method to free resources plus one additional method
 named `waitIdle` which will be used later on. This method just calls the Vulkan `vkDeviceWaitIdle` function which waits for all pending
-operations on any queue for that device complete.
+operations on any queue of that device to complete.
 
 ## Surface
 
@@ -563,8 +562,8 @@ public class Surface {
         Logger.debug("Creating Vulkan surface");
         try (var stack = MemoryStack.stackPush()) {
             LongBuffer pSurface = stack.mallocLong(1);
-            GLFWVulkan.glfwCreateWindowSurface(instance.getVkInstance(), window.getHandle(),
-                    null, pSurface);
+            vkCheck(GLFWVulkan.glfwCreateWindowSurface(instance.getVkInstance(), window.getHandle(),
+                    null, pSurface), "Failed to create window surface");
             vkSurface = pSurface.get(0);
 
             surfaceCaps = VkSurfaceCapabilitiesKHR.calloc();
@@ -773,7 +772,7 @@ family has the `VK_QUEUE_GRAPHICS_BIT` flag.
 
 ## Render modifications
 
-Now that we have finished our `PhysDevice`, `Device`, `Surface` and `Queue` classes, we will instantiate them in the `VkCtx` class:
+Now that we have finished our `PhysDevice`, `Device` and `Surface`, we will instantiate them in the `VkCtx` class:
 
 ```java
 package org.vulkanb.eng.graph.vk;

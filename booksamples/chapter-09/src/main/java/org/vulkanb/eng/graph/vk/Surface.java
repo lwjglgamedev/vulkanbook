@@ -21,8 +21,8 @@ public class Surface {
         Logger.debug("Creating Vulkan surface");
         try (var stack = MemoryStack.stackPush()) {
             LongBuffer pSurface = stack.mallocLong(1);
-            GLFWVulkan.glfwCreateWindowSurface(instance.getVkInstance(), window.getHandle(),
-                    null, pSurface);
+            vkCheck(GLFWVulkan.glfwCreateWindowSurface(instance.getVkInstance(), window.getHandle(),
+                    null, pSurface), "Failed to create window surface");
             vkSurface = pSurface.get(0);
 
             surfaceCaps = VkSurfaceCapabilitiesKHR.calloc();

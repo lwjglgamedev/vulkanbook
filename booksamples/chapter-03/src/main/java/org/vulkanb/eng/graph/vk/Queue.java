@@ -5,8 +5,6 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.*;
 import org.tinylog.Logger;
 
-import java.nio.IntBuffer;
-
 import static org.lwjgl.vulkan.VK13.*;
 
 public class Queue {
