@@ -84,7 +84,7 @@ public class CmdBuffer {
     }
 
     public void reset() {
-        vkResetCommandBuffer(vkCommandBuffer, VK_COMMAND_BUFFER_RESET_RELEASE_RESOURCES_BIT);
+        vkCheck(vkResetCommandBuffer(vkCommandBuffer, VK_COMMAND_BUFFER_RESET_RELEASE_RESOURCES_BIT), "Failed to reset command buffer");
     }
 
     public void submitAndWait(VkCtx vkCtx, Queue queue) {
