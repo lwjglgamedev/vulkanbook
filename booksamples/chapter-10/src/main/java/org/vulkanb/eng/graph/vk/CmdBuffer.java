@@ -53,7 +53,7 @@ public class CmdBuffer {
                 int numColorFormats = inheritanceInfo.colorFormats.length;
                 IntBuffer pColorFormats = stack.callocInt(inheritanceInfo.colorFormats.length);
                 for (int i = 0; i < numColorFormats; i++) {
-                    pColorFormats.put(0, inheritanceInfo.colorFormats[i]);
+                    pColorFormats.put(i, inheritanceInfo.colorFormats[i]);
                 }
                 var renderingInfo = VkCommandBufferInheritanceRenderingInfo.calloc(stack)
                         .sType$Default()
@@ -88,8 +88,7 @@ public class CmdBuffer {
     }
 
     public void submitAndWait(VkCtx vkCtx, Queue queue) {
-        Fence fence = new Fence(vkCtx, true);
-        fence.reset(vkCtx);
+        Fence fence = new Fence(vkCtx, false);
         try (var stack = MemoryStack.stackPush()) {
             var cmds = VkCommandBufferSubmitInfo.calloc(1, stack)
                     .sType$Default()

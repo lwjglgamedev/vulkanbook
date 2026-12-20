@@ -97,7 +97,11 @@ public class Render {
 
         recordingStart(cmdPool, cmdBuffer);
 
-        int imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame]);
+                int imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame]);
+        if (imageIndex < 0) {
+            recordingStop(cmdBuffer);
+            return;
+        }
         if (imageIndex < 0) {
             return;
         }

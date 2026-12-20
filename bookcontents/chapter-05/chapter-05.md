@@ -143,7 +143,7 @@ public class CmdBuffer {
                 int numColorFormats = inheritanceInfo.colorFormats.length;
                 IntBuffer pColorFormats = stack.callocInt(inheritanceInfo.colorFormats.length);
                 for (int i = 0; i < numColorFormats; i++) {
-                    pColorFormats.put(0, inheritanceInfo.colorFormats[i]);
+                    pColorFormats.put(i, inheritanceInfo.colorFormats[i]);
                 }
                 var renderingInfo = VkCommandBufferInheritanceRenderingInfo.calloc(stack)
                         .sType$Default()
@@ -188,8 +188,11 @@ public class CmdBuffer {
 }
 ```
 
-The next method of the `CmdBuffer` class will be used to reset the command Buffer. That is, to throw up all the previously recorded commands (stored in that buffer) so can start recording again. As we've mentioned before, we will stick with resetting the command pool instead of resetting each command buffer individually, but you have this method here
-in case you want to do it this way.
+The next method of the `CmdBuffer` class will be used to reset the command Buffer. That is, to throw up all the previously recorded commands
+(stored in that buffer) so can start recording again. As we've mentioned before, we will stick with resetting the command pool instead of
+resetting each command buffer individually. You have this method here in case you want to do it this way, but keep in mind that it is only
+valid if the command pool was created with supportReset set to `true` (that is, with the `VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT`
+flag). The pools we create in the `Render` class do not use it.
 
 ```java
 public class CmdBuffer {
@@ -286,7 +289,7 @@ public class Fence {
     }
 
     public void fenceWait(VkCtx vkCtx) {
-        vkWaitForFences(vkCtx.getDevice().getVkDevice(), vkFence, true, Long.MAX_VALUE);
+        vkCheck(vkWaitForFences(vkCtx.getDevice().getVkDevice(), vkFence, true, Long.MAX_VALUE), "Failed to wait for fences");
     }
 
     public long getVkFence() {
@@ -341,8 +344,7 @@ Now that we have introduced semaphores, fences, and queue submission it is time 
 public class CmdBuffer {
     ...
     public void submitAndWait(VkCtx vkCtx, Queue queue) {
-        Fence fence = new Fence(vkCtx, true);
-        fence.reset(vkCtx);
+        Fence fence = new Fence(vkCtx, false);
         try (var stack = MemoryStack.stackPush()) {
             var cmds = VkCommandBufferSubmitInfo.calloc(1, stack)
                     .sType$Default()
@@ -522,6 +524,7 @@ public class Render {
 
         int imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame]);
         if (imageIndex < 0) {
+            recordingStop(cmdBuffer);
             return;
         }
         scnRender.render(vkCtx, cmdBuffer, imageIndex);
@@ -544,12 +547,15 @@ public class Render {
 The `render` loop performs the following actions:
 - We first wait for the fence associated to the current frame.
 - After that, we select the command pool and command buffer associated to current frame.
-- We then call to `recordingStart` which resets the command pool and sets the command buffer in recording mode. Remember that we will not be resetting the command
-buffers but the pool. After this step we could start recording "A commands".
-- In our case, since we do not have "A commands" yet", we just acquire next swap chain image. We will see the implementation later on, but this method returns
-the index of the image acquired (it may not be just the next image index). The `presCompleteSemphs` array is the semaphore used to synchronize image acquisition
-When the image is acquired, this semaphore will be signaled. Any operation depending on this image to be acquired, can use this semaphore as a blocking mechanism.
-- If the `acquireNextImage` returns a negative value, this will mean that the operation failed. This could be because the window has been resized. By now, we just return.
+- We then call to `recordingStart` which resets the command pool and sets the command buffer in recording mode. Remember that we will not be
+resetting the command buffers but the pool. After this step we could start recording "A commands".
+- In our case, since we do not have "A commands" yet", we just acquire next swap chain image. We will see the implementation later on, but
+this method returns the index of the image acquired (it may not be just the next image index). The `presCompleteSemphs` array is the
+semaphore used to synchronize image acquisition. When the image is acquired, this semaphore will be signaled. Any operation depending on
+this image to be acquired, can use this semaphore as a blocking mechanism.
+- If `acquireNextImage` returns a negative value, the swap chain can no longer be used with the surface (for example, because the window has
+been resized). For now, we just return. Be aware that this means the window will stop updating after it is resized: we will handle swap
+chain recreation in a later chapter.
 - Then we can record "B commands" which we will do by calling `scnRender.render(vkCtx, cmdBuffer, imageIndex);`
 - After that we can stop the recording and submit the work to the graphics queue.
 - Finally, we just present the image and increase current frame in the range [0-VkUtils.MAX_IN_FLIGHT].
@@ -863,7 +869,7 @@ public class ScnRender {
             VkUtils.imageBarrier(stack, cmdHandle, swapChainImage,
                     VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_PRESENT_SRC_KHR,
                     VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT,
-                    VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_PIPELINE_STAGE_2_NONE,
+                    VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_2_NONE,
                     VK_IMAGE_ASPECT_COLOR_BIT);
         }
     }
@@ -957,7 +963,7 @@ that state in the pipeline. All the rendering commands must have passed that sta
 - We set `srcAccess` to `VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT`, because we need to wait to any operation which is either reading
 or writing to the image.
 - We set `dstStage` to `VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT` to represent the end of the pipeline and we use to state that no subsequent GPU operations depend on it.
-- We set `dstAccess` to `VK_PIPELINE_STAGE_2_NONE` since , again, no subsequent GPU operations depend on it.
+- We set `dstAccess` to `VK_ACCESS_2_NONE` since , again, no subsequent GPU operations depend on it.
 - We use  `VK_IMAGE_ASPECT_COLOR_BIT` as `aspectMask` since we are dealing with color information now.
 
 Synchronization is a complex topic. If you want to have goog understanding of it this [video](https://youtu.be/GiKbGWI4M-Y?si=lNfBCfV4w6V7GsD5) is the best one you can find.

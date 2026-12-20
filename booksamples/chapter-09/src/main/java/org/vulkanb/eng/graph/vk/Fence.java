@@ -29,7 +29,7 @@ public class Fence {
     }
 
     public void fenceWait(VkCtx vkCtx) {
-        vkWaitForFences(vkCtx.getDevice().getVkDevice(), vkFence, true, Long.MAX_VALUE);
+        vkCheck(vkWaitForFences(vkCtx.getDevice().getVkDevice(), vkFence, true, Long.MAX_VALUE), "Failed to wait for fences");
     }
 
     public long getVkFence() {
