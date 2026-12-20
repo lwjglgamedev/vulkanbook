@@ -13,8 +13,8 @@ public class EngCfg {
     private int ups;
     private boolean vkValidate;
 
+    // Singleton
     private EngCfg() {
-        // Singleton
         var props = new Properties();
 
         try (InputStream stream = EngCfg.class.getResourceAsStream("/" + FILENAME)) {

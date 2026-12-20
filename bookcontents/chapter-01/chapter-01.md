@@ -3,8 +3,8 @@
 In this chapter, we will set up all the base code required to define a basic rendering loop.
 This game loop will have these responsibilities: constantly render new frames; get user inputs; and update the game or application state.
 The code presented here is not directly related to Vulkan, but rather the starting point before we dive right in.
-You will see something similar in any other application independently of the specific API they use
-(this is the reason why we will mainly use large chunks of code here, without explaining step of step every detail).
+You will see something similar in any other application regardless of the specific API they use
+(this is the reason why we will mainly use large chunks of code here, without explaining step by step every detail).
 
 ## Requirements
 
@@ -12,9 +12,11 @@ The base requirements to run the samples of this book are:
 
 - [Java version 24](https://jdk.java.net/24/) or higher.
 - Maven 3.9 or higher to build the samples.
-  Building the samples with maven, just execute `mvn clean package`, will create a jar file, under the target folder, and will also copy the required folders with the dependencies and the resources. You can execute them from the command line just by using `java -jar <name_of_the_sample.jar>`.
+  To build the samples with Maven, just execute `mvn clean package`, will create a jar file, under the target folder, and will also copy the
+  required folders with the dependencies and the resources. You can execute them from the command line just by using
+  `java -jar <name_of_the_sample.jar>`.
 - Using an IDE is optional.
-  Personally, I'm using [IntelliJ IDEA](https://www.jetbrains.com/es-es/idea/).
+  Personally, I'm using [IntelliJ IDEA](https://www.jetbrains.com/idea/).
   If you're using an IDE, you may let it compile and run it for you.
 
 You can find the complete source code for this chapter [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-01).
@@ -66,12 +68,12 @@ public class Main implements IGameLogic {
 ```
 
 As you can see, in the `main` method, we just start our render/game engine, modeled by the `Engine` class.
-This class requires, in its constructor, the name of the application and a reference to the class which will implement the application logic.
-This is controlled by an interface `IGameLogic` which defines four methods:
+This class requires, in its constructor, the name of the application and a reference to the class which will implement the application
+logic. This is controlled by an interface `IGameLogic` which defines four methods:
 
 - `cleanup`: Which is invoked when the application finished to properly release the acquired resources.
 - `init`: Invoked upon application startup to create the required resources (meshes, textures, etc.).
-- `input`: Which is invoked periodically so that the application can update its stated reacting to user input.
+- `input`: Which is invoked periodically so that the application can process user input.
 - `update`: Which is invoked periodically so that the application can update its state.
 
 ```java
@@ -155,10 +157,10 @@ public class Engine {
 
 Let's dissect what we are doing in the constructor.
 We first create a `Window` class instance.
-The `Window` class is responsible for setting up a window using the [GLFW](https://www.glfw.org/) library and allows us to retrieve user input.
-Then, we create an instance of the `Render` class which is responsible for performing the graphics rendering tasks.
-The `Scene` class instance will hold up all the scene items, camera settings and lights.
-After that, we invoke the `init` methods of the `Render` instance and the application logic.
+The `Window` class is responsible for setting up a window using the [GLFW](https://www.glfw.org/) library and allows us to retrieve user
+input. Then, we create an instance of the `Render` class which is responsible for performing the graphics rendering tasks.
+The `Scene` class instance will hold all the scene items, camera settings and lights.
+After that, we create the `Render` instance ad invoke the `init` methods of the application logic.
 We use the `EngCtx` record as an encapsulation of `Window` and `Scene` classes:
 
 ```java
@@ -175,8 +177,8 @@ public record EngCtx(Window window, Scene scene) {
 }
 ```
 
-Basically the `Engine` class is an infinite loop, modeled in the `run` method, which is triggered in the `start` method.
-This class also provides a handy `stop` method to get out of said loop and a `cleanup` method to free resources when the loop exists.
+Basically the `Engine` class is an infinite loop, modeled in the `run` method. This class also provides a `cleanup` method to free resources
+when the loop exits.
 
 Let's go back to the core method of the `Engine` class, the `run` method.
 We basically control the elapsed time since the last loop block to check if enough seconds have passed to update the state. If so,
@@ -186,7 +188,7 @@ Later on, we will be able to limit the frame rate using vsync, or leave it uncap
 
 You may have noticed that we use a class named `EngCfg`, which in this case establishes the updates per second.
 This is a class which reads a property file that will allow us to configure several parameters of the engine at runtime.
-The code is pretty straight forward:
+The code is pretty straightforward:
 
 ```java
 package org.vulkanb.eng;
@@ -202,8 +204,8 @@ public class EngCfg {
     private static EngCfg instance;
     private int ups;
 
+    // Singleton
     private EngCfg() {
-        // Singleton
         var props = new Properties();
 
         try (InputStream stream = EngCfg.class.getResourceAsStream("/" + FILENAME)) {
@@ -233,8 +235,6 @@ At this point, the `Render` and `Scene` classes are both just an empty shell:
 package org.vulkanb.eng.graph;
 
 import org.vulkanb.eng.EngCtx;
-import org.vulkanb.eng.wnd.Window;
-import org.vulkanb.eng.scene.Scene;
 
 public class Render {
 
@@ -249,7 +249,8 @@ public class Render {
     public void render(EngCtx engCtx) {
         // To be implemented
     }
-}```
+}
+```
 
 ```java
 package org.vulkanb.eng.scene;
@@ -306,7 +307,6 @@ public class Window {
 
         glfwDefaultWindowHints();
         glfwWindowHint(GLFW_CLIENT_API, GLFW_NO_API);
-        glfwWindowHint(GLFW_MAXIMIZED, GLFW_FALSE);
 
         // Create the window
         handle = glfwCreateWindow(width, height, title, MemoryUtil.NULL, MemoryUtil.NULL);
@@ -328,13 +328,13 @@ public class Window {
 ```
 
 The code it's self-explanatory, we basically initialize GLFW, set up the window size to the primary monitor dimensions, create the window,
-set up key callbacks (with a special case for signaling when windows should close) and create a handler for keyboard and mouse inputs.
-But at the very beginning, there's a little fragment which checks if Vulkan is supported: 
+set up key callbacks and create a handler for keyboard and mouse inputs. But at the very beginning, there's a little fragment which checks
+if Vulkan is supported: 
 
 ```java
-if (!GLFWVulkan.glfwVulkanSupported()) {
-    throw new IllegalStateException("Cannot find a compatible Vulkan installable client driver (ICD)");
-}
+        if (!glfwVulkanSupported()) {
+            throw new RuntimeException("Cannot find a compatible Vulkan installable client driver (ICD)");
+        }
 ```
 
 The code above will test if the minimal requirements to use Vulkan are available (the Vulkan loader and a minimal functional ICD).
@@ -389,10 +389,10 @@ public class Window {
     }
 }
 ```
-`KeyboardInput` is the class responsible for handling key input. We provide several methods to check uf a key is currently being pressed and
- to handle single key press. The `glfwGetKey`function returns `true` if a specific key is currently being pressed, so if we do not want to
- loose events we store that event in a map to detect if a key has been pressed between input checking calls. Pressed state is reset in each
- loop by calling `resetInput`.
+`KeyboardInput` is the class responsible for handling key input. We provide several methods to check if a key is currently being pressed and
+to handle single key press. The `glfwGetKey`function returns `GLFW_PRESS` if a specific key is currently being pressed, so if we do not
+want to lose events we store that event in a map to detect if a key has been pressed between input checking calls. Pressed state is reset
+in each loop by calling `resetInput`.
 
 ```java
 package org.vulkanb.eng.wnd;
@@ -407,7 +407,7 @@ public class KeyboardInput implements GLFWKeyCallbackI {
 
     private final Map<Integer, Boolean> singlePressKeyMap;
     private final long windowHandle;
-    private List<GLFWKeyCallbackI> callbacks;
+    private final List<GLFWKeyCallbackI> callbacks;
 
     public KeyboardInput(long windowHandle) {
         this.windowHandle = windowHandle;
@@ -518,10 +518,11 @@ public class MouseInput {
 }
 ```
 
-The `input` method, just tries to calculate the displacement made by mouse from previous call and stores that in `deltaPos` attribute. If previous positions are negative, this means that mouse cursor is out of the window, which is also controlled by the `inWindow` attribute, in this situation we are not interested in calculating any displacement. Why having to ways of controlling the same? We need to wait until previous position is in the range of the window to calculate displacement to calculate proper displacement between calls that cursor position are both inside the window. 
+The `input` method, just tries to calculate the displacement made by mouse from previous call and stores that in `deltaPos` attribute.
+If previous positions are negative, this means that mouse cursor is out of the window, which is also controlled by the `inWindow` attribute,
+in this situation we are not interested in calculating any displacement.
 
-If you run the sample, you will get a nice black window that you can resize, move and close.
-With that, this chapter comes to its end.
+If you run the sample, you will get a nice black window that you can resize, move and close. With that, this chapter comes to its end.
 In the next chapter, we will start viewing the first basic Vulkan concepts.
 
 [Next chapter](../chapter-02/chapter-02.md)

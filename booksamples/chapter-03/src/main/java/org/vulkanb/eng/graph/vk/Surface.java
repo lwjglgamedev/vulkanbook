@@ -21,8 +21,8 @@ public class Surface {
         Logger.debug("Creating Vulkan surface");
         try (var stack = MemoryStack.stackPush()) {
             LongBuffer pSurface = stack.mallocLong(1);
-            GLFWVulkan.glfwCreateWindowSurface(instance.getVkInstance(), window.getHandle(),
-                    null, pSurface);
+            vkCheck(GLFWVulkan.glfwCreateWindowSurface(instance.getVkInstance(), window.getHandle(),
+                    null, pSurface), "Failed to create window surface");
             vkSurface = pSurface.get(0);
 
             surfaceCaps = VkSurfaceCapabilitiesKHR.calloc();
@@ -39,7 +39,7 @@ public class Surface {
         try (var stack = MemoryStack.stackPush()) {
             IntBuffer ip = stack.mallocInt(1);
             vkCheck(KHRSurface.vkGetPhysicalDeviceSurfaceFormatsKHR(physDevice.getVkPhysicalDevice(),
-                    vkSurface, ip, null), "Failed to get the number surface formats");
+                    vkSurface, ip, null), "Failed to get the number of surface formats");
             int numFormats = ip.get(0);
             if (numFormats <= 0) {
                 throw new RuntimeException("No surface formats retrieved");
