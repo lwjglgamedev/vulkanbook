@@ -15,15 +15,18 @@ interfere with your code. You could then set up a separate instance just for you
 therefore, we will use just a single instance.
 
 This part of the book will show you an integral part of using LWJGL as well as a structure for creating Vulkan objects.
-The former is the `MemoryStack`, and the latter Vk*Info.
+The former is the `MemoryStack`, and the latter `Vk*Info`.
 
-Most of the Vulkan-related code will be placed under the package `org.vulkanb.eng.graph.vk`.
-In this case, we will create a new class named `Instance` to wrap all the initialization code.
-So let's start by coding the constructor, which starts like this:
+Most of the Vulkan-related code will be placed under the package `org.vulkanb.eng.graph.vk`. In this case, we will create a new class named
+`Instance` to wrap all the initialization code. So let's start by coding the constructor, which starts like this:
 
 ```java
 public class Instance {
     ...
+    private final VkInstance vkInstance;
+    private VkDebugUtilsMessengerCreateInfoEXT debugUtils;
+    private long vkDebugHandle;
+
     public Instance(boolean validate) {
         Logger.debug("Creating Vulkan instance");
         try (var stack = MemoryStack.stackPush()) {
@@ -47,8 +50,7 @@ To solve this, LWJGL comes with the `MemoryStack`, which is basically a direct a
 need to exchange short-lived info with native functions. You can read about all the gory details
 [here](https://github.com/LWJGL/lwjgl3-wiki/wiki/1.3.-Memory-FAQ). Although it is not perfect, it really helps with this information
 sharing, and what is more important, everything allocated in the stack inside a try-with-resources block is automatically freed
-(how convenient!) when we exit that block. We will see if [Project Panama](https://openjdk.java.net/projects/panama/) can finally ease the
-invocation of native code from Java.
+(how convenient!) when we exit that block.
 
 *When initializing something in memory, there are two options to choose from: `malloc()` and `calloc()`.
 `malloc` __does not__ initialize memory (i.e., set the bits to 0), while calloc does.
@@ -58,7 +60,7 @@ When using calloc, we do not need to initialize some information fields.*
 > [!WARNING]  
 > Keep in mind that you should not allocate large objects in the `MemoryStack`. You should use it for relative small short lived objects.
 > In case you need to allocate larger objects, either you should increase its default size, or use allocation methods that do not require a
-> `MemoryStack` instance. In this case, you need to either manually free the allocation or perform the allocation in a `try` `catch` block.
+> `MemoryStack` instance. In this case, you need to either manually free the allocation or perform the allocation in a `try/finally` block.
 
 ### Creating Vulkan Structures
 
@@ -68,7 +70,7 @@ Of *those*, almost all of them require a type and context-specific attributes.
 More often than not, it will also require a pointer to creation information.
 We will go into detail about what these things mean, working backwards.
 
-##### vkCreate\*
+#### vkCreate\*
 
 This method creates a Vulkan object, returning a status number. It comes in the form of
 
@@ -78,9 +80,9 @@ public static int vkCreate...(VkDevice or VkInstance, Vk...CreateInfo, VkAllocat
 
 This signals to create a Vulkan object, using some things we will set up later. We also use a corresponding CreateInfo struct.
 
-##### Vk\*CreateInfo
+#### Vk\*CreateInfo
 
-When creating objects, we need to define their structure, sometimes with other structures. All structures use these types:
+When creating objects, we need to define their structure, sometimes with other structures. Most structures use these types:
 
 - `sType`: The structure type (required).
   Although this is required in regular C/C++ Code, LWJGL provides a convenience method to set it automatically, named `sType$Default`.
@@ -88,7 +90,7 @@ When creating objects, we need to define their structure, sometimes with other s
 - `pNext`: Pointer to an extension-specific structure.
 - `flags`: Often unused, but intended for specific behaviors. 
 
-##### Vk\*.Buffer & .calloc()
+#### Vk\*.Buffer & .calloc()
 
 Sometimes Vulkan expects a list of objects, either with a single element or multiple. In these cases, we have to create a Buffer object,
 which is a nested class of each generated struct. Either way, we still have to run a `calloc` command to create the object.
@@ -129,9 +131,8 @@ detailed version.
   This value should be the highest value of the Vulkan version that this application should use encoded according to what is stated in
   Vulkan specification (major, minor and patch version). In this case we are using version `1.3.0`.
 
-Most of the time Vulkan structure attributes are set to `NULL` and `0` respectively.
-Since we are allocating the structure in the stack using the `calloc` stack method, all the memory block associated to it will be
-initialized with zeros, so we do not need to explicitly set up these common attributes.
+It is important to allocate Vulkan structures in the stack using the `calloc` stack method, all the memory block associated to it will be
+initialized with zeros, so we do not need to explicitly set up not used attributes (they will be set to `0`).
 
 ## Layers
 
@@ -156,8 +157,8 @@ This can be turned off when our application is ready for delivery.
 > This can be done by setting the following VM parameters: `-Dorg.lwjgl.librarypath=/usr/local/lib -Dorg.lwjgl.vulkan.libname=libvulkan.1.dylib`  
 > Details about MoltenVK and Vulkan Loader on macOS are [here](https://vulkan.lunarg.com/doc/view/1.3.261.1/mac/getting_started.html#moltenvk)
 
-Our `Instance` class constructor receives a boolean parameter indication if validation should be enabled or not.
-If validation is requested, we first need to get the ones that are supported by our driver. 
+Our `Instance` class constructor receives a boolean parameter indication whether validation should be enabled or not.
+We first need to get the ones that are supported by our driver, so later when can apply the appropriate ones if validation is requested.
 
 ```java
 public class Instance {
@@ -170,7 +171,7 @@ public class Instance {
             boolean supportsValidation = validate;
             if (validate && numValidationLayers == 0) {
                 supportsValidation = false;
-                Logger.warn("Request validation but no supported validation layers found. Falling back to no validation");
+                Logger.warn("Requested validation but no supported validation layers found. Falling back to no validation");
             }
             Logger.debug("Validation: {}", supportsValidation);
         ...
@@ -205,10 +206,10 @@ two parameters:
 - The number of layers.
 - A pointer to a buffer that will hold all the layers' properties.
 
-This function can be used to get the total number of supported layers, and to get their properties.
-We need first to get the number, so the first parameter is an array to get the number of layers, and the second parameter is `null`.
-To get the properties, we will need to perform a second call to the same function, once we get the total size.
-The next fragment shows how we do retrieve these properties to get their name and store them in a collection.
+This function can be used to get the total number of supported layers, and to get their properties. We need first to get the number, so the
+first parameter is an array to get the number of layers, and the second parameter is `null`. To get the properties, we will need to perform
+a second call to the same function, once we get the total size. The next fragment shows how we retrieve these properties to get their name
+and store them in a collection.
 
 ```java
 public class Instance {
@@ -305,9 +306,8 @@ public class Instance {
     ...
 }
 ```
-The method, as it will be frequent in many Vulkan API functions,
-first invoke the `vkEnumerateInstanceExtensionProperties` to get the number of supported extensions.
-After that, creates a buffer which will hold the extension properties by invoking the same function again,
+The method, as it will be frequent in many Vulkan API functions, first invokes the `vkEnumerateInstanceExtensionProperties` to get the
+number of supported extensions. After that, creates a buffer which will hold the extension properties by invoking the same function again,
 this time with the number of extensions and the buffer as parameters.
 
 Going back to the `Instance` constructor, if we are using macOS we need to enable portability extension. In addition to that, because
@@ -457,7 +457,7 @@ In this method, we instantiate a `VkDebugUtilsMessengerCreateInfoEXT` which is d
 - `messageSeverity`: This will hold a bitmask with the levels of the messages that we are interested in receiving. In our case, we will
   receive error and warning messages.
 - `messageType`: This will hold a bitmask with the types of messages that we are interested in receiving. In our case, we will receive
-  validation and performance messages.
+  validation, performance and general messages.
 - `pfnUserCallback`:  The function that will be invoked when a message matches the criteria established by the `messageSeverity` and
   `messageType` fields.
   In our case, we just log the message with the proper logging level according to the `messageSeverity` parameter.
@@ -471,7 +471,6 @@ To do so, we need to set up yet another structure: `VkInstanceCreateInfo`, which
 - The extensions requested.
 
 With that structure, we invoke the `vkCreateInstance` function, and we will get a pointer to the Vulkan instance.
-We store that address as a `long` attribute named `vkInstance`.
 If we have enabled the portability extension, we need to set the `VK_INSTANCE_CREATE_ENUMERATE_PORTABILITY_BIT_KHR` flag.
 
 ```java
@@ -499,9 +498,10 @@ public class Instance {
 }
 ```
 
-The last step is to instantiate the debug extension.
-We have passed its configuration while creating the Vulkan instance, but this will only be used in the instance creation and destruction
-phases. For the rest of the code, we will need to instantiate by calling the `vkCreateDebugUtilsMessengerEXT` Vulkan function.
+The last step is to instantiate the debug extension. We have passed its configuration while creating the Vulkan instance, but this will
+only be used in the instance creation and destruction phases. For the rest of the code, we will create the messenger by by calling the
+`vkCreateDebugUtilsMessengerEXT` Vulkan function.
+
 ```java
 public class Instance {
     ...
@@ -518,7 +518,7 @@ public class Instance {
 }
 ```
 
-Most of the Vulkan functions return an `int` value that is used to check if the call as succeeded or not.
+Most of the Vulkan functions return an `int` value that is used to check if the call has succeeded or not.
 To check this, a utility method has been defined in the `VkUtils` class that throws a `RuntimeException` if the call does not return
 `VK_SUCCESS`. It also maps some error codes to string which help identifying the cause.
 
@@ -554,7 +554,7 @@ public class VkUtils {
 }
 ```
 
-The `Instance` class provides two additional methods, one for free resources (named `cleanup`) and another one to get the address of the
+The `Instance` class provides two additional methods, one for freeing resources (named `cleanup`) and another one to get the address of the
 instance (named `getVkInstance`).
 
 ```java
@@ -578,7 +578,7 @@ public class Instance {
 }
 ```
 
-We will create a new class, named `VkCtx` which will group most relevant Vulkan context classes together. By now, it will only have a
+We will create a new class, named `VkCtx` which will group most relevant Vulkan context classes together. For now, it will only have a
 reference to the `Instance` class:
 
 ```java
@@ -601,7 +601,7 @@ public class VkCtx {
 }
 ```
 
-Finally, we will use the Instance `VkCtx` class in our `Render` class, in the constructor and `cleanup` methods.
+Finally, we will use the `VkCtx` class in our `Render` class, in the constructor and `cleanup` methods.
 
 ```java
 public class Render {
@@ -648,6 +648,6 @@ And that's all! As you can see, we have to write lots of code just to set up the
 an explicit API. A whole chapter passed, and we can't even clear the screen. So, contain your expectations, since in the next chapters we
 will continue writing lots of code required to set up everything. It will take some time to draw something, so please be patient. The good
 news is that when everything is set up, adding incremental features to draw more complex models or to support advanced techniques should
-require less amount of code. And if we do it correctly, we get a good understanding of Vulkan.
+require less code. And if we do it correctly, we get a good understanding of Vulkan.
 
 [Next chapter](../chapter-03/chapter-03.md)

@@ -173,7 +173,7 @@ public class Instance {
             boolean supportsValidation = validate;
             if (validate && numValidationLayers == 0) {
                 supportsValidation = false;
-                Logger.warn("Request validation but no supported validation layers found. Falling back to no validation");
+                Logger.warn("Requested validation but no supported validation layers found. Falling back to no validation");
             }
             Logger.debug("Validation: {}", supportsValidation);
         ...
