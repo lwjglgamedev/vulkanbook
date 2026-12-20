@@ -39,7 +39,7 @@ public class Surface {
         try (var stack = MemoryStack.stackPush()) {
             IntBuffer ip = stack.mallocInt(1);
             vkCheck(KHRSurface.vkGetPhysicalDeviceSurfaceFormatsKHR(physDevice.getVkPhysicalDevice(),
-                    vkSurface, ip, null), "Failed to get the number surface formats");
+                    vkSurface, ip, null), "Failed to get the number of surface formats");
             int numFormats = ip.get(0);
             if (numFormats <= 0) {
                 throw new RuntimeException("No surface formats retrieved");
