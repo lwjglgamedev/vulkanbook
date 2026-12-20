@@ -522,7 +522,7 @@ The `input` method, just tries to calculate the displacement made by mouse from 
 If previous positions are negative, this means that mouse cursor is out of the window, which is also controlled by the `inWindow` attribute,
 in this situation we are not interested in calculating any displacement.
 
-If you run the sample, you will get a nice black window that you can resize, move and close. With that, this chapter comes to its end.
-In the next chapter, we will start viewing the first basic Vulkan concepts.
+If you run the sample, you will get an empty window that you can resize, move and close. Its contents are not defined, since we are not
+drawing anything yet, so depending on your system it may look black, white or show leftover contents.
 
 [Next chapter](../chapter-02/chapter-02.md)
