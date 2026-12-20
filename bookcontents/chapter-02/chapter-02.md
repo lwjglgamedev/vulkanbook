@@ -91,7 +91,7 @@ When creating objects, we need to define their structure, sometimes with other s
 ##### Vk\*.Buffer & .calloc()
 
 Sometimes Vulkan expects a list of objects, either with a single element or multiple. In these cases, we have to create a Buffer object,
-which is a nested class of each genertaed struct. Either way, we still have to run a `calloc` command to create the object.
+which is a nested class of each generated struct. Either way, we still have to run a `calloc` command to create the object.
 For a singular item, use `calloc(stack)`, and for multiple, use `calloc(x, stack)`, where x is the number of items in the list.
 
 Back to the constructor:
@@ -147,7 +147,7 @@ While we are developing, it is good advice to turn these validation layers on, t
 This can be turned off when our application is ready for delivery.
 
 > [!NOTE]
-> to use validation layers, you will need to install [Vulkan SDK](https://www.lunarg.com/vulkan-sdk/) for your platform,
+> to use validation layers, you will need to install [Vulkan SDK](https://vulkan.lunarg.com/) for your platform,
 > please consult the specific instructions for your platform. In fact, if you install Vulkan SDK you can use Vulkan Configurator to
 > configure any validation layer you want without modifying source code.
 
