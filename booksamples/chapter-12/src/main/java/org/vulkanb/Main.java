@@ -38,7 +38,7 @@ public class Main implements IGameLogic {
         ImGuiIO imGuiIO = ImGui.getIO();
         MouseInput mouseInput = engCtx.window().getMouseInput();
         Float2 mousePos = mouseInput.getCurrentPos();
-        imGuiIO.addMousePosEvent(mousePos.x, mousePos.y);
+        imGuiIO.addMousePosEvent(mousePos.x(), mousePos.y());
         imGuiIO.addMouseButtonEvent(0, mouseInput.isLeftButtonPressed());
         imGuiIO.addMouseButtonEvent(1, mouseInput.isRightButtonPressed());
 

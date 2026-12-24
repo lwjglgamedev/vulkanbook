@@ -117,10 +117,8 @@ public class SoundManager {
     public void updateListenerPosition(Camera camera) {
         Float4x4 viewMatrix = camera.getViewMatrix();
         listener.setPosition(camera.getPosition());
-        Float3 at = new Float3();
-        viewMatrix.positiveZ(at).negate();
-        var up = new Float3();
-        viewMatrix.positiveY(up);
+        Float3 at = viewMatrix.positiveZ().negate();
+        Float3 up = viewMatrix.positiveY();
         listener.setOrientation(at, up);
     }
 }

@@ -165,7 +165,7 @@ public class SoundSource {
     }
 
     public void setPosition(Float3 position) {
-        alSource3f(sourceId, AL_POSITION, position.x, position.y, position.z);
+        alSource3f(sourceId, AL_POSITION, position.x(), position.y(), position.z());
     }
 
     public void stop() {
@@ -194,27 +194,27 @@ import static org.lwjgl.openal.AL10.*;
 public class SoundListener {
 
     public SoundListener(Float3 position) {
-        alListener3f(AL_POSITION, position.x, position.y, position.z);
+        alListener3f(AL_POSITION, position.x(), position.y(), position.z());
         alListener3f(AL_VELOCITY, 0, 0, 0);
     }
 
     public void setOrientation(Float3 at, Float3 up) {
         float[] data = new float[6];
-        data[0] = at.x;
-        data[1] = at.y;
-        data[2] = at.z;
-        data[3] = up.x;
-        data[4] = up.y;
-        data[5] = up.z;
+        data[0] = at.x();
+        data[1] = at.y();
+        data[2] = at.z();
+        data[3] = up.x();
+        data[4] = up.y();
+        data[5] = up.z();
         alListenerfv(AL_ORIENTATION, FloatBuffer.wrap(data));
     }
 
     public void setPosition(Float3 position) {
-        alListener3f(AL_POSITION, position.x, position.y, position.z);
+        alListener3f(AL_POSITION, position.x(), position.y(), position.z());
     }
 
     public void setSpeed(Float3 speed) {
-        alListener3f(AL_VELOCITY, speed.x, speed.y, speed.z);
+        alListener3f(AL_VELOCITY, speed.x(), speed.y(), speed.z());
     }
 }
 ```
@@ -370,10 +370,8 @@ public class SoundManager {
     public void updateListenerPosition(Camera camera) {
         Float4x4 viewMatrix = camera.getViewMatrix();
         listener.setPosition(camera.getPosition());
-        Float3 at = new Float3();
-        viewMatrix.positiveZ(at).negate();
-        var up = new Float3();
-        viewMatrix.positiveY(up);
+        Float3 at = viewMatrix.positiveZ().negate();
+        Float3 up = viewMatrix.positiveY();
         listener.setOrientation(at, up);
     }
     ...

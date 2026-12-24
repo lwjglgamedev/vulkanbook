@@ -41,7 +41,7 @@ public class SoundSource {
     }
 
     public void setPosition(Float3 position) {
-        alSource3f(sourceId, AL_POSITION, position.x, position.y, position.z);
+        alSource3f(sourceId, AL_POSITION, position.x(), position.y(), position.z());
     }
 
     public void stop() {
