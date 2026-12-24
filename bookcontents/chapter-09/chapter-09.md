@@ -125,7 +125,7 @@ public class MaterialsCache {
                 Texture texture = textureCache.addTexture(vkCtx, texturePath, texturePath, VK_FORMAT_R8G8B8A8_SRGB);
                 isTransparent = texture.isTransparent();
             } else {
-                isTransparent = material.diffuseColor().w < 1.0f;
+                isTransparent = material.diffuseColor().w() < 1.0f;
             }
             VulkanMaterial vulkanMaterial = new VulkanMaterial(material.id(), isTransparent);
             ...
@@ -373,85 +373,73 @@ import org.joml2.*;
 
 public class Camera {
 
-    private final Vector3f direction;
-    private final Vector3f position;
-    private final Vector3f right;
-    private final Float2 rotation;
-    private final Vector3f up;
-    private final Matrix4f viewMatrix;
+    private Float3 position;
+    private Float2 rotation;
+    private Float4x4 viewMatrix;
 
-    public Camera() {
-        direction = new Vector3f();
-        right = new Vector3f();
-        up = new Vector3f();
-        position = new Vector3f();
-        viewMatrix = new Matrix4f();
+     public Camera() {
+        position = new Float3();
+        viewMatrix = new Float4x4();
         rotation = new Float2();
     }
 
     public void addRotation(float x, float y) {
-        rotation.add(x, y);
+        rotation = rotation.add(x, y);
         recalculate();
     }
 
-    public Vector3f getPosition() {
+    public Float3 getPosition() {
         return position;
     }
 
-    public Matrix4f getViewMatrix() {
+    public Float4x4 getViewMatrix() {
         return viewMatrix;
     }
 
     public void moveBackwards(float inc) {
-        viewMatrix.positiveZ(direction).negate().mul(inc);
-        position.sub(direction);
+        position = position.sub(viewMatrix.positiveZ().negate().mul(inc));
         recalculate();
     }
 
     public void moveDown(float inc) {
-        viewMatrix.positiveY(up).mul(inc);
-        position.sub(up);
+        position = position.sub(viewMatrix.positiveY().mul(inc));
         recalculate();
     }
 
     public void moveForward(float inc) {
-        viewMatrix.positiveZ(direction).negate().mul(inc);
-        position.add(direction);
+        position = position.add(viewMatrix.positiveZ().negate().mul(inc));
         recalculate();
     }
 
     public void moveLeft(float inc) {
-        viewMatrix.positiveX(right).mul(inc);
-        position.sub(right);
+        position = position.sub(viewMatrix.positiveX().mul(inc));
         recalculate();
     }
 
     public void moveRight(float inc) {
-        viewMatrix.positiveX(right).mul(inc);
-        position.add(right);
+        position = position.add(viewMatrix.positiveX().mul(inc));
         recalculate();
     }
 
     public void moveUp(float inc) {
-        viewMatrix.positiveY(up).mul(inc);
-        position.add(up);
+        position = position.add(viewMatrix.positiveY().mul(inc));
         recalculate();
     }
 
-    private void recalculate() {
-        viewMatrix.identity()
-                .rotateX(rotation.x)
-                .rotateY(rotation.y)
-                .translate(-position.x, -position.y, -position.z);
+     private void recalculate() {
+        viewMatrix = Float4x4.IDENTITY
+                .rotateX(rotation.x())
+                .rotateY(rotation.y())
+                .translate(-position.x(), -position.y(), -position.z());
     }
 
     public void setPosition(float x, float y, float z) {
-        position.set(x, y, z);
+        position = new Float3(x, y, z);
         recalculate();
     }
 
     public void setRotation(float x, float y) {
-        rotation.set(x, y);
+        rotation = new Float2(x, y);
         recalculate();
     }
 }
@@ -795,8 +783,8 @@ public class Main implements IGameLogic {
         MouseInput mi = window.getMouseInput();
         if (mi.isRightButtonPressed()) {
             Float2 deltaPos = mi.getDeltaPos();
-            camera.addRotation((float) Math.toRadians(-deltaPos.y * MOUSE_SENSITIVITY),
-                    (float) Math.toRadians(-deltaPos.x * MOUSE_SENSITIVITY));
+            camera.addRotation((float) Math.toRadians(-deltaPos.y() * MOUSE_SENSITIVITY),
+                    (float) Math.toRadians(-deltaPos.x() * MOUSE_SENSITIVITY));
         }
     }
     ...
@@ -815,7 +803,7 @@ public class Main implements IGameLogic {
 
         ModelData sponzaModel = ModelLoader.loadModel("resources/models/sponza/Sponza.json");
         models.add(sponzaModel);
-        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Vector3f(0.0f, 0.0f, 0.0f));
+        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Float3(0.0f, 0.0f, 0.0f));
         scene.addEntity(sponzaEntity);
 
         List<MaterialData> materials = new ArrayList<>(ModelLoader.loadMaterials("resources/models/sponza/Sponza_mat.json"));

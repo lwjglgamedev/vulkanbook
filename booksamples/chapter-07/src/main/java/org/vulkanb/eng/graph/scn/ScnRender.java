@@ -1,6 +1,6 @@
 package org.vulkanb.eng.graph.scn;
 
-import org.joml2.Matrix4f;
+import org.joml2.Float4x4;
 import org.lwjgl.system.*;
 import org.lwjgl.util.shaderc.Shaderc;
 import org.lwjgl.vulkan.*;
@@ -239,9 +239,9 @@ public class ScnRender {
         renderInfo = createRenderInfo(vkCtx, attInfoColor, attInfoDepth);
     }
 
-    private void setPushConstants(VkCommandBuffer cmdHandle, Matrix4f projMatrix, Matrix4f modelMatrix) {
-        projMatrix.get(pushConstBuff);
-        modelMatrix.get(VkUtils.MAT4X4_SIZE, pushConstBuff);
+    private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 projMatrix, Float4x4 modelMatrix) {
+        projMatrix.storeCM(pushConstBuff);
+        modelMatrix.storeCMAbsolute(VkUtils.MAT4X4_SIZE, pushConstBuff);
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0, pushConstBuff);
     }
 }

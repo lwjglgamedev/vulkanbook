@@ -1,6 +1,6 @@
 package org.vulkanb.eng.graph.shadow;
 
-import org.joml2.Matrix4f;
+import org.joml2.Float4x4;
 import org.lwjgl.system.*;
 import org.lwjgl.util.shaderc.Shaderc;
 import org.lwjgl.vulkan.*;
@@ -286,10 +286,10 @@ public class ShadowRender {
         }
     }
 
-    private void setPushConstants(VkCommandBuffer cmdHandle, Matrix4f modelMatrix, long vtxAddress,
+    private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 modelMatrix, long vtxAddress,
                                   long indicesAddress, int materialIdx) {
         int vtxPcSize = VkUtils.MAT4X4_SIZE + VkUtils.PTR_SIZE * 2;
-        modelMatrix.get(0, pushConstBuff);
+        modelMatrix.store(0, pushConstBuff);
         pushConstBuff.putLong(VkUtils.MAT4X4_SIZE, vtxAddress);
         pushConstBuff.putLong(VkUtils.MAT4X4_SIZE + VkUtils.PTR_SIZE, indicesAddress);
         pushConstBuff.putInt(vtxPcSize, materialIdx);

@@ -1,6 +1,6 @@
 package org.vulkanb.eng.scene;
 
-import org.joml2.Vector3f;
+import org.joml2.Float3;
 import org.vulkanb.eng.EngCfg;
 import org.vulkanb.eng.wnd.Window;
 
@@ -10,7 +10,7 @@ public class Scene {
 
     public static final int MAX_LIGHTS = 10;
 
-    private final Vector3f ambientLightColor;
+    private final Float3 ambientLightColor;
     private final Camera camera;
     private final List<Entity> entities;
     private final Projection projection;
@@ -23,7 +23,7 @@ public class Scene {
         projection = new Projection(engCfg.getFov(), engCfg.getZNear(), engCfg.getZFar(), window.getWidth(),
                 window.getHeight());
         camera = new Camera();
-        ambientLightColor = new Vector3f();
+        ambientLightColor = new Float3();
         ambientLightIntensity = 0.0f;
     }
 
@@ -31,7 +31,7 @@ public class Scene {
         entities.add(entity);
     }
 
-    public Vector3f getAmbientLightColor() {
+    public Float3 getAmbientLightColor() {
         return ambientLightColor;
     }
 

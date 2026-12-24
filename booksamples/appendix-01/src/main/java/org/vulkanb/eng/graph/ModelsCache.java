@@ -1,6 +1,6 @@
 package org.vulkanb.eng.graph;
 
-import org.joml2.Matrix4f;
+import org.joml2.Float4x4;
 import org.lwjgl.system.MemoryUtil;
 import org.vulkanb.eng.graph.vk.*;
 import org.vulkanb.eng.graph.vk.Queue;
@@ -46,7 +46,7 @@ public class ModelsCache {
     }
 
     private static TransferBuffer createJointMatricesBuffers(VkCtx vkCtx, AnimatedFrame frame) {
-        Matrix4f[] matrices = frame.jointMatrices();
+        Float4x4[] matrices = frame.jointMatrices();
         int numMatrices = matrices.length;
         int bufferSize = numMatrices * VkUtils.MAT4X4_SIZE;
 

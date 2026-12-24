@@ -1,6 +1,6 @@
 package org.vulkanb.eng.model;
 
-import org.joml2.Matrix4f;
+import org.joml2.Float4x4;
 
-public record AnimatedFrame(Matrix4f[] jointMatrices) {
+public record AnimatedFrame(Float4x4[] jointMatrices) {
 }

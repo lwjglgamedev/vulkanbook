@@ -40,14 +40,14 @@ public class Main implements IGameLogic {
 
         ModelData sponzaModel = ModelLoader.loadModel("resources/models/sponza/Sponza.json");
         models.add(sponzaModel);
-        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Vector3f(0.0f, 0.0f, 0.0f));
+        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Float3(0.0f, 0.0f, 0.0f));
         scene.addEntity(sponzaEntity);
 
         List<MaterialData> materials = new ArrayList<>(ModelLoader.loadMaterials("resources/models/sponza/Sponza_mat.json"));
 
         ModelData treeModel = ModelLoader.loadModel("resources/models/tree/tree.json");
         models.add(treeModel);
-        Entity treeEntity = new Entity("treeEntity", treeModel.id(), new Vector3f(0.0f, 0.0f, 0.0f));
+        Entity treeEntity = new Entity("treeEntity", treeModel.id(), new Float3(0.0f, 0.0f, 0.0f));
         treeEntity.setScale(0.005f);
         scene.addEntity(treeEntity);
         materials.addAll(ModelLoader.loadMaterials("resources/models/tree/tree_mat.json"));
@@ -55,7 +55,7 @@ public class Main implements IGameLogic {
         scene.getAmbientLightColor().set(1.0f, 1.0f, 1.0f);
         scene.setAmbientLightIntensity(0.2f);
         List<Light> lights = new ArrayList<>();
-        dirLight = new Light(new Vector3f(0.0f, -1.0f, 0.0f), true, 8.0f, new Vector3f(1.0f, 1.0f, 1.0f));
+        dirLight = new Light(new Float3(0.0f, -1.0f, 0.0f), true, 8.0f, new Float3(1.0f, 1.0f, 1.0f));
         lights.add(dirLight);
 
         Light[] lightArr = new Light[lights.size()];
@@ -104,8 +104,8 @@ public class Main implements IGameLogic {
         MouseInput mi = window.getMouseInput();
         if (mi.isRightButtonPressed()) {
             Float2 deltaPos = mi.getDeltaPos();
-            camera.addRotation((float) Math.toRadians(-deltaPos.y * MOUSE_SENSITIVITY),
-                    (float) Math.toRadians(-deltaPos.x * MOUSE_SENSITIVITY));
+            camera.addRotation((float) Math.toRadians(-deltaPos.y() * MOUSE_SENSITIVITY),
+                    (float) Math.toRadians(-deltaPos.x() * MOUSE_SENSITIVITY));
         }
 
         if (angleInc != 0.0) {
@@ -127,7 +127,7 @@ public class Main implements IGameLogic {
     private void updateDirLight() {
         float zValue = (float) Math.cos(Math.toRadians(lightAngle));
         float yValue = (float) Math.sin(Math.toRadians(lightAngle));
-        Vector3f lightDirection = dirLight.getPosition();
+        Float3 lightDirection = dirLight.getPosition();
         lightDirection.x = 0;
         lightDirection.y = yValue;
         lightDirection.z = zValue;

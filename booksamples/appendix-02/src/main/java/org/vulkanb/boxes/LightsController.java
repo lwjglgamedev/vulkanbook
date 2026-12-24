@@ -1,6 +1,6 @@
 package org.vulkanb.boxes;
 
-import org.joml2.Vector3f;
+import org.joml2.Float3;
 import org.vulkanb.eng.EngCtx;
 import org.vulkanb.eng.scene.*;
 import org.vulkanb.eng.wnd.KeyboardInput;
@@ -19,7 +19,7 @@ public class LightsController {
         scene.getAmbientLightColor().set(1.0f, 1.0f, 1.0f);
         scene.setAmbientLightIntensity(0.1f);
         List<Light> lights = new ArrayList<>();
-        directionalLight = new Light(new Vector3f(0.0f, 0.0f, 0.0f), true, 5.0f, new Vector3f(1.0f, 1.0f, 1.0f));
+        directionalLight = new Light(new Float3(0.0f, 0.0f, 0.0f), true, 5.0f, new Float3(1.0f, 1.0f, 1.0f));
         lights.add(directionalLight);
         Light[] lightArr = new Light[lights.size()];
         lightArr = lights.toArray(lightArr);
@@ -47,7 +47,7 @@ public class LightsController {
     private void updateDirectionalLight() {
         float zValue = (float) Math.cos(Math.toRadians(lightAngle));
         float yValue = (float) Math.sin(Math.toRadians(lightAngle));
-        Vector3f lightDirection = directionalLight.getPosition();
+        Float3 lightDirection = directionalLight.getPosition();
         lightDirection.x = 0;
         lightDirection.y = -yValue;
         lightDirection.z = zValue;

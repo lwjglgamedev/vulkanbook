@@ -1,6 +1,6 @@
 package org.vulkanb.eng.model;
 
-import org.joml2.Matrix4f;
+import org.joml2.Float4x4;
 
-public record Bone(int boneId, String boneName, Matrix4f offsetMatrix) {
+public record Bone(int boneId, String boneName, Float4x4 offsetMatrix) {
 }

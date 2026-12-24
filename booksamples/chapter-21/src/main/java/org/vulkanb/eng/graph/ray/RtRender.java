@@ -1,6 +1,6 @@
 package org.vulkanb.eng.graph.ray;
 
-import org.joml2.Matrix4f;
+import org.joml2.Float4x4;
 import org.lwjgl.system.*;
 import org.lwjgl.util.shaderc.Shaderc;
 import org.lwjgl.vulkan.*;
@@ -44,8 +44,8 @@ public class RtRender {
     private final DescSetLayout descLayoutText;
     private final DescSetLayout descLayoutVtxUniform;
     private final RtPipeline pipeline;
-    private final Matrix4f prevProjMatrix;
-    private final Matrix4f prevViewMatrix;
+    private final Float4x4 prevProjMatrix;
+    private final Float4x4 prevViewMatrix;
     private final VkBuffer projMatrixBuff;
     private final ShaderBindingTables shaderBindingTables;
     private final TextureSampler textureSampler;
@@ -57,8 +57,8 @@ public class RtRender {
 
     public RtRender(VkCtx vkCtx, Scene scene) {
         blasMap = new HashMap<>();
-        prevViewMatrix = new Matrix4f(scene.getCamera().getViewMatrix());
-        prevProjMatrix = new Matrix4f(scene.getProjection().getProjectionMatrix());
+        prevViewMatrix = new Float4x4(scene.getCamera().getViewMatrix());
+        prevProjMatrix = new Float4x4(scene.getProjection().getProjectionMatrix());
         modelsOffsets = new ArrayList<>();
 
         attColor = createColorAttachment(vkCtx);
@@ -383,8 +383,8 @@ public class RtRender {
 
     private void updateFrame(VkCtx vkCtx, Scene scene, CmdPool cmdPool, Queue queue) {
         boolean changed = false;
-        Matrix4f viewMatrix = scene.getCamera().getViewMatrix();
-        Matrix4f projMatrix = scene.getProjection().getProjectionMatrix();
+        Float4x4 viewMatrix = scene.getCamera().getViewMatrix();
+        Float4x4 projMatrix = scene.getProjection().getProjectionMatrix();
         if (!viewMatrix.equals(prevViewMatrix)) {
             prevViewMatrix.set(viewMatrix);
             changed = true;

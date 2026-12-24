@@ -57,7 +57,7 @@ package org.vulkanb.eng.model;
 
 import com.beust.jcommander.*;
 import com.google.gson.*;
-import org.joml2.Vector4f;
+import org.joml2.Float4;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.assimp.*;
 import org.lwjgl.system.MemoryStack;
@@ -197,13 +197,13 @@ public class ModelGenerator {
     ...
     private MaterialData processMaterial(AIScene aiScene, AIMaterial aiMaterial, String modelName, String baseDir, int pos)
             throws IOException {
-        Vector4f diffuse = new Vector4f();
+        Float4 diffuse = new Float4();
         AIColor4D color = AIColor4D.create();
 
         int result = aiGetMaterialColor(aiMaterial, AI_MATKEY_COLOR_DIFFUSE, aiTextureType_NONE, 0,
                 color);
         if (result == aiReturn_SUCCESS) {
-            diffuse.set(color.r(), color.g(), color.b(), color.a());
+            diffuse = new Float4(color.r(), color.g(), color.b(), color.a());
         }
 
         String diffuseTexture = processTexture(aiScene, aiMaterial, baseDir, aiTextureType_DIFFUSE);
@@ -263,9 +263,9 @@ public class ModelGenerator {
  ```java
  package org.vulkanb.eng.model;
 
-import org.joml2.Vector4f;
+import org.joml2.Float4;
 
-public record MaterialData(String id, String texturePath, Vector4f diffuseColor) {
+public record MaterialData(String id, String texturePath, Float4 diffuseColor) {
 }
  ```
 
@@ -1060,6 +1060,7 @@ In order to manage materials we will need to create a new class `MaterialsCache`
 ```java
 package org.vulkanb.eng.graph;
 
+import org.joml2.Float4;
 import org.lwjgl.system.MemoryUtil;
 import org.tinylog.Logger;
 import org.vulkanb.eng.graph.vk.*;
@@ -1151,7 +1152,11 @@ public class MaterialsCache {
             VulkanMaterial vulkanMaterial = new VulkanMaterial(material.id());
             materialsMap.put(vulkanMaterial.id(), vulkanMaterial);
 
-            material.diffuseColor().get(offset, data);
+            Float4 diffuse = material.diffuseColor();
+            data.putFloat(offset, diffuse.x());
+            data.putFloat(offset + Float.BYTES, diffuse.y());
+            data.putFloat(offset + Float.BYTES * 2, diffuse.z());
+            data.putFloat(offset + Float.BYTES * 3, diffuse.w());
             data.putInt(offset + VkUtils.VEC4_SIZE, hasTexture ? 1 : 0);
             data.putInt(offset + VkUtils.VEC4_SIZE + VkUtils.INT_SIZE, textureCache.getPosition(texturePath));
 
@@ -2137,10 +2142,10 @@ public class VkUtils {
     ...
     public static final int VEC4_SIZE = 4 * FLOAT_SIZE;
     ...
-    public static void copyMatrixToBuffer(VkCtx vkCtx, VkBuffer vkBuffer, Matrix4f matrix, int offset) {
+    public static void copyMatrixToBuffer(VkCtx vkCtx, VkBuffer vkBuffer, Float4x4 matrix, int offset) {
         long mappedMemory = vkBuffer.map(vkCtx);
         ByteBuffer matrixBuffer = MemoryUtil.memByteBuffer(mappedMemory, (int) vkBuffer.getRequestedSize());
-        matrix.get(offset, matrixBuffer);
+        matrix.store(offset, matrixBuffer);
         vkBuffer.unMap(vkCtx);
     }
 
@@ -2270,8 +2275,8 @@ The `setPushConstants` needs also to be changed:
 ```java
 public class ScnRender {
     ...
-    private void setPushConstants(VkCommandBuffer cmdHandle, Matrix4f modelMatrix, int materialIdx) {
-        modelMatrix.get(0, pushConstBuff);
+    private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 modelMatrix, int materialIdx) {
+        modelMatrix.store(0, pushConstBuff);
         pushConstBuff.putInt(VkUtils.MAT4X4_SIZE, materialIdx);
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0,
                 pushConstBuff.slice(0, VkUtils.MAT4X4_SIZE));
@@ -2379,7 +2384,7 @@ public class Main implements IGameLogic {
 
         ModelData cubeModel = ModelLoader.loadModel("resources/models/cube/cube.json");
         models.add(cubeModel);
-        cubeEntity = new Entity("CubeEntity", cubeModel.id(), new Vector3f(0.0f, 0.0f, -2.0f));
+        cubeEntity = new Entity("CubeEntity", cubeModel.id(), new Float3(0.0f, 0.0f, -2.0f));
         scene.addEntity(cubeEntity);
 
         List<MaterialData> materials = new ArrayList<>(ModelLoader.loadMaterials("resources/models/cube/cube_mat.json"));

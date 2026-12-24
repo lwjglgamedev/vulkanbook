@@ -30,7 +30,7 @@
   "allDeclaredConstructors": true
 },
 {
-  "name":"org.joml2.Vector4f",
+  "name":"org.joml2.Float4",
   "unsafeAllocated": true
 }
 ]

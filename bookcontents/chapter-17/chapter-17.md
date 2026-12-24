@@ -55,9 +55,9 @@ It is just another `record` that defines a name, the milliseconds that each fram
 ```java
 package org.vulkanb.eng.model;
 
-import org.joml2.Matrix4f;
+import org.joml2.Float4x4;
 
-public record AnimatedFrame(Matrix4f[] jointMatrices) {
+public record AnimatedFrame(Float4x4[] jointMatrices) {
 }
 ```
 
@@ -72,7 +72,7 @@ public class ModelGenerator {
     private static final Pattern EMBED_TEXT_ID = Pattern.compile("\\*([0-9]+)");
     private static final int FLAGS = aiProcess_GenSmoothNormals | aiProcess_JoinIdenticalVertices |
             aiProcess_Triangulate | aiProcess_FixInfacingNormals | aiProcess_CalcTangentSpace;
-    private static final Matrix4f IDENTITY_MATRIX = new Matrix4f();
+    private static final Float4x4 IDENTITY_MATRIX = new Float4x4();
 
     @Parameter(names = "-a", description = "Animated model")
     private boolean animation;
@@ -105,7 +105,7 @@ public class ModelGenerator {
             }
 
             Node rootNode = buildNodesTree(aiScene.mRootNode(), null);
-            Matrix4f globalInverseTransformation = toMatrix(aiScene.mRootNode().mTransformation()).invert();
+            Float4x4 globalInverseTransformation = toMatrix(aiScene.mRootNode().mTransformation()).invert();
             animations = processAnimations(aiScene, boneList, rootNode, globalInverseTransformation);
         }
 
@@ -181,9 +181,9 @@ In that `processBones` method, we first construct a list of bones. Each bone wil
 ```java
 package org.vulkanb.eng.model;
 
-import org.joml2.Matrix4f;
+import org.joml2.Float4x4;
 
-public record Bone(int boneId, String boneName, Matrix4f offsetMatrix) {
+public record Bone(int boneId, String boneName, Float4x4 offsetMatrix) {
 }
 ```
 
@@ -220,7 +220,7 @@ The `Node` class is defined like this:
 ```java
 package org.vulkanb.eng.model;
 
-import org.joml2.Matrix4f;
+import org.joml2.Float4x4;
 
 import java.util.*;
 
@@ -228,10 +228,10 @@ public class Node {
 
     private final List<Node> children;
     private final String name;
-    private final Matrix4f nodeTransformation;
+    private final Float4x4 nodeTransformation;
     private final Node parent;
 
-    public Node(String name, Node parent, Matrix4f nodeTransformation) {
+    public Node(String name, Node parent, Float4x4 nodeTransformation) {
         this.name = name;
         this.parent = parent;
         this.nodeTransformation = nodeTransformation;
@@ -250,7 +250,7 @@ public class Node {
         return name;
     }
 
-    public Matrix4f getNodeTransformation() {
+    public Float4x4 getNodeTransformation() {
         return nodeTransformation;
     }
 
@@ -267,7 +267,7 @@ Back to the `ModelGenerator` class, let’s review the `processAnimations` metho
 public class ModelGenerator {
     ...
     private static List<Animation> processAnimations(AIScene aiScene, List<Bone> boneList,
-                                                     Node rootNode, Matrix4f globalInverseTransformation) {
+                                                     Node rootNode, Float4x4 globalInverseTransformation) {
         List<Animation> animations = new ArrayList<>();
 
         int maxJointsMatricesLists = EngCfg.getInstance().getMaxJointsMatricesLists();
@@ -283,7 +283,7 @@ public class ModelGenerator {
             animations.add(animation);
 
             for (int j = 0; j < maxFrames; j++) {
-                Matrix4f[] jointMatrices = new Matrix4f[maxJointsMatricesLists];
+                Float4x4[] jointMatrices = new Float4x4[maxJointsMatricesLists];
                 Arrays.fill(jointMatrices, IDENTITY_MATRIX);
                 AnimatedFrame animatedFrame = new AnimatedFrame(jointMatrices);
                 buildFrameMatrices(aiAnimation, boneList, animatedFrame, j, rootNode,
@@ -325,18 +325,18 @@ Going back to the `processAnimations` method, with that information, we are read
 public class ModelGenerator {
     ...
     private static void buildFrameMatrices(AIAnimation aiAnimation, List<Bone> boneList, AnimatedFrame animatedFrame,
-                                           int frame, Node node, Matrix4f parentTransformation, Matrix4f globalInverseTransform) {
+                                           int frame, Node node, Float4x4 parentTransformation, Float4x4 globalInverseTransform) {
         String nodeName = node.getName();
         AINodeAnim aiNodeAnim = findAIAnimNode(aiAnimation, nodeName);
-        Matrix4f nodeTransform = node.getNodeTransformation();
+        Float4x4 nodeTransform = node.getNodeTransformation();
         if (aiNodeAnim != null) {
             nodeTransform = buildNodeTransformationMatrix(aiNodeAnim, frame);
         }
-        Matrix4f nodeGlobalTransform = new Matrix4f(parentTransformation).mul(nodeTransform);
+        Float4x4 nodeGlobalTransform = new Float4x4(parentTransformation).mul(nodeTransform);
 
         List<Bone> affectedBones = boneList.stream().filter(b -> b.boneName().equals(nodeName)).toList();
         for (Bone bone : affectedBones) {
-            Matrix4f boneTransform = new Matrix4f(globalInverseTransform).mul(nodeGlobalTransform).
+            Float4x4 boneTransform = new Float4x4(globalInverseTransform).mul(nodeGlobalTransform).
                     mul(bone.offsetMatrix());
             animatedFrame.jointMatrices()[bone.boneId()] = boneTransform;
         }
@@ -383,7 +383,7 @@ Let’s review the `buildNodeTransformationMatrix` method:
 ```java
 public class ModelGenerator {
     ...
-    private static Matrix4f buildNodeTransformationMatrix(AINodeAnim aiNodeAnim, int frame) {
+    private static Float4x4 buildNodeTransformationMatrix(AINodeAnim aiNodeAnim, int frame) {
         AIVectorKey.Buffer positionKeys = aiNodeAnim.mPositionKeys();
         AIVectorKey.Buffer scalingKeys = aiNodeAnim.mScalingKeys();
         AIQuatKey.Buffer rotationKeys = aiNodeAnim.mRotationKeys();
@@ -391,7 +391,7 @@ public class ModelGenerator {
         AIVectorKey aiVecKey;
         AIVector3D vec;
 
-        Matrix4f nodeTransform = new Matrix4f();
+        Float4x4 nodeTransform = new Float4x4();
         int numPositions = aiNodeAnim.mNumPositionKeys();
         if (numPositions > 0) {
             aiVecKey = positionKeys.get(Math.min(numPositions - 1, frame));
@@ -402,7 +402,7 @@ public class ModelGenerator {
         if (numRotations > 0) {
             AIQuatKey quatKey = rotationKeys.get(Math.min(numRotations - 1, frame));
             AIQuaternion aiQuat = quatKey.mValue();
-            Quaternionf quat = new Quaternionf(aiQuat.x(), aiQuat.y(), aiQuat.z(), aiQuat.w());
+            FloatQuat quat = new FloatQuat(aiQuat.x(), aiQuat.y(), aiQuat.z(), aiQuat.w());
             nodeTransform.rotate(quat);
         }
         int numScalingKeys = aiNodeAnim.mNumScalingKeys();
@@ -424,8 +424,8 @@ Finally, the `toMatrix` just copies an Assimp matrix to a JOML Matrix:
 ```java
 public class ModelGenerator {
     ...
-    private static Matrix4f toMatrix(AIMatrix4x4 aiMatrix4x4) {
-        Matrix4f result = new Matrix4f();
+    private static Float4x4 toMatrix(AIMatrix4x4 aiMatrix4x4) {
+        Float4x4 result = new Float4x4();
         result.m00(aiMatrix4x4.a1());
         result.m10(aiMatrix4x4.a2());
         result.m20(aiMatrix4x4.a3());
@@ -707,7 +707,7 @@ The `createJointMatricesBuffers` is defined like this:
 public class ModelsCache {
     ...
     private static TransferBuffer createJointMatricesBuffers(VkCtx vkCtx, AnimatedFrame frame) {
-        Matrix4f[] matrices = frame.jointMatrices();
+        Float4x4[] matrices = frame.jointMatrices();
         int numMatrices = matrices.length;
         int bufferSize = numMatrices * VkUtils.MAT4X4_SIZE;
 
@@ -1563,7 +1563,7 @@ public class Main implements IGameLogic {
         ModelData bobModelData = ModelLoader.loadModel("resources/models/bob/boblamp.json");
         models.add(bobModelData);
         maxFrames = bobModelData.animations().get(0).frames().size();
-        bobEntity = new Entity("BobEntity", bobModelData.id(), new Vector3f(0.0f, 0.0f, 0.0f));
+        bobEntity = new Entity("BobEntity", bobModelData.id(), new Float3(0.0f, 0.0f, 0.0f));
         bobEntity.setScale(0.04f);
         bobEntity.getRotation().rotateY((float) Math.toRadians(-90.0f));
         bobEntity.updateModelMatrix();

@@ -1,11 +1,11 @@
 package org.vulkanb.eng.scene;
 
-import org.joml2.Matrix4f;
+import org.joml2.*;
 
 public class Projection {
 
     private final float fov;
-    private final Matrix4f projectionMatrix;
+    private Float4x4 projectionMatrix;
     private final float zFar;
     private final float zNear;
 
@@ -13,7 +13,7 @@ public class Projection {
         this.fov = fov;
         this.zNear = zNear;
         this.zFar = zFar;
-        projectionMatrix = new Matrix4f();
+        projectionMatrix = new Float4x4();
         resize(width, height);
     }
 
@@ -21,7 +21,7 @@ public class Projection {
         return fov;
     }
 
-    public Matrix4f getProjectionMatrix() {
+    public Float4x4 getProjectionMatrix() {
         return projectionMatrix;
     }
 

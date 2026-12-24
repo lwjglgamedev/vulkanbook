@@ -1,6 +1,6 @@
 package org.vulkanb.boxes;
 
-import org.joml2.Vector3f;
+import org.joml2.Float3;
 import org.vulkanb.eng.scene.Entity;
 
 public class MovableItem {
@@ -67,7 +67,7 @@ public class MovableItem {
             return;
         }
         float inc = diffMillis * speed;
-        Vector3f entityPos = entity.getPosition();
+        Float3 entityPos = entity.getPosition();
         switch (moveDir) {
             case LEFT -> {
                 float posX = entityPos.x - inc;

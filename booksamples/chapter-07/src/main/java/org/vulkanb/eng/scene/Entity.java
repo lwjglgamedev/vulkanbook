@@ -6,18 +6,18 @@ public class Entity {
 
     private final String id;
     private final String modelId;
-    private final Matrix4f modelMatrix;
-    private final Vector3f position;
-    private final Quaternionf rotation;
+    private Float4x4 modelMatrix;
+    private Float3 position;
+    private FloatQuat rotation;
     private float scale;
 
-    public Entity(String id, String modelId, Vector3f position) {
+    public Entity(String id, String modelId, Float3 position) {
         this.id = id;
         this.modelId = modelId;
         this.position = position;
         scale = 1;
-        rotation = new Quaternionf();
-        modelMatrix = new Matrix4f();
+        rotation = FloatQuat.makeIdentity();
+        modelMatrix = Float4x4.makeIdentity();
         updateModelMatrix();
     }
 
@@ -25,19 +25,19 @@ public class Entity {
         return id;
     }
 
+    public Float4x4 getModelMatrix() {
+        return modelMatrix;
+    }
+
     public String getModelId() {
         return modelId;
     }
 
-    public Matrix4f getModelMatrix() {
-        return modelMatrix;
-    }
-
-    public Vector3f getPosition() {
+    public Float3 getPosition() {
         return position;
     }
 
-    public Quaternionf getRotation() {
+    public FloatQuat getRotation() {
         return rotation;
     }
 
@@ -46,16 +46,16 @@ public class Entity {
     }
 
     public void resetRotation() {
-        rotation.x = 0.0f;
-        rotation.y = 0.0f;
-        rotation.z = 0.0f;
-        rotation.w = 1.0f;
+        rotation = FloatQuat.makeIdentity();
     }
 
     public final void setPosition(float x, float y, float z) {
-        position.x = x;
-        position.y = y;
-        position.z = z;
+        position = new Float3(x, y, z);
+        updateModelMatrix();
+    }
+
+    public void setRotation(FloatQuat rotation) {
+        this.rotation = rotation;
         updateModelMatrix();
     }
 
@@ -65,6 +65,6 @@ public class Entity {
     }
 
     public void updateModelMatrix() {
-        modelMatrix.translationRotateScale(position, rotation, scale);
+        modelMatrix = Float4x4.composeTRS(position, rotation, new Float3(scale));
     }
 }

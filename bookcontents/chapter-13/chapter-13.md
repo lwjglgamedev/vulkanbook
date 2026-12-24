@@ -124,7 +124,7 @@ Let's continue by modelling an OpenAL, which will be implemented by class named 
 ```java
 package org.vulkanb.eng.sound;
 
-import org.joml2.Vector3f;
+import org.joml2.Float3;
 
 import static org.lwjgl.openal.AL10.*;
 
@@ -164,7 +164,7 @@ public class SoundSource {
         alSourcef(sourceId, AL_GAIN, gain);
     }
 
-    public void setPosition(Vector3f position) {
+    public void setPosition(Float3 position) {
         alSource3f(sourceId, AL_POSITION, position.x, position.y, position.z);
     }
 
@@ -185,7 +185,7 @@ Now it’s turn for the listener which, surprise, is modeled by a class named `S
 ```java
 package org.vulkanb.eng.sound;
 
-import org.joml2.Vector3f;
+import org.joml2.Float3;
 
 import java.nio.FloatBuffer;
 
@@ -193,12 +193,12 @@ import static org.lwjgl.openal.AL10.*;
 
 public class SoundListener {
 
-    public SoundListener(Vector3f position) {
+    public SoundListener(Float3 position) {
         alListener3f(AL_POSITION, position.x, position.y, position.z);
         alListener3f(AL_VELOCITY, 0, 0, 0);
     }
 
-    public void setOrientation(Vector3f at, Vector3f up) {
+    public void setOrientation(Float3 at, Float3 up) {
         float[] data = new float[6];
         data[0] = at.x;
         data[1] = at.y;
@@ -209,11 +209,11 @@ public class SoundListener {
         alListenerfv(AL_ORIENTATION, FloatBuffer.wrap(data));
     }
 
-    public void setPosition(Vector3f position) {
+    public void setPosition(Float3 position) {
         alListener3f(AL_POSITION, position.x, position.y, position.z);
     }
 
-    public void setSpeed(Vector3f speed) {
+    public void setSpeed(Float3 speed) {
         alListener3f(AL_VELOCITY, speed.x, speed.y, speed.z);
     }
 }
@@ -368,11 +368,11 @@ The `SoundManager` class also has a method to update the listener orientation gi
 public class SoundManager {
     ...
     public void updateListenerPosition(Camera camera) {
-        Matrix4f viewMatrix = camera.getViewMatrix();
+        Float4x4 viewMatrix = camera.getViewMatrix();
         listener.setPosition(camera.getPosition());
-        Vector3f at = new Vector3f();
+        Float3 at = new Float3();
         viewMatrix.positiveZ(at).negate();
-        var up = new Vector3f();
+        var up = new Float3();
         viewMatrix.positiveY(up);
         listener.setOrientation(at, up);
     }
@@ -463,7 +463,7 @@ public class Main implements IGameLogic {
 
         ModelData sponzaModel = ModelLoader.loadModel("resources/models/sponza/Sponza.json");
         models.add(sponzaModel);
-        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Vector3f(0.0f, 0.0f, 0.0f));
+        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Float3(0.0f, 0.0f, 0.0f));
         scene.addEntity(sponzaEntity);
 
         List<MaterialData> materials = new ArrayList<>(ModelLoader.loadMaterials("resources/models/sponza/Sponza_mat.json"));
@@ -486,7 +486,7 @@ public class Main implements IGameLogic {
         SoundBuffer buffer = new SoundBuffer("resources/sounds/creak1.ogg");
         soundMgr.addSoundBuffer(SOUND_BUFFER_PLAYER, buffer);
         SoundSource playerSoundSource = new SoundSource(false, false);
-        playerSoundSource.setPosition(new Vector3f(0.0f, 0.0f, 0.0f));
+        playerSoundSource.setPosition(new Float3(0.0f, 0.0f, 0.0f));
         playerSoundSource.setBuffer(buffer.getBufferId());
         soundMgr.addSoundSource(SOUND_SOURCE_PLAYER, playerSoundSource);
 
@@ -525,8 +525,8 @@ public class Main implements IGameLogic {
         MouseInput mi = window.getMouseInput();
         if (mi.isRightButtonPressed()) {
             Float2 deltaPos = mi.getDeltaPos();
-            camera.addRotation((float) Math.toRadians(-deltaPos.y * MOUSE_SENSITIVITY),
-                    (float) Math.toRadians(-deltaPos.x * MOUSE_SENSITIVITY));
+            camera.addRotation((float) Math.toRadians(-deltaPos.y() * MOUSE_SENSITIVITY),
+                    (float) Math.toRadians(-deltaPos.x() * MOUSE_SENSITIVITY));
         }
 
         engCtx.soundManager().updateListenerPosition(camera);

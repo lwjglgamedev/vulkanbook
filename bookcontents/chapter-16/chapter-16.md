@@ -28,18 +28,18 @@ We will start by creating a new package, `org.vulkanb.eng.graph.shadows`, that w
 ```java
 package org.vulkanb.eng.graph.shadow;
 
-import org.joml2.Matrix4f;
+import org.joml2.Float4x4;
 
 public class CascadeData {
 
-    private final Matrix4f projViewMatrix;
+    private final Float4x4 projViewMatrix;
     private float splitDistance;
 
     public CascadeData() {
-        projViewMatrix = new Matrix4f();
+        projViewMatrix = new Float4x4();
     }
 
-    public Matrix4f getProjViewMatrix() {
+    public Float4x4 getProjViewMatrix() {
         return projViewMatrix;
     }
 
@@ -47,7 +47,7 @@ public class CascadeData {
         return splitDistance;
     }
 
-    public void setProjViewMatrix(Matrix4f projViewMatrix) {
+    public void setProjViewMatrix(Float4x4 projViewMatrix) {
         this.projViewMatrix.set(projViewMatrix);
     }
 
@@ -97,8 +97,8 @@ import java.util.List;
 public class ShadowUtils {
 
     private static final float LAMBDA = 0.95f;
-    private static final Vector3f UP = new Vector3f(0.0f, 1.0f, 0.0f);
-    private static final Vector3f UP_ALT = new Vector3f(0.0f, 0.0f, 1.0f);
+    private static final Float3 UP = new Float3(0.0f, 1.0f, 0.0f);
+    private static final Float3 UP_ALT = new Float3(0.0f, 0.0f, 1.0f);
 
     private ShadowUtils() {
         // Utility class
@@ -110,9 +110,9 @@ public class ShadowUtils {
     // combined with this source: https://github.com/TheRealMJP/Shadows
     public static void updateCascadeShadows(CascadeShadows cascadeShadows, Scene scene) {
         Camera camera = scene.getCamera();
-        Matrix4f viewMatrix = camera.getViewMatrix();
+        Float4x4 viewMatrix = camera.getViewMatrix();
         Projection projection = scene.getProjection();
-        Matrix4f projMatrix = projection.getProjectionMatrix();
+        Float4x4 projMatrix = projection.getProjectionMatrix();
         Light[] lights = scene.getLights();
         int numLights = lights.length;
         Light dirLight = null;
@@ -125,7 +125,7 @@ public class ShadowUtils {
         if (dirLight == null) {
             throw new RuntimeException("Could not find directional light");
         }
-        Vector4f lightPos = dirLight.position();
+        Float4 lightPos = dirLight.position();
 
         float[] cascadeSplits = new float[Scene.SHADOW_MAP_CASCADE_COUNT];
 
@@ -184,22 +184,22 @@ public class ShadowUtils {
         for (int i = 0; i < numCascades; i++) {
             float splitDist = cascadeSplits[i];
 
-            Vector3f[] frustumCorners = new Vector3f[]{
-                    new Vector3f(-1.0f, 1.0f, 0.0f),
-                    new Vector3f(1.0f, 1.0f, 0.0f),
-                    new Vector3f(1.0f, -1.0f, 0.0f),
-                    new Vector3f(-1.0f, -1.0f, 0.0f),
-                    new Vector3f(-1.0f, 1.0f, 1.0f),
-                    new Vector3f(1.0f, 1.0f, 1.0f),
-                    new Vector3f(1.0f, -1.0f, 1.0f),
-                    new Vector3f(-1.0f, -1.0f, 1.0f),
+            Float3[] frustumCorners = new Float3[]{
+                    new Float3(-1.0f, 1.0f, 0.0f),
+                    new Float3(1.0f, 1.0f, 0.0f),
+                    new Float3(1.0f, -1.0f, 0.0f),
+                    new Float3(-1.0f, -1.0f, 0.0f),
+                    new Float3(-1.0f, 1.0f, 1.0f),
+                    new Float3(1.0f, 1.0f, 1.0f),
+                    new Float3(1.0f, -1.0f, 1.0f),
+                    new Float3(-1.0f, -1.0f, 1.0f),
             };
 
             // Project frustum corners into world space
-            var invCam = (new Matrix4f(projMatrix).mul(viewMatrix)).invert();
+            var invCam = (new Float4x4(projMatrix).mul(viewMatrix)).invert();
             for (int j = 0; j < 8; j++) {
-                Vector4f invCorner = new Vector4f(frustumCorners[j], 1.0f).mul(invCam);
-                frustumCorners[j] = new Vector3f(invCorner.x, invCorner.y, invCorner.z).div(invCorner.w);
+                Float4 invCorner = new Float4(frustumCorners[j], 1.0f).mul(invCam);
+                frustumCorners[j] = new Float3(invCorner.x, invCorner.y, invCorner.z).div(invCorner.w);
             }
             ...
         }
@@ -219,9 +219,9 @@ public class ShadowUtils {
         for (int i = 0; i < numCascades; i++) {
             ...
             for (int j = 0; j < 4; j++) {
-                var dist = new Vector3f(frustumCorners[j + 4]).sub(frustumCorners[j]);
-                frustumCorners[j + 4] = new Vector3f(frustumCorners[j]).add(new Vector3f(dist).mul(splitDist));
-                frustumCorners[j] = new Vector3f(frustumCorners[j]).add(new Vector3f(dist).mul(lastSplitDist));
+                var dist = new Float3(frustumCorners[j + 4]).sub(frustumCorners[j]);
+                frustumCorners[j + 4] = new Float3(frustumCorners[j]).add(new Float3(dist).mul(splitDist));
+                frustumCorners[j] = new Float3(frustumCorners[j]).add(new Float3(dist).mul(lastSplitDist));
             }
             ...
         }
@@ -241,7 +241,7 @@ public class ShadowUtils {
         for (int i = 0; i < numCascades; i++) {
             ...
             // Get frustum center
-            var frustumCenter = new Vector3f(0.0f);
+            var frustumCenter = new Float3(0.0f);
             for (int j = 0; j < 8; j++) {
                 frustumCenter.add(frustumCorners[j]);
             }
@@ -250,7 +250,7 @@ public class ShadowUtils {
             var up = UP;
             float sphereRadius = 0.0f;
             for (int j = 0; j < 8; j++) {
-                float dist = new Vector3f(frustumCorners[j]).sub(frustumCenter).length();
+                float dist = new Float3(frustumCorners[j]).sub(frustumCenter).length();
                 sphereRadius = java.lang.Math.max(sphereRadius, dist);
             }
             sphereRadius = (float) java.lang.Math.ceil(sphereRadius * 16.0f) / 16.0f;
@@ -271,30 +271,30 @@ public class ShadowUtils {
         ...
         for (int i = 0; i < numCascades; i++) {
             ...
-            var maxExtents = new Vector3f(sphereRadius, sphereRadius, sphereRadius);
-            var minExtents = new Vector3f(maxExtents).mul(-1.0f);
+            var maxExtents = new Float3(sphereRadius, sphereRadius, sphereRadius);
+            var minExtents = new Float3(maxExtents).mul(-1.0f);
 
-            var lightDir = new Vector3f(lightPos.x, lightPos.y, lightPos.z);
+            var lightDir = new Float3(lightPos.x, lightPos.y, lightPos.z);
             // Get position of the shadow camera
-            var shadowCameraPos = new Vector3f(frustumCenter).add(lightDir.mul(minExtents.z));
+            var shadowCameraPos = new Float3(frustumCenter).add(lightDir.mul(minExtents.z));
 
-            float dot = java.lang.Math.abs(new Vector3f(lightPos.x, lightPos.y, lightPos.z).dot(up));
+            float dot = java.lang.Math.abs(new Float3(lightPos.x, lightPos.y, lightPos.z).dot(up));
             if (dot == 1.0f) {
                 up = UP_ALT;
             }
 
-            var lightViewMatrix = new Matrix4f().lookAt(shadowCameraPos, frustumCenter, up);
-            var lightOrthoMatrix = new Matrix4f().ortho
+            var lightViewMatrix = new Float4x4().lookAt(shadowCameraPos, frustumCenter, up);
+            var lightOrthoMatrix = new Float4x4().ortho
                     (minExtents.x, maxExtents.x, minExtents.y, maxExtents.y, 0.0f, maxExtents.z - minExtents.z, true);
 
             // Stabilize shadow
             int shadowMapSize = EngCfg.getInstance().getShadowMapSize();
-            Vector4f shadowOrigin = new Vector4f(0.0f, 0.0f, 0.0f, 1.0f);
+            Float4 shadowOrigin = new Float4(0.0f, 0.0f, 0.0f, 1.0f);
             lightViewMatrix.transform(shadowOrigin);
             shadowOrigin.mul(shadowMapSize / 2.0f);
 
-            Vector4f roundedOrigin = new Vector4f(shadowOrigin).round();
-            Vector4f roundOffset = roundedOrigin.sub(shadowOrigin);
+            Float4 roundedOrigin = new Float4(shadowOrigin).round();
+            Float4 roundOffset = roundedOrigin.sub(shadowOrigin);
             roundOffset.mul(2.0f / shadowMapSize);
             roundOffset.z = 0.0f;
             roundOffset.w = 0.0f;
@@ -324,7 +324,7 @@ The `ShadowRender` class starts like this:
 ```java
 package org.vulkanb.eng.graph.shadow;
 
-import org.joml2.Matrix4f;
+import org.joml2.Float4x4;
 import org.lwjgl.system.*;
 import org.lwjgl.util.shaderc.Shaderc;
 import org.lwjgl.vulkan.*;
@@ -688,8 +688,8 @@ We will need two methods to set up push constants and upload cascade shadows pro
 ```java
 public class ShadowRender {
     ...
-    private void setPushConstants(VkCommandBuffer cmdHandle, Matrix4f modelMatrix, int materialIdx) {
-        modelMatrix.get(0, pushConstBuff);
+    private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 modelMatrix, int materialIdx) {
+        modelMatrix.store(0, pushConstBuff);
         pushConstBuff.putInt(VkUtils.MAT4X4_SIZE, materialIdx);
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0, pushConstBuff);
     }
@@ -1387,14 +1387,14 @@ public class Main implements IGameLogic {
 
         ModelData sponzaModel = ModelLoader.loadModel("resources/models/sponza/Sponza.json");
         models.add(sponzaModel);
-        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Vector3f(0.0f, 0.0f, 0.0f));
+        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Float3(0.0f, 0.0f, 0.0f));
         scene.addEntity(sponzaEntity);
 
         List<MaterialData> materials = new ArrayList<>(ModelLoader.loadMaterials("resources/models/sponza/Sponza_mat.json"));
 
         ModelData treeModel = ModelLoader.loadModel("resources/models/tree/tree.json");
         models.add(treeModel);
-        Entity treeEntity = new Entity("treeEntity", treeModel.id(), new Vector3f(0.0f, 0.0f, 0.0f));
+        Entity treeEntity = new Entity("treeEntity", treeModel.id(), new Float3(0.0f, 0.0f, 0.0f));
         treeEntity.setScale(0.005f);
         scene.addEntity(treeEntity);
         materials.addAll(ModelLoader.loadMaterials("resources/models/tree/tree_mat.json"));
@@ -1402,7 +1402,7 @@ public class Main implements IGameLogic {
         scene.getAmbientLightColor().set(1.0f, 1.0f, 1.0f);
         scene.setAmbientLightIntensity(0.2f);
         List<Light> lights = new ArrayList<>();
-        dirLight = new Light(new Vector3f(0.0f, -1.0f, 0.0f), true, 8.0f, new Vector3f(1.0f, 1.0f, 1.0f));
+        dirLight = new Light(new Float3(0.0f, -1.0f, 0.0f), true, 8.0f, new Float3(1.0f, 1.0f, 1.0f));
         lights.add(dirLight);
 
         Light[] lightArr = new Light[lights.size()];

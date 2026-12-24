@@ -54,10 +54,10 @@ normals map path, the metallic roughness texture and the metallic and roughness 
 ```java
 package org.vulkanb.eng.model;
 
-import org.joml2.Vector4f;
+import org.joml2.Float4;
 
 public record MaterialData(String id, String texturePath, String normalMapPath, String metalRoughMap,
-                           Vector4f diffuseColor, float roughnessFactor, float metallicFactor) {
+                           Float4 diffuseColor, float roughnessFactor, float metallicFactor) {
 }
 ```
 
@@ -214,7 +214,11 @@ public class MaterialsCache {
         ...
         for (int i = 0; i < numMaterials; i++) {
             ...
-            material.diffuseColor().get(offset, data);
+            Float4 diffuse = material.diffuseColor();
+            data.putFloat(offset, diffuse.x());
+            data.putFloat(offset + Float.BYTES, diffuse.y());
+            data.putFloat(offset + Float.BYTES * 2, diffuse.z());
+            data.putFloat(offset + Float.BYTES * 3, diffuse.w());
             offset += VkUtils.VEC4_SIZE;
             data.putInt(offset, hasTexture ? 1 : 0);
             offset += VkUtils.INT_SIZE;
@@ -259,22 +263,22 @@ In order to apply lighting we need to add support for lights. Therefore, the fir
 ```java
 package org.vulkanb.eng.scene;
 
-import org.joml2.Vector3f;
+import org.joml2.Float3;
 
 public class Light {
-    private final Vector3f color;
+    private final Float3 color;
     private final boolean directional;
-    private final Vector3f position;
+    private Float3 position;
     private float intensity;
 
-    public Light(Vector3f position, boolean directional, float intensity, Vector3f color) {
+    public Light(Float3 position, boolean directional, float intensity, Float3 color) {
         this.position = position;
         this.directional = directional;
         this.intensity = intensity;
         this.color = color;
     }
 
-    public Vector3f getColor() {
+    public Float3 getColor() {
         return color;
     }
 
@@ -282,7 +286,7 @@ public class Light {
         return intensity;
     }
 
-    public Vector3f getPosition() {
+    public Float3 getPosition() {
         return position;
     }
 
@@ -306,18 +310,18 @@ public class Scene {
     ...
     public static final int MAX_LIGHTS = 10;
 
-    private final Vector3f ambientLightColor;
+    private final Float3 ambientLightColor;
     ...
     private float ambientLightIntensity;
     private Light[] lights;
     ...
     public Scene(Window window) {
         ...
-        ambientLightColor = new Vector3f();
+        ambientLightColor = new Float3();
         ambientLightIntensity = 0.0f;
     }
     ...
-    public Vector3f getAmbientLightColor() {
+    public Float3 getAmbientLightColor() {
         return ambientLightColor;
     }
 
@@ -1038,7 +1042,7 @@ public class Main implements IGameLogic {
         ...
         ModelData cubeModel = ModelLoader.loadModel("resources/models/cube/cube.json");
         models.add(cubeModel);
-        lightEntity = new Entity("LightEntity", cubeModel.id(), new Vector3f(0.0f, 0.0f, 0.0f));
+        lightEntity = new Entity("LightEntity", cubeModel.id(), new Float3(0.0f, 0.0f, 0.0f));
         scene.addEntity(lightEntity);
         lightEntity.setScale(0.1f);
 
@@ -1049,12 +1053,12 @@ public class Main implements IGameLogic {
         scene.setAmbientLightIntensity(0.2f);
 
         List<Light> lights = new ArrayList<>();
-        dirLight = new Light(new Vector3f(0.0f, -1.0f, 0.0f), true, 1.0f, new Vector3f(1.0f, 1.0f, 1.0f));
+        dirLight = new Light(new Float3(0.0f, -1.0f, 0.0f), true, 1.0f, new Float3(1.0f, 1.0f, 1.0f));
         lights.add(dirLight);
 
-        pointLight = new Light(new Vector3f(5.0f, 3.4f, 1.2f), false, 1.0f, new Vector3f(0.0f, 1.0f, 0.0f));
+        pointLight = new Light(new Float3(5.0f, 3.4f, 1.2f), false, 1.0f, new Float3(0.0f, 1.0f, 0.0f));
         lights.add(pointLight);
-        Vector3f pointPos = pointLight.getPosition();
+        Float3 pointPos = pointLight.getPosition();
 
         lightEntity.setPosition(pointPos.x, pointPos.y, pointPos.z);
         lightEntity.updateModelMatrix();
@@ -1112,8 +1116,8 @@ public class Main implements IGameLogic {
         MouseInput mi = window.getMouseInput();
         if (mi.isRightButtonPressed()) {
             Float2 deltaPos = mi.getDeltaPos();
-            camera.addRotation((float) Math.toRadians(-deltaPos.y * MOUSE_SENSITIVITY),
-                    (float) Math.toRadians(-deltaPos.x * MOUSE_SENSITIVITY));
+            camera.addRotation((float) Math.toRadians(-deltaPos.y() * MOUSE_SENSITIVITY),
+                    (float) Math.toRadians(-deltaPos.x() * MOUSE_SENSITIVITY));
         }
 
         if (angleInc != 0.0) {
@@ -1129,7 +1133,7 @@ public class Main implements IGameLogic {
 
     @Override
     public void update(EngCtx engCtx, long diffTimeMillis) {
-        Vector3f pointPos = pointLight.getPosition();
+        Float3 pointPos = pointLight.getPosition();
         lightEntity.setPosition(pointPos.x, pointPos.y, pointPos.z);
         lightEntity.updateModelMatrix();
     }
@@ -1137,7 +1141,7 @@ public class Main implements IGameLogic {
     private void updateDirLight() {
         float zValue = (float) Math.cos(Math.toRadians(lightAngle));
         float yValue = (float) Math.sin(Math.toRadians(lightAngle));
-        Vector3f lightDirection = dirLight.getPosition();
+        Float3 lightDirection = dirLight.getPosition();
         lightDirection.x = 0;
         lightDirection.y = yValue;
         lightDirection.z = zValue;

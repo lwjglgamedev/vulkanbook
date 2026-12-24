@@ -398,12 +398,12 @@ If we are going to represent 3D scenes, we need to project from the 3D world int
 ```java
 package org.vulkanb.eng.scene;
 
-import org.joml2.Matrix4f;
+import org.joml2.*;
 
 public class Projection {
 
     private final float fov;
-    private final Matrix4f projectionMatrix;
+    private Float4x4 projectionMatrix;
     private final float zFar;
     private final float zNear;
 
@@ -411,7 +411,7 @@ public class Projection {
         this.fov = fov;
         this.zNear = zNear;
         this.zFar = zFar;
-        projectionMatrix = new Matrix4f();
+        projectionMatrix = new Float4x4();
         resize(width, height);
     }
 
@@ -419,7 +419,7 @@ public class Projection {
         return fov;
     }
 
-    public Matrix4f getProjectionMatrix() {
+    public Float4x4 getProjectionMatrix() {
         return projectionMatrix;
     }
 
@@ -432,13 +432,13 @@ public class Projection {
     }
 
     public void resize(int width, int height) {
-        projectionMatrix.identity();
-        projectionMatrix.perspective(fov, (float) width / (float) height, zNear, zFar, true);
+        projectionMatrix = Float4x4.makePerspective(
+                fov, (float) width / (float) height, zNear, zFar, DepthRange.ZERO_TO_ONE);
     }
 }
 ```
 
-We are using the [JOML](https://github.com/JOML-CI/JOML) library to create a `Matrix4f` which will hold the projection matrix. The `resize`should be called, at least once, to initialize the parameters of the matrix with the correct parameters (by invoking the `Matrix4f` `Projection`method). The `Projection` method receives the usual arguments, the field of view (in  radians), the aspect ratio and the near and far planes. You may have noticed that it receives an extra argument, which in JOML documentation is named `zZeroToOne`. We have already talked about that Vulkan uses a different coordinate System where y axis point downwards. Vulkan also defines a different range for z coordinates. The Normalized Device Coordinates (NDC), in OpenGL use the range [-1, 1] to represent screen coordinates and also for the z value. Anything outside that range is considered to be out of the field of view and will not be presented. In Vulkan, and also in Direct3D, the NDC range used for the z coordinates is [0, 1]. We need to set the `zZeroToOne` parameter to true to be compliant with Vulkan coordinates System.
+We are using the [JOML](https://github.com/JOML-CI/JOML) library to create a `Float4x4` which will hold the projection matrix. The `resize`should be called, at least once, to initialize the parameters of the matrix with the correct parameters (by invoking the `Float4x4` `Projection`method). The `Projection` method receives the usual arguments, the field of view (in  radians), the aspect ratio and the near and far planes. You may have noticed that it receives an extra argument, which in JOML documentation is named `zZeroToOne`. We have already talked about that Vulkan uses a different coordinate System where y axis point downwards. Vulkan also defines a different range for z coordinates. The Normalized Device Coordinates (NDC), in OpenGL use the range [-1, 1] to represent screen coordinates and also for the z value. Anything outside that range is considered to be out of the field of view and will not be presented. In Vulkan, and also in Direct3D, the NDC range used for the z coordinates is [0, 1]. We need to set the `zZeroToOne` parameter to true to be compliant with Vulkan coordinates System.
 
 The parameters of the perspective matrix can be configured in the `eng.properties` file, so we need to update the `EngCfg` class:
 ```java
@@ -483,18 +483,18 @@ public class Entity {
 
     private final String id;
     private final String modelId;
-    private final Matrix4f modelMatrix;
-    private final Vector3f position;
-    private final Quaternionf rotation;
+    private Float4x4 modelMatrix;
+    private Float3 position;
+    private FloatQuat rotation;
     private float scale;
 
-    public Entity(String id, String modelId, Vector3f position) {
+    public Entity(String id, String modelId, Float3 position) {
         this.id = id;
         this.modelId = modelId;
         this.position = position;
         scale = 1;
-        rotation = new Quaternionf();
-        modelMatrix = new Matrix4f();
+        rotation = new FloatQuat();
+        modelMatrix = new Float4x4();
         updateModelMatrix();
     }
 
@@ -506,15 +506,15 @@ public class Entity {
         return modelId;
     }
 
-    public Matrix4f getModelMatrix() {
+    public Float4x4 getModelMatrix() {
         return modelMatrix;
     }
 
-    public Vector3f getPosition() {
+    public Float3 getPosition() {
         return position;
     }
 
-    public Quaternionf getRotation() {
+    public FloatQuat getRotation() {
         return rotation;
     }
 
@@ -523,16 +523,11 @@ public class Entity {
     }
 
     public void resetRotation() {
-        rotation.x = 0.0f;
-        rotation.y = 0.0f;
-        rotation.z = 0.0f;
-        rotation.w = 1.0f;
+        rotation = new FloatQuat();
     }
 
     public final void setPosition(float x, float y, float z) {
-        position.x = x;
-        position.y = y;
-        position.z = z;
+        position = new Float3(x, y, z);
         updateModelMatrix();
     }
 
@@ -542,12 +537,12 @@ public class Entity {
     }
 
     public void updateModelMatrix() {
-        modelMatrix.translationRotateScale(position, rotation, scale);
+        modelMatrix = Float4x4.composeTRS(position, rotation, new Float3(scale, scale, scale));
     }
 }
 ```
 
-Each `Entity` shall have an identifier which should be unique. It is also linked to the model that will be used to render it through the `modelId` attribute. An `Entity` will have also a position, a rotation (modeled using a quaternion) and a scale. With all that information we are able to construct a model matrix by calling the `updateModelMatrix` from the `Matrix4f` class. The `updateModelMatrix` should be called, each time the position, rotation or scale changes.
+Each `Entity` shall have an identifier which should be unique. It is also linked to the model that will be used to render it through the `modelId` attribute. An `Entity` will have also a position, a rotation (modeled using a quaternion) and a scale. With all that information we are able to construct a model matrix by calling the `updateModelMatrix` from the `Float4x4` class. The `updateModelMatrix` should be called, each time the position, rotation or scale changes.
 
 Now we can setup the required infrastructure to put the `Projection` and `Entity` classes into work. We will add this to an empty class which has been there since the beginning, the  `Scene` class. The class definition starts like this:
 
@@ -1114,7 +1109,7 @@ Let's examine the `setPushConstants` method:
 ```java
 public class ScnRender {
     ...
-    private void setPushConstants(VkCommandBuffer cmdHandle, Matrix4f projMatrix, Matrix4f modelMatrix) {
+    private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 projMatrix, Float4x4 modelMatrix) {
         projMatrix.get(pushConstBuff);
         modelMatrix.get(VkUtils.MAT4X4_SIZE, pushConstBuff);
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0, pushConstBuff);
@@ -1149,7 +1144,7 @@ The next step missing now is to modify the `init` method in or `Main` class:
 ```java
 public class Main implements IGameLogic {
     ...
-    private final Vector3f rotatingAngle = new Vector3f(1, 1, 1);
+    private final Float3 rotatingAngle = new Float3(1, 1, 1);
     private float angle = 0;
     private Entity cubeEntity;
     ...    
@@ -1198,7 +1193,7 @@ public class Main implements IGameLogic {
         List<ModelData> models = new ArrayList<>();
         models.add(modelData);
 
-        cubeEntity = new Entity("CubeEntity", modelId, new Vector3f(0.0f, 0.0f, -2.0f));
+        cubeEntity = new Entity("CubeEntity", modelId, new Float3(0.0f, 0.0f, -2.0f));
         engCtx.scene().addEntity(cubeEntity);
 
         return new InitData(models);

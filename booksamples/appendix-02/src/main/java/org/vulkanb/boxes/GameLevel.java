@@ -1,6 +1,6 @@
 package org.vulkanb.boxes;
 
-import org.joml2.Vector3f;
+import org.joml2.Float3;
 import org.tinylog.Logger;
 import org.vulkanb.eng.scene.*;
 
@@ -43,7 +43,7 @@ public class GameLevel {
                             tileType = TileType.FLOOR;
                             tileModelId = GameUtils.FLOOR_MODEl_ID;
                             Entity playerEntity = new Entity("player", GameUtils.PLAYER_MODEl_ID,
-                                    new Vector3f(col, 0.0f, row));
+                                    new Float3(col, 0.0f, row));
                             scene.addEntity(playerEntity);
                             playerEntity.setEntityAnimation(new EntityAnimation(true, PlayerAnim.IDLE.getValue(), 0));
                             playerEntity.getRotation().rotateY((float) Math.toRadians(90.0f));
@@ -53,7 +53,7 @@ public class GameLevel {
                         case '#' -> {
                             tileType = TileType.FLOOR;
                             tileModelId = GameUtils.FLOOR_MODEl_ID;
-                            Entity boxEntity = new Entity("box_" + row + "_" + col, GameUtils.BOX_MODEl_ID, new Vector3f(col, 0.0f, row));
+                            Entity boxEntity = new Entity("box_" + row + "_" + col, GameUtils.BOX_MODEl_ID, new Float3(col, 0.0f, row));
                             scene.addEntity(boxEntity);
                             movableItems.add(new MovableItem(MovableItem.MovableItemType.BOX, boxEntity, col, row));
                         }
@@ -62,7 +62,7 @@ public class GameLevel {
                             tileModelId = GameUtils.FLOOR_MODEl_ID;
                         }
                     }
-                    Entity entity = new Entity("map_entity_" + row + "_" + col, tileModelId, new Vector3f(col, 0.0f, row));
+                    Entity entity = new Entity("map_entity_" + row + "_" + col, tileModelId, new Float3(col, 0.0f, row));
                     scene.addEntity(entity);
                     tileTypes.add(tileType);
                 }

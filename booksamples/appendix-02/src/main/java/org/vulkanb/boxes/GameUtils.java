@@ -1,6 +1,6 @@
 package org.vulkanb.boxes;
 
-import org.joml2.Vector3f;
+import org.joml2.Float3;
 import org.vulkanb.eng.scene.Entity;
 
 public class GameUtils {
@@ -21,7 +21,7 @@ public class GameUtils {
     }
 
     public static void setPosition(Entity entity, int col, int row) {
-        Vector3f pos = entity.getPosition();
+        Float3 pos = entity.getPosition();
         pos.x = col;
         pos.z = row;
         entity.setPosition(pos.x, pos.y, pos.z);

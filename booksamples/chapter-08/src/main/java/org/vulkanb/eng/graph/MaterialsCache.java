@@ -1,5 +1,6 @@
 package org.vulkanb.eng.graph;
 
+import org.joml2.Float4;
 import org.lwjgl.system.MemoryUtil;
 import org.tinylog.Logger;
 import org.vulkanb.eng.graph.vk.*;
@@ -72,7 +73,7 @@ public class MaterialsCache {
             VulkanMaterial vulkanMaterial = new VulkanMaterial(material.id());
             materialsMap.put(vulkanMaterial.id(), vulkanMaterial);
 
-            material.diffuseColor().get(offset, data);
+            material.diffuseColor().storeAbsolute(offset, data);
             data.putInt(offset + VkUtils.VEC4_SIZE, hasTexture ? 1 : 0);
             data.putInt(offset + VkUtils.VEC4_SIZE + VkUtils.INT_SIZE, textureCache.getPosition(texturePath));
 

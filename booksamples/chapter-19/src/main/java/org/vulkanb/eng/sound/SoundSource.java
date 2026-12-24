@@ -1,6 +1,6 @@
 package org.vulkanb.eng.sound;
 
-import org.joml2.Vector3f;
+import org.joml2.Float3;
 
 import static org.lwjgl.openal.AL10.*;
 
@@ -40,7 +40,7 @@ public class SoundSource {
         alSourcef(sourceId, AL_GAIN, gain);
     }
 
-    public void setPosition(Vector3f position) {
+    public void setPosition(Float3 position) {
         alSource3f(sourceId, AL_POSITION, position.x, position.y, position.z);
     }
 

@@ -1,5 +1,6 @@
 package org.vulkanb.eng.graph;
 
+import org.joml2.Float4;
 import org.lwjgl.system.MemoryUtil;
 import org.tinylog.Logger;
 import org.vulkanb.eng.graph.vk.*;
@@ -74,12 +75,16 @@ public class MaterialsCache {
                 Texture texture = textureCache.addTexture(vkCtx, texturePath, texturePath, VK_FORMAT_R8G8B8A8_SRGB);
                 isTransparent = texture.isTransparent();
             } else {
-                isTransparent = material.diffuseColor().w < 1.0f;
+                isTransparent = material.diffuseColor().w() < 1.0f;
             }
             VulkanMaterial vulkanMaterial = new VulkanMaterial(material.id(), isTransparent);
             materialsMap.put(vulkanMaterial.id(), vulkanMaterial);
 
-            material.diffuseColor().get(offset, data);
+            Float4 diffuse = material.diffuseColor();
+            data.putFloat(offset, diffuse.x());
+            data.putFloat(offset + Float.BYTES, diffuse.y());
+            data.putFloat(offset + Float.BYTES * 2, diffuse.z());
+            data.putFloat(offset + Float.BYTES * 3, diffuse.w());
             offset += VkUtils.VEC4_SIZE;
             data.putInt(offset, hasTexture ? 1 : 0);
             offset += VkUtils.INT_SIZE;

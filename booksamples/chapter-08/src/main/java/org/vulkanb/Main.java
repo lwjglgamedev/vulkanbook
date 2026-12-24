@@ -1,6 +1,6 @@
 package org.vulkanb;
 
-import org.joml2.Vector3f;
+import org.joml2.Float3;
 import org.tinylog.Logger;
 import org.vulkanb.eng.*;
 import org.vulkanb.eng.model.*;
@@ -10,7 +10,7 @@ import java.util.*;
 
 public class Main implements IGameLogic {
 
-    private final Vector3f rotatingAngle = new Vector3f(1, 1, 1);
+    private final Float3 rotatingAngle = new Float3(1, 1, 1);
     private float angle = 0;
     private Entity cubeEntity;
 
@@ -33,7 +33,7 @@ public class Main implements IGameLogic {
 
         ModelData cubeModel = ModelLoader.loadModel("resources/models/cube/cube.json");
         models.add(cubeModel);
-        cubeEntity = new Entity("CubeEntity", cubeModel.id(), new Vector3f(0.0f, 0.0f, -2.0f));
+        cubeEntity = new Entity("CubeEntity", cubeModel.id(), new Float3(0.0f, 0.0f, -2.0f));
         scene.addEntity(cubeEntity);
 
         List<MaterialData> materials = new ArrayList<>(ModelLoader.loadMaterials("resources/models/cube/cube_mat.json"));
@@ -52,7 +52,7 @@ public class Main implements IGameLogic {
         if (angle >= 360) {
             angle = angle - 360;
         }
-        cubeEntity.getRotation().identity().rotateAxis((float) Math.toRadians(angle), rotatingAngle);
+        cubeEntity.getRotation().rotateAxis((float) Math.toRadians(angle), rotatingAngle);
         cubeEntity.updateModelMatrix();
     }
 }

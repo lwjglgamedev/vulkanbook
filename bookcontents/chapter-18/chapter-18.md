@@ -278,8 +278,8 @@ As you can see there are no calls to `vkCmdBindVertexBuffers` and `vkCmdBindInde
 ```java
 public class ScnRender {
     ...
-    private void setPushConstants(VkCommandBuffer cmdHandle, Matrix4f modelMatrix, int materialIdx) {
-        modelMatrix.get(0, pushConstBuff);
+    private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 modelMatrix, int materialIdx) {
+        modelMatrix.store(0, pushConstBuff);
         pushConstBuff.putInt(VkUtils.MAT4X4_SIZE, materialIdx);
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0,
                 pushConstBuff.slice(0, VkUtils.MAT4X4_SIZE));
@@ -433,10 +433,10 @@ public class ShadowRender {
         }
     }
 
-    private void setPushConstants(VkCommandBuffer cmdHandle, Matrix4f modelMatrix, long vtxAddress,
+    private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 modelMatrix, long vtxAddress,
                                   long indicesAddress, int materialIdx) {
         int vtxPcSize = VkUtils.MAT4X4_SIZE + VkUtils.PTR_SIZE * 2;
-        modelMatrix.get(0, pushConstBuff);
+        modelMatrix.store(0, pushConstBuff);
         pushConstBuff.putLong(VkUtils.MAT4X4_SIZE, vtxAddress);
         pushConstBuff.putLong(VkUtils.MAT4X4_SIZE + VkUtils.PTR_SIZE, indicesAddress);
         pushConstBuff.putInt(vtxPcSize, materialIdx);

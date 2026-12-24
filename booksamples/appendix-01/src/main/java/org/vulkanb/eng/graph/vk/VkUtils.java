@@ -1,6 +1,6 @@
 package org.vulkanb.eng.graph.vk;
 
-import org.joml2.Matrix4f;
+import org.joml2.Float4x4;
 import org.lwjgl.system.*;
 import org.lwjgl.vulkan.*;
 import org.tinylog.Logger;
@@ -29,10 +29,10 @@ public class VkUtils {
         // Utility class
     }
 
-    public static void copyMatrixToBuffer(VkCtx vkCtx, VkBuffer vkBuffer, Matrix4f matrix, int offset) {
+    public static void copyMatrixToBuffer(VkCtx vkCtx, VkBuffer vkBuffer, Float4x4 matrix, int offset) {
         long mappedMemory = vkBuffer.map(vkCtx);
         ByteBuffer matrixBuffer = MemoryUtil.memByteBuffer(mappedMemory, (int) vkBuffer.getRequestedSize());
-        matrix.get(offset, matrixBuffer);
+        matrix.store(offset, matrixBuffer);
         vkBuffer.unMap(vkCtx);
     }
 

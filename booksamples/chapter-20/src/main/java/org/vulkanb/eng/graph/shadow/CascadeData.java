@@ -1,17 +1,17 @@
 package org.vulkanb.eng.graph.shadow;
 
-import org.joml2.Matrix4f;
+import org.joml2.Float4x4;
 
 public class CascadeData {
 
-    private final Matrix4f projViewMatrix;
+    private final Float4x4 projViewMatrix;
     private float splitDistance;
 
     public CascadeData() {
-        projViewMatrix = new Matrix4f();
+        projViewMatrix = new Float4x4();
     }
 
-    public Matrix4f getProjViewMatrix() {
+    public Float4x4 getProjViewMatrix() {
         return projViewMatrix;
     }
 
@@ -19,7 +19,7 @@ public class CascadeData {
         return splitDistance;
     }
 
-    public void setProjViewMatrix(Matrix4f projViewMatrix) {
+    public void setProjViewMatrix(Float4x4 projViewMatrix) {
         this.projViewMatrix.set(projViewMatrix);
     }
 
