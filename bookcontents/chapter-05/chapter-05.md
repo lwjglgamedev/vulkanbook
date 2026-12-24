@@ -419,16 +419,16 @@ the GPU.
 
 ## Render loop
 
-Prior to progress on how we render graphics, we will analyze first how what we would need to do that. The first thing that comes to the mind
-may be having a command buffer and a command pool, of course having a queue to submit the commands and we will need something to do with the
+Before looking at how we render graphics, we will analyze first how what we would need to do that. The first thing that comes to mind
+may be having a command buffer and a command pool, of course, a queue to submit the commands and we will need something to do with the
 image views of the `SwapChain`. So, let's just create one instance of each and that's it, right? Well, it turns out that is not so easy. We
 need to make sure that the image we are rendering into is not in use. Ok, so let's then use a fence and a semaphore to prevent that, and
 that's all, right? Again, it is not so easy. Remember when we talked about the `SwapChain` class? We created several image views. We want to
-be able to perform operations in the CPU while the GPU is working, this is why we tried to use  triple buffering. So we need to have several
-resources while processing each frame. How many of them? At first, you may think that you need as many as image views have the `SwapChain`
-image views. The reality, however, is that you do not need as many: two is usually enough. With two frames in flight the CPU can prepare the
+be able to perform operations in the CPU while the GPU is working, this is why we tried to use triple buffering. So we need to have several
+resources while processing each frame. How many of them? At first, you may think that you need as many as the `SwapChain` has image views.
+The reality, however, is that you do not need as many: two is usually enough. With two frames in flight the CPU can prepare the
 next frame while the GPU is still rendering the current one, and, at the same time, we limit how far the CPU can run ahead of the GPU, which
-keeps latency bounded.. We will refer to this number as frames in flight, which shall not be confused with total swap chain image views. In
+keeps latency bounded. We will refer to this number as frames in flight, which shall not be confused with total swap chain image views. In
 fact, we will create a new constant in the `VkUtils` class for this:
 
 ```java
@@ -442,12 +442,12 @@ public class VkUtils {
 There is an excellent resource [here](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/03_Drawing/03_Frames_in_flight.html)
 which provides additional information.
 
-So then just create as many semaphores and fences as frames in flight an that's all, right? Again is not so easy!. We need to take care with
-swap chain image presentation. We will use a semaphore when submitting the work to a queue to be signaled after all the work has been done.
-We will use an array of semaphores for that, called `renderCompleteSemphs`. When presenting the acquired swap chain image we will use the
-proper index `renderCompleteSemphs[i]` when calling the `vkQueuePresentKHR` function so presentation cannot start until render work has been
-finished. The issue here is that this will be an asynchronous call that can be processed later on. Imagine that we created as the
-`renderCompleteSemphs` array is size to contain as many instances as flights in frame, let's say `2` and we will have `3` swap chain images.
+So then just create as many semaphores and fences as frames in flight an that's all, right? Again, is not so easy!. We need to take care
+with swap chain image presentation. We will use a semaphore when submitting the work to a queue to be signaled after all the work has been
+done. We will use an array of semaphores for that, called `renderCompleteSemphs`. When presenting the acquired swap chain image we will use
+the proper index `renderCompleteSemphs[i]` when calling the `vkQueuePresentKHR` function so presentation cannot start until render work has
+been finished. The issue here is that this will be an asynchronous call that can be processed later on. Imagine that we created as the
+`renderCompleteSemphs` array is size to contain as many instances as frames in flight, let's say `2` and we will have `3` swap chain images.
 
 - In Frame `#0`:
     - We acquire the first swap chain image (with an index equal to `0`).
@@ -464,13 +464,13 @@ finished. The issue here is that this will be an asynchronous call that can be p
     - The issue here is that presentation for Frame `#0` may not have finished, and thus `renderCompleteSemphs[0]` may still be in use. We
     may have a synchronization issue here.
 
-But, shouldn't fences help us prevent us from this issue? The answer is now, fences will be used when submitting work to a queue.
+But, shouldn't fences help us prevent this issue? The answer is no, fences will be used when submitting work to a queue.
 Therefore, if we wait for a fence, we will be sure that previous work associated to the same frame in flight index will have finished. The
-issue is with presentation, when presenting the swap chain image we just only pass a semaphore to wait to be signaled when the render work
+issue is with presentation, when presenting the swap chain image we only pass a semaphore to wait to be signaled when the render work
 is finished, but we cannot signal when the presentation will be finished. Therefore, fence wait does not know anything about presentation
-state, The solution for this is to have as many render complete semaphores as swap chain images. The rest of synchronization  elements and
-per-frame elements just need to be sized to the maximum number of flight, because they are concerned to just render activities, presentation
-is not involved at all.
+state. The solution for this is to have as many render complete semaphores as swap chain images. The rest of synchronization  elements and
+per-frame elements just need to be sized to the maximum number of frames inflight, because they are concerned only wurth render activities,
+presentation is not involved at all.
 
 Let's go now to the `Render` class and see the new attributes that we will need (showing the changes in the constructor and the `cleanup`
 method):
@@ -534,12 +534,12 @@ public class Render {
 ```
 
 We will need:
-- An array of command pools, whose size will be equal to the maximum number of flights in flight.
-- An array of command buffers, one per frame in flight where will be recording the commands for each of them.
+- An array of command pools, whose size will be equal to the maximum number of frames in flight.
+- An array of command buffers, one per frame in flight where will record the commands for each of them.
 - Synchronization instances, semaphores and fences, as well, as many as frames in flight with the exception of the semaphores that will be
 signaled when the render process is completed. 
-- One `Queue.GraphicsQueue` since we can use them in multiple frames. Synchronization be controlled by fences and semaphores.
-- You will see to new classes that have not been defined yet: `Queue.PresentQueue` (which will be used to present swap chain images)
+- One `Queue.GraphicsQueue` since we can use it in multiple frames. Synchronization will be controlled by fences and semaphores.
+- You will see two new classes that have not been defined yet: `Queue.PresentQueue` (which will be used to present swap chain images)
 and `ScnRender` (to actually render a scene). We will see their definition later on.
 - The attribute `currentFrame` will hold the current frame to be processed. It will be updated in each render loop.
 
@@ -547,16 +547,16 @@ Now let's focus on the render loop. The next figure shows the main steps.
 
 ![Render loop](rc05-yuml-03.svg)
 
-The loop loop main steps are as follows:
-- *Wait for fence*: In order to be able to access, from CPU, resources associated to current frame, we need to make sure that they are still
-not being used by the GPU. Remember that fences are the way to synchronize between GPU and CPU. When we will submit the work associated to
-current frame, we will pass the associated fence.
+The main steps of the loop are as follows:
+- *Wait for fence*: In order to be able to access, from CPU, resources associated to current frame, we need to make sure that they are no
+longer being used by the GPU. Remember that fences are the way to synchronize between GPU and CPU. When we submit the work associated
+to current frame, we will pass the associated fence.
 - *Record commands A*: Once we have passed the fence, we can start recording commands in the command buffer associated to the current frame.
-But Why having two sets of command "A" and "B" ? The reason for that is that we will have commands that do not depend on the specific swap
+But why having two sets of command "A" and "B" ? The reason for that is that we will have commands that do not depend on the specific swap
 chain image that we need to acquire ("A commands") and commands that will perform operations over a specific image view ("B commands"). We
 can start recording the first step prior to acquiring the swap chain image.
 - *Acquire image*: We need to acquire the next swap chain image which will be used to render. In this chapter we will not have "A commands"
-yet however.
+yet, however.
 - *Record commands B*: Already explained.
 - *Submit commands*: Just submit the commands to a graphical queue.
 - *Present Image*: Return the image to the presentation engine so that it can be shown on the screen. The presentation waits for the render
@@ -614,7 +614,7 @@ public class Render {
 The `render` loop performs the following actions:
 - We first wait for the fence associated to the current frame.
 - After that, we select the command pool and command buffer associated to current frame.
-- We then call to `recordingStart` which resets the command pool and sets the command buffer in recording mode. Remember that we will not be
+- We then call `recordingStart` which resets the command pool and sets the command buffer in recording mode. Remember that we will not be
 resetting the command buffers but the pool. After this step we could start recording "A commands".
 - In our case, since we do not have "A commands" yet", we just acquire next swap chain image. We will see the implementation later on, but
 this method returns the index of the image acquired (it may not be just the next image index). The `presCompleteSemphs` array is the
@@ -654,25 +654,24 @@ public class Render {
 }
 ```
 
-This method basically delegates in the `Queue.submit` constructing all the required arguments. Let's concentrate on what semaphores we are
+This method basically delegates to `Queue.submit` after constructing all the required arguments. Let's concentrate on what semaphores we are
 using:
 
 - `waitSemphs`: It holds a list of semaphores that we will use to wait before the commands get executed. The execution of the commands will
 block until the semaphores are signaled. In this case, we are submitting the semaphore that was used for acquiring the swap chain image.
 This semaphore will be signaled when the image is effectively acquired, blocking the command execution until this happens. You will see that
 we are using a `stageMask` attribute which we set to `VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT`. 
-You will understand this when we talk about pipelines, but this attribute allow us to fine control when we want to control this wait
-process. Commands, when  submitted go through different stages (vertex output, fragment output, ...). In this case we need to wait when
+You will understand this when we talk about pipelines, but this attribute allows us fine-grained control when we want to control this wait
+process. Commands, when submitted go through different stages (vertex output, fragment output, ...). In this case we need to wait when
 generating the output color, so we use the `VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT` value. Since we depend on swap chain image
-view, we want to make sure that the image has been acquired
-when we start outputting final colors. 
+view, we want to make sure that the image has been acquired when we start outputting final colors. 
 - `signalSemphs`: It holds a list of semaphores that will be signaled when all the commands have finished. Remember that we use semaphores
-for GPU-GPU synchronization. In this case, we are submitting the semaphore used in the swap chain presentation. This will provoke that the
+for GPU-GPU synchronization. In this case, we are submitting the semaphore used in the swap chain presentation. This ensures that the
 image cannot be presented until the commands have finished, that is, until render has finished. This is why we use the
 `VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT`, all the commands need to have finalized their journey through the pipeline.
 
-Please notice that we have different array sizes for the presentation complete semaphores and the render complete semaphores. Later one
-(`renderCompleteSemphs`) will need to be accessed with the swap chain acquire image index, while the first one (`presCompleteSemphs`) will
+Please notice that we have different array sizes for the presentation complete semaphores and the render complete semaphores. The latter
+(`renderCompleteSemphs`) will need to be accessed with the swap chain acquire image index, while the former (`presCompleteSemphs`) will
 just need frame in flight index.
 
 Finally, we use the current `Fence` instance, this way we block the CPU from resetting command buffers that are still in use.
@@ -715,8 +714,8 @@ presentation engine has released the acquired image and it is ready to be render
 semaphore associated to current frame.
 - `fence`: The purpose is the same as in the `semaphore` attribute but using a `Fence`. In our case we do not need this type of
 synchronization so we just pass a null.
-- `pImageIndex`: It is a return value attribute, It contains the index of the image acquired. It is important to note that the driver may
-not return always the next image in the set of swap chain images. This is the reason the `acquireNextImage` method returns the image index
+- `pImageIndex`: It is an output parameter. It contains the index of the image acquired. It is important to note that the driver may
+not always return the next image in the set of swap chain images. This is the reason the `acquireNextImage` method returns the image index
 that has been acquired.
 
 The function can return different error values, but we are interested in a specific value: `VK_ERROR_OUT_OF_DATE_KHR`. If this value is
@@ -754,19 +753,19 @@ public class SwapChain {
 }
 ```
 
-In order to present an image we need to call the `vkQueuePresentKHR` which receives  two parameters:
+In order to present an image we need to call the `vkQueuePresentKHR` which receives two parameters:
 
 - `queue`: The queue to be used to enqueue the image to the presentation engine.
 - `pPresentInfo`: A `VkPresentInfoKHR` structure with the information for presenting the image.
 
 The `VkPresentInfoKHR` structure can be used to present more than one image. In this case we will be presenting just once at a time. The
 `pWaitSemaphores` will hold the list of semaphores that will be used to wait to present the images. Remember that this structure can refer
-to more than one image. In our case, is the semaphore that we use to signal that the render has been completed (we cannot present the image
-until render has finished). The rest of attributes refer to the swap chain Vulkan handle and the indices of the images to be presented
-(the `imageIndex` parameter in the method). As in the case of acquiring the image, if the window has been resize we will get an error:
-`VK_ERROR_OUT_OF_DATE_KHR`. By now, we just return true if the window has been resized.
+to more than one image. In our case, it is the semaphore that we use to signal that the render has been completed (we cannot present the
+image until render has finished). The rest of attributes refer to the swap chain Vulkan handle and the indices of the images to be presented
+(the `imageIndex` parameter in the method). As in the case of acquiring the image, if the window has been resized we will get an error:
+`VK_ERROR_OUT_OF_DATE_KHR`. For now, we just return true if the window has been resized.
 
-As we have seen above, we need to create another queue which will be used to en-queue the swap chain images which are ready to be presented.
+As we have seen above, we need to create another queue which will be used to enqueue the swap chain images which are ready to be presented.
 For this queue we select the first queue family that supports presenting to our surface. In most hardware this is the same family as the
 graphics one, so `GraphicsQueue` and `PresentQueue` with index 0 will end up referring to the same Vulkan queue. This is fine, but it means
 that we should not assume that they are different queues. This is the definition of the `Queue.PresentQueue` (very similar to the
@@ -810,14 +809,13 @@ public class Queue {
 ## Dynamic Rendering
 
 In this book we will use Vulkan dynamic rendering vs the traditional approach based on render passes. Dynamic render provides a simpler API
-win which we just refer to the attachments (the images) that we want to render to vs having to specify them upfront through render passes
-and frame buffers. The result is fewer code and reduced setup steps. Dynamic render provides more flexibility and we can change the target
+with which we just refer to the attachments (the images) that we want to render to vs having to specify them upfront through render passes
+and frame buffers. The result is less code and reduced setup steps. Dynamic render provides more flexibility and we can change the target
 attachments at runtime without recreating the associated elements (render passes and frame buffers). However, for certain tasks it is a
 little bit more explicit than the traditional approach. For example, with render passes you get some implicit image transitions (which
-basically prepared images from undefined layouts to the proper render one). Dynamic render requires us to explicitly define layout
-transitions and synchronization, which requires a little bit m ore of code, but is not so dramatic. In addition, I personally find more
-clear the dynamic render approach, where everything is explicit and you do not have to guess what automatic transition or locking is
-applied.
+basically prepare images from undefined layouts to the proper render one). Dynamic render requires us to explicitly define layout
+transitions and synchronization, which requires a little bit more of code, but is not so dramatic. In addition,I personally find the dynamic
+rendering approach clearer, where everything is explicit and you do not have to guess what automatic transition or locking is applied.
 
 We will explain how to use dynamic rendering while we define the `ScnRender` class. Let's start by reviewing the constructor:
 
@@ -852,11 +850,11 @@ public class ScnRender {
 
 As class attributes we see the following:
 - An instance of the `VkClearValue` which will be used to clear the screen with a color.
-- An array of color attachments (VkRenderingAttachmentInfo.Buffer[]), which models which will be the target image views that we can render
+- An array of color attachments (VkRenderingAttachmentInfo.Buffer[]), which models the target image views that we can render
 to.
 - An array of `VkRenderingInfo` structures, which will be used to setup dynamic render information.
 
-All this attributes are initialized in the constructor. Let's start by defining the `createColorAttachmentsInfo` method:
+All these attributes are initialized in the constructor. Let's start by defining the `createColorAttachmentsInfo` method:
 
 ```java
 public class ScnRender {
@@ -882,18 +880,18 @@ public class ScnRender {
 }
 ```
 
-Our render attachments will be our swap chain image views, this is why we need to create and array of `VkRenderingAttachmentInfo.Buffer`
+Our render attachments will be our swap chain images, this is why we need to create and array of `VkRenderingAttachmentInfo.Buffer`
 instances. We need a buffer because we can have several output image views, by now our buffer will just have one entry. Let's review the
 fields used by `VkRenderingAttachmentInfo`:
 
 - `imageView`: This is the image view that will be used for rendering. In our case a swap chain image.
 - `imageLayout`: The layout that the image will be when rendering. Vulkan image layouts define how the GPU interprets the memory of an image
-at any given time. Is like the "mode" into which an image is in in order to read/write data to/from it.
+at any given time. Is like the "mode" into which an image is in when data is read from or written to it.
 - `loadOp`: Specifies what will happen to the contents of this attachment when the render starts. In our case we want to clear the contents
 so we use the `VK_ATTACHMENT_LOAD_OP_CLEAR` value. Other possible values are `VK_ATTACHMENT_LOAD_OP_LOAD` to preserve the contents of the
-attachment (from a previous pass) or `VK_ATTACHMENT_LOAD_OP_DONT_CARE` if just simply don't care (for example, we may be sure that we are
+attachment (from a previous pass) or `VK_ATTACHMENT_LOAD_OP_DONT_CARE` if we simply don't care (for example, we may be sure that we are
 going to fill up again the attachment contents and we do not want to waste time in clearing it).
-- `storeOp`: Which specify what we will do the contents of the attachment once we have finished rendering. In this case we use
+- `storeOp`: Specifies what we will do the contents of the attachment once we have finished rendering. In this case we use
 `VK_ATTACHMENT_STORE_OP_STORE` which states that the contents of the attachment will be stored in memory. We want to preserve the contents
 to be presented on the screen. Another option is to use the `VK_ATTACHMENT_STORE_OP_DONT_CARE` value if we just simply don`t care.
 
@@ -988,19 +986,19 @@ image). The `VkRenderingInfo` for that same index already refers to the correspo
 - Then we set up an image barrier. This is a new synchronization element that we will use to put the swap chain image in the proper layout.
 We will see all the  attributes in detail later on.
 - Then we just start the render process by calling `vkCmdBeginRendering` over the `VkRenderingInfo` associated with current image view.
-- After this step we could starting recording drawing commands. We are just clearing the screen right now, which will be done automatically
+- After this step we could start recording drawing commands. We are just clearing the screen right now, which will be done automatically
 as soon as we start the rendering, therefore we can just finish it by calling `vkCmdEndRendering`.
 - Finally, we add another barrier to transition the layout of the swap chain image to presentation mode.
 
 If you are familiar with render passes, you will notice now, that the amount of code required has been reduced a lot. We need to explicitly
-control transitions, but even with that (you will set it in a moment). The code is much more simple.
+control transitions, but even with that (you will set it in a moment). The code is much simpler.
 
 So what are image barriers? Image barriers are the way to proper synchronize access to images in Vulkan, either for read or write operations
 and to manage image layout transitions. A barrier is set in a command buffer to control the execution of next commands. In order to execute
 them, the conditions set by the barrier need to be fulfilled. This is why it is called a barrier, because it blocks next commands to be
 processed. In order to properly use swap chain images, we need to transition to the proper layout. We need to transition from
 `VK_IMAGE_LAYOUT_UNDEFINED` to `VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL` before rendering, and then to `VK_IMAGE_LAYOUT_PRESENT_SRC_KHR`
-before presentation. We will achieve this with memory barriers, and the main purpose of setting them in the `render` method.
+before presentation. We achieve this with image memory barriers, which we set in the `render` method.
 
 Prior to understanding what we are doing, let's present the `imageBarrier` code:
 
@@ -1049,19 +1047,19 @@ the memory system as a whole (think of them as flushed out of the caches of the 
 "visible" to a given kind of access, we mean that they can be seen by that access (think of the relevant caches being invalidated, so stale
 data is not read). A write must be both made available and made visible before a later operation can reliably read it. In order to control
 "availability" and "visibility" we use the combination of stage and access masks. With stage masks, we control to which point in the
-pipeline (think as a set of steps which command need to transverse) we are referring to, and with access masks we define the purpose (for
-what, to read to write, etc.).
+pipeline (think of it as a set of steps that commands need to traverse) we are referring to, and with access masks we define the purpose
+(for what, read, write, etc.).
 
 Let's analyze the first image memory barrier:
 - We set the `oldLayout` to the `VK_IMAGE_LAYOUT_UNDEFINED`, which basically says, we do not care about previous layout state
 and set `newLayout` to `VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL` which is the state we want to perform rendering operations.
 - We set `srcStage` mask to `VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT` which basically states that all previously submitted commands
-need to have finished that state in the pipeline.
+need to have finished that stage in the pipeline.
 - We set `srcAccess` to `VK_ACCESS_2_NONE`, because there are no previous writes to this image that need to be made available (we do not
 care about its previous contents). Note that the `srcStage` is the same stage at which the submission waits for the image acquisition
 semaphore. This is what guarantees that the layout transition does not happen before the image has been acquired.
 - We set `dstStage` to `VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT` because we will be accessing this image when outputting color. Any
-command that we submit later on dos not need to be affected until it reaches this stage.
+command that we submit later on does not need to be affected until it reaches this stage.
 - We set `dstAccess` to `VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT` because we want to control write operations, which will only happen in
 combination with `dstStage`.
 - We use  `VK_IMAGE_ASPECT_COLOR_BIT` as `aspectMask` since we are dealing with color information now.
@@ -1072,14 +1070,14 @@ rendering, and set `newLayout` to `VK_IMAGE_LAYOUT_PRESENT_SRC_KHR` which is is 
 - We set `srcStage` mask to `VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT` which basically states that all previously submitted commands
 need to have finished
 that state in the pipeline. All the rendering commands must have passed that stage.
-- We set `srcAccess` to `VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT`, because we need to wait to any
+- We set `srcAccess` to `VK_ACCESS_2_COLOR_ATTACHMENT_READ_BIT | VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT`, because we need to wait for any
 operation which is either reading or writing to the image.
-- We set `dstStage` to `VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT` to represent the end of the pipeline and we use to state that no subsequent
-GPU operations depend on it.
+- We set `dstStage` to `VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT` to represent the end of the pipeline and we use it to state that no
+subsequent GPU operations depend on it.
 - We set `dstAccess` to `VK_ACCESS_2_NONE` since, again, no subsequent GPU operations depend on it.
 - We use  `VK_IMAGE_ASPECT_COLOR_BIT` as `aspectMask` since we are dealing with color information now.
 
-Synchronization is a complex topic. If you want to have goog understanding of it this
+Synchronization is a complex topic. If you want to have good understanding of it this
 [video](https://youtu.be/GiKbGWI4M-Y?si=lNfBCfV4w6V7GsD5) is the best one you can find. I definitely recommend you to watch it.
 
 ## Final changes
@@ -1118,19 +1116,19 @@ public class Device {
 In this chapter we are using two new key concepts: dynamic rendering and synchronization (version 2 in this case). We need to enable them as
 features when creating our logical device. Features are certain capabilities which can be present or not in your physical device. For the
 ones that are present we can choose which ones to enable for our logical device. Some features control if compressed textures are enabled or
-not, if 64 bit floats are supported, etc. We could just simple use the set of features already supported by our physical device but doing
-this we may affect performance, so we will be enabling them on a case by case as soon as we need them.
+not, if 64 bit floats are supported, etc. We could just use the set of features already supported by our physical device but doing
+this we may affect performance, so we will be enabling them on a case-by-case as soon as we need them.
 
-In our case, we need to use `VkPhysicalDeviceVulkan13Features` structure to enable them. We will be using in the future features coming from
-other Vulkan versions, and the proper way of enabling them is to use `VkPhysicalDeviceFeatures2` and chain them through `pNext`.
+In our case, we need to use `VkPhysicalDeviceVulkan13Features` structure to enable them. In the future we will use features from other
+Vulkan versions, and the proper way of enabling them is to use `VkPhysicalDeviceFeatures2` and chain them through `pNext`.
 
-We have finished by now! With all that code we are no able to see a wonderful empty  screen with the clear color specified like this:
+We have finished by now! With all that code we are now able to see a wonderful empty screen with the clear color specified like this:
 
 ![Clear Screen](rc05-clear_screen.png)
 
-This chapter is a little bit long, but I think is important to present all these concepts together. Now you are really starting to
-understand why Vulkan is called an explicit API.  The good news is that, in my opinion, the elements presented here are the harder to get.
-Although we still need to define some important topics, such as pipelines or data buffers, I think they will be easier to understand once
-you have made your head around this.
+This chapter is a little bit long, but I think it is important to present all these concepts together. Now you are really starting to
+understand why Vulkan is called an explicit API.  The good news is that, in my opinion, the elements presented here are the hardest to
+grasp. Although we still need to define some important topics, such as pipelines or data buffers, I think they will be easier to understand
+once you have wrapped your head around this.
 
 [Next chapter](../chapter-06/chapter-06.md)
