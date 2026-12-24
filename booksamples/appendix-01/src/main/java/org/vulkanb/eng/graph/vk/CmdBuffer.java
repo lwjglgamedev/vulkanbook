@@ -43,10 +43,12 @@ public class CmdBuffer {
     public void beginRecording(InheritanceInfo inheritanceInfo) {
         try (var stack = MemoryStack.stackPush()) {
             var cmdBufInfo = VkCommandBufferBeginInfo.calloc(stack).sType$Default();
+            int flags = 0;
             if (oneTimeSubmit) {
-                cmdBufInfo.flags(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT);
+                flags |= VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
             }
             if (!primary) {
+                flags |= VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT;
                 if (inheritanceInfo == null) {
                     throw new RuntimeException("Secondary buffers must declare inheritance info");
                 }
@@ -65,6 +67,7 @@ public class CmdBuffer {
                         .pNext(renderingInfo);
                 cmdBufInfo.pInheritanceInfo(vkInheritanceInfo);
             }
+            cmdBufInfo.flags(flags);
             vkCheck(vkBeginCommandBuffer(vkCommandBuffer, cmdBufInfo), "Failed to begin command buffer");
         }
     }

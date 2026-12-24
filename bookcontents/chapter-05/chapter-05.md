@@ -2,7 +2,7 @@
 
 In this chapter we will introduce new concepts that are required to render a scene to the screen. We will finally combine all these new
 concepts with the elements described in previous chapters to clear the screen. Therefore, it is crucial to understand all of them and how
-are they related in order to be able to progress in the book.
+they are related in order to be able to progress in the book.
 
 You can find the complete source code for this chapter
 [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-05).
@@ -63,23 +63,22 @@ public class CmdPool {
 ```
 
 Creating a command pool is pretty straightforward, we just set up an initialization structure, named `VkCommandPoolCreateInfo` which has the
-following main parameter:
+following parameter:
 
 - `queueFamilyIndex`: Selects the queue family index where the commands created in this pool can be submitted to. 
 
-The second parameter of the constructor, `supportReset`, controls the flags field of the structure, which allows us to specify the behavior
-of the command pool. By default, command buffers can only be reset all together by resetting the pool. If we want to reset them
+The second parameter of the constructor, `supportReset`, controls the `flags` field of the structure, which allows us to specify the
+behavior of the command pool. By default, command buffers can only be reset all together by resetting the pool. If we want to reset them
 individually, we need to explicitly create the pool with the `VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT` flag, which is what
 `supportReset` does. You may think that this should be the recommended approach for performance, but in fact it is just the opposite: it is
 much better to reset the whole pool once we have finished with all its command buffers. Therefore, we will pass `false` for this parameter.
 
-The rest of the methods of the class, as usual, are a `cleanup` method to release resources, a utility method to get access to the device
-and another one to get the command pool handle. We will add a `reset` method, which basically recycles all the resources associated to the
-command buffers associated to a command pool. We will use this method to put all allocated command buffers in initial state instead of
-resetting them individually.
+The rest of the methods are a `cleanup` method to release resources, one to get the command pool handle, and a `reset` method, which
+recycles all the resources of the command buffers allocated from the pool. We will use this method to put all allocated command buffers in
+initial state instead of resetting them individually.
 
-Now that are able to create command pools, let's review the class that will allow us to instantiate command buffers, which as you can image
-it's named `CmdBuffer`. This is the constructor code:
+Now that we are able to create command pools, let's review the class that will allow us to instantiate command buffers, which as you can
+image it's named `CmdBuffer`. This is the constructor code:
 
 ```java
 package org.vulkanb.eng.graph.vk;
@@ -123,13 +122,13 @@ public class CmdBuffer {
 }
 ```
 
-The constructor receives, as it first parameter, the Vulkan Context, since we need to access the device. The second parameter is the command
-pool where this command buffer will be allocated to. The third parameter specifies if it is a primary or a secondary command buffer. Primary
-command buffers are submitted to queues for their execution and can contain several secondary command buffers. Secondary command buffers
-cannot be submitted directly to a queue, they always need to be included into a primary buffer. A use case for secondary buffers is command
-reuse. With secondary command buffers we can record some commands that may be shared between multiple primary command buffers. This way we
-can define "fixed" commands into secondary command buffers and combine them in primary buffers with other varying commands, reducing the
-workload. Keep in mind that you should not use too many secondary buffers, since they may affect performance. Use them with care.
+The constructor receives, as its first parameter, the Vulkan Context, since we need to access the device. The second parameter is the
+command pool where this command buffer will be allocated to. The third parameter specifies if it is a primary or a secondary command buffer.
+Primary command buffers are submitted to queues for their execution and can contain several secondary command buffers. Secondary command
+buffers cannot be submitted directly to a queue, they always need to be included into a primary buffer. A use case for secondary buffers is
+command reuse. With secondary command buffers we can record some commands that may be shared between multiple primary command buffers. This
+way we can define "fixed" commands into secondary command buffers and combine them in primary buffers with other varying commands, reducing
+the workload. Keep in mind that you should not use too many secondary buffers, since they may affect performance. Use them with care.
 Finally, the last parameter is a `boolean` that indicates if the command buffer recordings will be submitted just once or if they can be
 submitted multiple times (we will see later on what this implies). We need to fill a structure named `VkCommandBufferAllocateInfo`. The
 parameters are:
@@ -138,7 +137,7 @@ parameters are:
 - `level`: Indicates the level of the command buffer (primary or secondary).
 - `commandBufferCount`: The number of command buffers to allocate.
 
-To finalize the constructor, once that structure is being set, we allocate the command buffer by creating a new `VkCommandBuffer` instance.
+To finalize the constructor, once that structure has been set, we allocate the command buffer by creating a new `VkCommandBuffer` instance.
 The next method of the `CmdBuffer` class, named `beginRecording`, should be invoked when we want to start recording for that command buffer:
 
 ```java
@@ -151,10 +150,12 @@ public class CmdBuffer {
     public void beginRecording(InheritanceInfo inheritanceInfo) {
         try (var stack = MemoryStack.stackPush()) {
             var cmdBufInfo = VkCommandBufferBeginInfo.calloc(stack).sType$Default();
+            int flags = 0;
             if (oneTimeSubmit) {
-                cmdBufInfo.flags(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT);
+                flags |= VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
             }
             if (!primary) {
+                flags |= VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT;
                 if (inheritanceInfo == null) {
                     throw new RuntimeException("Secondary buffers must declare inheritance info");
                 }
@@ -173,6 +174,7 @@ public class CmdBuffer {
                         .pNext(renderingInfo);
                 cmdBufInfo.pInheritanceInfo(vkInheritanceInfo);
             }
+            cmdBufInfo.flags(flags);
             vkCheck(vkBeginCommandBuffer(vkCommandBuffer, cmdBufInfo), "Failed to begin command buffer");
         }
     }
@@ -187,12 +189,13 @@ command buffers. The next one receives an `InheritanceInfo` instance which is re
 create a `VkCommandBufferBeginInfo` structure and invoke the `vkBeginCommandBuffer` function. If we are submitting a short lived command, we
 can signal that using the flag `VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT`. In this case, the driver may not try to optimize that command
 buffer since it will only be used one time. Secondary buffers need to be instructed which render pass and frame buffer they will need to use
-since a render pass will not be started when recording. We need to fill up the `VkCommandBufferInheritanceInfo` structure filled up with the
+since a render pass will not be started when recording. We need to fill up the `VkCommandBufferInheritanceInfo` structure with the
 color and depth attachments formats (more on this later). Secondary command buffers can be integrated into primary command buffers by
-executing the `vkCmdExecuteCommands` function.
+executing the `vkCmdExecuteCommands` function. Optionally add a note that When using secondary command buffers `vkCmdBeginRendering` must
+use the `VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT` flag.
 
-The next methods are the usual `cleanup` for releasing resources, to finalize the recording and another one to get the command buffer Vulkan
-instance.
+The next methods are the usual `cleanup` for releasing resources, one to finalize the recording and another one to get the command buffer
+Vulkan instance.
 
 ```java
 public class CmdBuffer {
@@ -214,10 +217,10 @@ public class CmdBuffer {
 }
 ```
 
-The next method of the `CmdBuffer` class will be used to reset the command Buffer. That is, to throw up all the previously recorded commands
-(stored in that buffer) so can start recording again. As we've mentioned before, we will stick with resetting the command pool instead of
+The next method of the `CmdBuffer` class will be used to reset the command Buffer. That is, to discard all the previously recorded commands
+(stored in that buffer) so we can start recording again. As we've mentioned before, we will stick with resetting the command pool instead of
 resetting each command buffer individually. You have this method here in case you want to do it this way, but keep in mind that it is only
-valid if the command pool was created with supportReset set to `true` (that is, with the `VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT`
+valid if the command pool was created with `supportReset` set to `true` (that is, with the `VK_COMMAND_POOL_CREATE_RESET_COMMAND_BUFFER_BIT`
 flag). The pools we create in the `Render` class do not use it.
 
 ```java
@@ -230,26 +233,26 @@ public class CmdBuffer {
 }
 ```
 
-The `CmdBuffer` class is now almost complete, there is still one method missing which basically submits ut to a queue and waits it to be processed. But, 
-prior to showing that method we need to introduce new concepts.
+The `CmdBuffer` class is now almost complete, there is still one method missing which basically submits it to a queue and waits for it to be
+processed. But, prior to showing that method we need to introduce new concepts.
 
 ![CommandBuffer](rc05-yuml-01.svg)
 
 ## Synchronization
 
-Prior to progress in rendering something on the screen, we need to address a fundamental topic in Vulkan: synchronization. In Vulkan we will
-be in charge of properly control the synchronization of the resources. This imposes certain complexity but allows us to have a full control
-about how operations will be done. In this section we well address two main mechanisms involved in Vulkan synchronization: semaphores and
-fences. There are some other elements such as barriers or events, we will explain them once we first use them. 
+Before progressing with rendering something on the screen, we need to address a fundamental topic in Vulkan: synchronization. In Vulkan we
+will be in charge of properly controlling the synchronization of the resources. This imposes certain complexity but allows us to have a full
+control about how operations will be done. In this section we will address two main mechanisms involved in Vulkan synchronization:
+semaphores and fences. There are some other elements such as barriers or events, we will explain them once we first use them. 
 
 Fences are the mechanisms used in Vulkan to synchronize operations between the GPU and the CPU (our application). Semaphores are used to
 synchronize operations inside the GPU (GPU to GPU synchronization), and are frequently used to synchronize queue submissions. These elements
-are used to block the execution until a signal is performed. Once a signal is received  execution is resumed. It is important to note, that
+are used to block the execution until a signal is performed. Once a signal is received execution is resumed. It is important to note, that
 signaling is always done in the GPU side. In the case of fences, our application can block (waiting in the CPU) until the GPU signals that
 execution can go on, but we cannot trigger the signaling from the CPU. In the case of semaphores, since they are internal to the
 GPU, waiting can only happen in the GPU.
 
-Before using these elements, we will define some classes to manage them. We will firs start with the `Semaphore` class:
+Before using these elements, we will define some classes to manage them. We will first start with the `Semaphore` class:
 
 ```java
 package org.vulkanb.eng.graph.vk;
@@ -288,11 +291,11 @@ public class Semaphore {
 ```
 
 In this case we are modeling what is called a binary semaphore, which can be in two states: signaled and un-signaled. When you create a
-semaphore is in an un-signaled state. When we submit command we can specify a semaphore to be signaled when the commands complete. If
+semaphore it is in an un-signaled state. When we submit commands we can specify a semaphore to be signaled when the commands complete. If
 later on, we record some other commands or perform some operation that require those previous commands to be completed, we use the same
-semaphore to wait. The cycle is like this, the semaphore in the first step is un-signaled, when the operations are completed get signaled
+semaphore to wait. The cycle is like this, the semaphore in the first step is un-signaled, when the operations are completed gets signaled
 and then, commands that are waiting can continue (we say that these second step activities are waiting for the semaphore to be signaled).
-Creating a semaphore is easy, just define a `VkSemaphoreCreateInfo`  and call the `vkCreateSemaphore` function. The rest of the methods are
+Creating a semaphore is easy, just define a `VkSemaphoreCreateInfo` and call the `vkCreateSemaphore` function. The rest of the methods are
 the usual ones, one for cleaning up the resources and another one to get the semaphore handle.
 
 Now it's turn for the `Fence` class:
@@ -344,7 +347,7 @@ public class Fence {
 
 As in the `Semaphore` class, the `Fence` class is also very simple. We also need to fill up an initialization structure named
 `VkFenceCreateInfo`. In this case, we can set (through a constructor argument), if the fence should be already signaled when created or not.
-Besides the cleaning method and the one for getting the handle we have one method called `fenceWait` which waits for the fence to be
+Besides the `cleanup` method and the one for getting the handle we have one method called `fenceWait` which waits for the fence to be
 signaled (waits in the CPU the signal raised by the GPU). We have another one named `reset` which resets the fence to un-signaled state by
 calling the `vkResetFences` function.
 
@@ -381,8 +384,8 @@ this structure are:
 
 - `pCommandBufferInfos`: The list of the command buffers to submit.
 - `pSignalSemaphoreInfos`: It holds a list of semaphores that will be signaled when all the commands have finished. Remember that we use
-semaphores for GPU-GPU synchronization..
-- `pWaitSemaphoreInfos`:  It holds a list of semaphores that we will use to wait before the commands get executed. The execution of the
+semaphores for GPU-GPU synchronization.
+- `pWaitSemaphoreInfos`: It holds a list of semaphores that we will use to wait before the commands get executed. The execution of the
 commands will block until the semaphores are signaled.
 
 When submitting the command buffers we can also set a handle to a `Fence`. We will use this as a blocking mechanism in our application to
@@ -408,7 +411,7 @@ public class CmdBuffer {
     ...
 }
 ```
-The method is quite simple. We start by creating a `Fence` instance, which will allows to block CPU execution until all the commands
+The method is quite simple. We start by creating a `Fence` instance, which will allow us to block CPU execution until all the commands
 submitted have been processed. We then just wrap the command buffer handle into a `VkCommandBufferSubmitInfo` structure and use the
 queue, received as a parameter, to submit it. Then we just wait for the commands to finish by calling `fenceWait` and `cleanup` resources
 when everything is completed. This method will be used in future chapters to wait for the loading of assets (3D models, textures, ...) into
@@ -622,7 +625,7 @@ been resized). For now, we just return. Be aware that this means the window will
 chain recreation in a later chapter.
 - Then we can record "B commands" which we will do by calling `scnRender.render(vkCtx, cmdBuffer, imageIndex);`
 - After that we can stop the recording and submit the work to the graphics queue.
-- Finally, we just present the image and increase current frame in the range [0-VkUtils.MAX_IN_FLIGHT].
+- Finally, we just present the image and increase current frame in the range `[0, VkUtils.MAX_IN_FLIGHT]`.
 
 The `submit` method is defined like this:
 
@@ -705,7 +708,7 @@ In order to acquire an image we need to call the function `vkAcquireNextImageKHR
 - `device`: The handle to the Vulkan logical device. 
 - `swapchain`: The handle to the Vulkan swap chain.
 - `timeout`: It specifies the maximum time to block in this call (in nanoseconds). If no image becomes available within that time, the
-function returns `VK_TIMEOU`T. A value of `0` makes the call return immediately. In our case, we pass `~0L` (the maximum unsigned 64-bit
+function returns `VK_TIMEOUT`. A value of `0` makes the call return immediately. In our case, we pass `~0L` (the maximum unsigned 64-bit
 value), which means that we wait indefinitely.
 - `semaphore`: If it is not a null handle (`VK_NULL_HANDLE`) it must point to a valid semaphore. The semaphore will be signaled when the
 presentation engine has released the acquired image and it is ready to be rendered to. In our case, we use the presentation complete
@@ -923,8 +926,8 @@ public class ScnRender {
 }
 ```
 
-This method receives the attachments array created in the `createAttachments` and will also require to create specific render information
-per swap chain image in the form of `VkRenderingInfo` instances, which is defined by the following attributes:
+This method receives the attachments array created in the `createColorAttachmentsInfo` and will also require to create specific render
+information per swap chain image in the form of `VkRenderingInfo` instances, which is defined by the following attributes:
 
 - `renderArea`: Is the area of the attachments that we will be using to render.
 - `layerCount`: The number of layers rendered in each attachment.
@@ -982,8 +985,8 @@ The code performs the following steps:
 
 - We first get the handle of the swap chain image we should render to (identified by its index, `imageIndex`, which comes from acquiring the
 image). The `VkRenderingInfo` for that same index already refers to the corresponding image view.
-- Then we set up an image barrier. This is a new synchronization element that we will use to set up the image view in the proper layout. We
-will see all the  attributes in detail later on.
+- Then we set up an image barrier. This is a new synchronization element that we will use to put the swap chain image in the proper layout.
+We will see all the  attributes in detail later on.
 - Then we just start the render process by calling `vkCmdBeginRendering` over the `VkRenderingInfo` associated with current image view.
 - After this step we could starting recording drawing commands. We are just clearing the screen right now, which will be done automatically
 as soon as we start the rendering, therefore we can just finish it by calling `vkCmdEndRendering`.
@@ -1055,7 +1058,7 @@ and set `newLayout` to `VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL` which is the s
 - We set `srcStage` mask to `VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT` which basically states that all previously submitted commands
 need to have finished that state in the pipeline.
 - We set `srcAccess` to `VK_ACCESS_2_NONE`, because there are no previous writes to this image that need to be made available (we do not
-care about its previous contents). Note that the srcStage is the same stage at which the submission waits for the image acquisition
+care about its previous contents). Note that the `srcStage` is the same stage at which the submission waits for the image acquisition
 semaphore. This is what guarantees that the layout transition does not happen before the image has been acquired.
 - We set `dstStage` to `VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT` because we will be accessing this image when outputting color. Any
 command that we submit later on dos not need to be affected until it reaches this stage.
@@ -1073,7 +1076,7 @@ that state in the pipeline. All the rendering commands must have passed that sta
 operation which is either reading or writing to the image.
 - We set `dstStage` to `VK_PIPELINE_STAGE_2_BOTTOM_OF_PIPE_BIT` to represent the end of the pipeline and we use to state that no subsequent
 GPU operations depend on it.
-- We set `dstAccess` to `VK_ACCESS_2_NONE` since , again, no subsequent GPU operations depend on it.
+- We set `dstAccess` to `VK_ACCESS_2_NONE` since, again, no subsequent GPU operations depend on it.
 - We use  `VK_IMAGE_ASPECT_COLOR_BIT` as `aspectMask` since we are dealing with color information now.
 
 Synchronization is a complex topic. If you want to have goog understanding of it this
