@@ -10,7 +10,7 @@ You will see something similar in any other application regardless of the specif
 
 The base requirements to run the samples of this book are:
 
-- [Java version 24](https://jdk.java.net/24/) or higher.
+- [Java version 25](https://jdk.java.net/25/) or higher.
 - Maven 3.9 or higher to build the samples.
   To build the samples with Maven, just execute `mvn clean package`, will create a jar file, under the target folder, and will also copy the
   required folders with the dependencies and the resources. You can execute them from the command line just by using
@@ -403,11 +403,11 @@ import java.util.*;
 
 import static org.lwjgl.glfw.GLFW.*;
 
-public class KeyboardInput implements GLFWKeyCallbackI {
+public class KeyboardInput implements GLFWKeyCallback {
 
     private final Map<Integer, Boolean> singlePressKeyMap;
     private final long windowHandle;
-    private final List<GLFWKeyCallbackI> callbacks;
+    private final List<GLFWKeyCallback> callbacks;
 
     public KeyboardInput(long windowHandle) {
         this.windowHandle = windowHandle;
@@ -416,7 +416,7 @@ public class KeyboardInput implements GLFWKeyCallbackI {
         callbacks = new ArrayList<>();
     }
 
-    public void addKeyCallBack(GLFWKeyCallbackI callback) {
+    public void addKeyCallBack(GLFWKeyCallback callback) {
         callbacks.add(callback);
     }
 
@@ -446,7 +446,7 @@ public class KeyboardInput implements GLFWKeyCallbackI {
         singlePressKeyMap.clear();
     }
 
-    public void setCharCallBack(GLFWCharCallbackI charCallback) {
+    public void setCharCallBack(GLFWCharCallback charCallback) {
         glfwSetCharCallback(windowHandle, charCallback);
     }
 }

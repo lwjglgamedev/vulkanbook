@@ -675,7 +675,7 @@ public class GuiUtils {
     }
 
 
-    public static class CharCallBack implements GLFWCharCallbackI {
+    public static class CharCallBack implements GLFWCharCallback {
         @Override
         public void invoke(long windowHandle, int c) {
             ImGuiIO io = ImGui.getIO();
@@ -686,7 +686,7 @@ public class GuiUtils {
         }
     }
 
-    public static class KeyCallback implements GLFWKeyCallbackI {
+    public static class KeyCallback implements GLFWKeyCallback {
         @Override
         public void invoke(long windowHandle, int key, int scancode, int action, int mods) {
             ImGuiIO io = ImGui.getIO();

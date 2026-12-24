@@ -2,6 +2,8 @@ package org.vulkanb.eng.sound;
 
 import org.joml.Vector3f;
 
+import java.nio.FloatBuffer;
+
 import static org.lwjgl.openal.AL10.*;
 
 public class SoundListener {
@@ -19,7 +21,7 @@ public class SoundListener {
         data[3] = up.x;
         data[4] = up.y;
         data[5] = up.z;
-        alListenerfv(AL_ORIENTATION, data);
+        alListenerfv(AL_ORIENTATION, FloatBuffer.wrap(data));
     }
 
     public void setPosition(Vector3f position) {

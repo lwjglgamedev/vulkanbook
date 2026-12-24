@@ -23,21 +23,23 @@ public class ModelGenerator {
         String normalTexture = processTexture(aiScene, aiMaterial, baseDir, aiTextureType_NORMALS);
         String metallicRoughTexture = processTexture(aiScene, aiMaterial, baseDir, AI_MATKEY_GLTF_PBRMETALLICROUGHNESS_METALLICROUGHNESS_TEXTURE);
 
-        float[] metallicArr = new float[]{0.0f};
-        int[] pMax = new int[]{1};
-        result = aiGetMaterialFloatArray(aiMaterial, AI_MATKEY_METALLIC_FACTOR, aiTextureType_NONE, 0, metallicArr, pMax);
-        if (result != aiReturn_SUCCESS) {
-            metallicArr[0] = 0.0f;
-        }
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            FloatBuffer metallicArr = stack.mallocFloat(1);
+            IntBuffer pMax = stack.mallocInt(1).put(1).flip();
+            result = aiGetMaterialFloatArray(aiMaterial, AI_MATKEY_METALLIC_FACTOR, aiTextureType_NONE, 0, metallicArr, pMax);
+            if (result != aiReturn_SUCCESS) {
+                metallicArr.put(0, 0.0f);
+            }
 
-        float[] roughnessArr = new float[]{0.0f};
-        result = aiGetMaterialFloatArray(aiMaterial, AI_MATKEY_ROUGHNESS_FACTOR, aiTextureType_NONE, 0, roughnessArr, pMax);
-        if (result != aiReturn_SUCCESS) {
-            roughnessArr[0] = 1.0f;
-        }
+            FloatBuffer roughnessArr = stack.mallocFloat(1);
+            result = aiGetMaterialFloatArray(aiMaterial, AI_MATKEY_ROUGHNESS_FACTOR, aiTextureType_NONE, 0, roughnessArr, pMax);
+            if (result != aiReturn_SUCCESS) {
+                roughnessArr.put(0, 1.0f);
+            }
 
-        return new MaterialData(modelName + "-mat-" + pos, diffuseTexture, normalTexture, metallicRoughTexture, diffuse,
-                roughnessArr[0], metallicArr[0]);
+            return new MaterialData(modelName + "-mat-" + pos, diffuseTexture, normalTexture, metallicRoughTexture, diffuse,
+                    roughnessArr.get(0), metallicArr.get(0));
+        }
     }
     ...
 }
