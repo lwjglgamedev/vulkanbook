@@ -29,7 +29,7 @@ public class Fence {
     }
 
     public void fenceWait(VkCtx vkCtx) {
-        vkWaitForFences(vkCtx.getDevice().getVkDevice(), vkFence, true, Long.MAX_VALUE);
+        vkCheck(vkWaitForFences(vkCtx.getDevice().getVkDevice(), vkFence, true, Long.MAX_VALUE), "Failed to wait for fence");
     }
 
     public long getVkFence() {
@@ -37,6 +37,6 @@ public class Fence {
     }
 
     public void reset(VkCtx vkCtx) {
-        vkResetFences(vkCtx.getDevice().getVkDevice(), vkFence);
+        vkCheck(vkResetFences(vkCtx.getDevice().getVkDevice(), vkFence), "Failed to reset fence");
     }
 }

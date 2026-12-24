@@ -97,7 +97,11 @@ public class Render {
 
         recordingStart(cmdPool, cmdBuffer);
 
-        int imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame]);
+                int imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame]);
+        if (imageIndex < 0) {
+            recordingStop(cmdBuffer);
+            return;
+        }
         if (imageIndex < 0) {
             return;
         }
@@ -133,7 +137,6 @@ public class Render {
     }
 
     private void waitForFence(int currentFrame) {
-        var fence = fences[currentFrame];
-        fence.fenceWait(vkCtx);
+        fences[currentFrame].fenceWait(vkCtx);
     }
 }

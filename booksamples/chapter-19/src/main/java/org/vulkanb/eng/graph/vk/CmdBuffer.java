@@ -43,17 +43,19 @@ public class CmdBuffer {
     public void beginRecording(InheritanceInfo inheritanceInfo) {
         try (var stack = MemoryStack.stackPush()) {
             var cmdBufInfo = VkCommandBufferBeginInfo.calloc(stack).sType$Default();
+            int flags = 0;
             if (oneTimeSubmit) {
-                cmdBufInfo.flags(VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT);
+                flags |= VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
             }
             if (!primary) {
+                flags |= VK_COMMAND_BUFFER_USAGE_RENDER_PASS_CONTINUE_BIT;
                 if (inheritanceInfo == null) {
                     throw new RuntimeException("Secondary buffers must declare inheritance info");
                 }
                 int numColorFormats = inheritanceInfo.colorFormats.length;
                 IntBuffer pColorFormats = stack.callocInt(inheritanceInfo.colorFormats.length);
                 for (int i = 0; i < numColorFormats; i++) {
-                    pColorFormats.put(0, inheritanceInfo.colorFormats[i]);
+                    pColorFormats.put(i, inheritanceInfo.colorFormats[i]);
                 }
                 var renderingInfo = VkCommandBufferInheritanceRenderingInfo.calloc(stack)
                         .sType$Default()
@@ -65,6 +67,7 @@ public class CmdBuffer {
                         .pNext(renderingInfo);
                 cmdBufInfo.pInheritanceInfo(vkInheritanceInfo);
             }
+            cmdBufInfo.flags(flags);
             vkCheck(vkBeginCommandBuffer(vkCommandBuffer, cmdBufInfo), "Failed to begin command buffer");
         }
     }
@@ -84,12 +87,11 @@ public class CmdBuffer {
     }
 
     public void reset() {
-        vkResetCommandBuffer(vkCommandBuffer, VK_COMMAND_BUFFER_RESET_RELEASE_RESOURCES_BIT);
+        vkCheck(vkResetCommandBuffer(vkCommandBuffer, VK_COMMAND_BUFFER_RESET_RELEASE_RESOURCES_BIT), "Failed to reset command buffer");
     }
 
     public void submitAndWait(VkCtx vkCtx, Queue queue) {
-        Fence fence = new Fence(vkCtx, true);
-        fence.reset(vkCtx);
+        Fence fence = new Fence(vkCtx, false);
         try (var stack = MemoryStack.stackPush()) {
             var cmds = VkCommandBufferSubmitInfo.calloc(1, stack)
                     .sType$Default()

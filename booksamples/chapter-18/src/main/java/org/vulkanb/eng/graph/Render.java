@@ -232,7 +232,6 @@ public class Render {
     }
 
     private void waitForFence(int currentFrame) {
-        var fence = fences[currentFrame];
-        fence.fenceWait(vkCtx);
+        fences[currentFrame].fenceWait(vkCtx);
     }
 }
