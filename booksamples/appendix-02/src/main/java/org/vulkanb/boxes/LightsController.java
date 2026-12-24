@@ -1,6 +1,6 @@
 package org.vulkanb.boxes;
 
-import org.joml.Vector3f;
+import org.joml2.Vector3f;
 import org.vulkanb.eng.EngCtx;
 import org.vulkanb.eng.scene.*;
 import org.vulkanb.eng.wnd.KeyboardInput;

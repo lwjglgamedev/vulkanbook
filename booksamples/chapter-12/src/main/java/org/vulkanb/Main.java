@@ -2,7 +2,7 @@ package org.vulkanb;
 
 import imgui.*;
 import imgui.flag.ImGuiCond;
-import org.joml.*;
+import org.joml2.*;
 import org.tinylog.Logger;
 import org.vulkanb.eng.*;
 import org.vulkanb.eng.model.*;
@@ -37,7 +37,7 @@ public class Main implements IGameLogic {
     private boolean handleGui(EngCtx engCtx) {
         ImGuiIO imGuiIO = ImGui.getIO();
         MouseInput mouseInput = engCtx.window().getMouseInput();
-        Vector2f mousePos = mouseInput.getCurrentPos();
+        Float2 mousePos = mouseInput.getCurrentPos();
         imGuiIO.addMousePosEvent(mousePos.x, mousePos.y);
         imGuiIO.addMouseButtonEvent(0, mouseInput.isLeftButtonPressed());
         imGuiIO.addMouseButtonEvent(1, mouseInput.isRightButtonPressed());
@@ -120,7 +120,7 @@ public class Main implements IGameLogic {
 
         MouseInput mi = window.getMouseInput();
         if (mi.isRightButtonPressed()) {
-            Vector2f deltaPos = mi.getDeltaPos();
+            Float2 deltaPos = mi.getDeltaPos();
             camera.addRotation((float) Math.toRadians(-deltaPos.y * MOUSE_SENSITIVITY),
                     (float) Math.toRadians(-deltaPos.x * MOUSE_SENSITIVITY));
         }

@@ -457,30 +457,29 @@ public class KeyboardInput implements GLFWKeyCallback {
 ```java
 package org.vulkanb.eng.wnd;
 
-import org.joml.Vector2f;
+import org.joml2.Float2;
 
 import static org.lwjgl.glfw.GLFW.*;
 
 public class MouseInput {
 
-    private final Vector2f currentPos;
-    private final Vector2f deltaPos;
-    private final Vector2f previousPos;
+    private Float2 currentPos;
+    private Float2 deltaPos;
+    private Float2 previousPos;
     private boolean inWindow;
     private boolean leftButtonPressed;
     private boolean rightButtonPressed;
 
     public MouseInput(long windowHandle) {
-        previousPos = new Vector2f(-1, -1);
-        currentPos = new Vector2f();
-        deltaPos = new Vector2f();
+        previousPos = new Float2(-1, -1);
+        currentPos = new Float2();
+        deltaPos = new Float2();
         leftButtonPressed = false;
         rightButtonPressed = false;
         inWindow = false;
 
         glfwSetCursorPosCallback(windowHandle, (handle, xpos, ypos) -> {
-            currentPos.x = (float) xpos;
-            currentPos.y = (float) ypos;
+            currentPos = new Float2((float) xpos, (float) ypos);
         });
         glfwSetCursorEnterCallback(windowHandle, (handle, entered) -> inWindow = entered);
         glfwSetMouseButtonCallback(windowHandle, (handle, button, action, mode) -> {
@@ -489,23 +488,20 @@ public class MouseInput {
         });
     }
 
-    public Vector2f getCurrentPos() {
+    public Float2 getCurrentPos() {
         return currentPos;
     }
 
-    public Vector2f getDeltaPos() {
+    public Float2 getDeltaPos() {
         return deltaPos;
     }
 
     public void input() {
-        deltaPos.x = 0;
-        deltaPos.y = 0;
-        if (previousPos.x >= 0 && previousPos.y >= 0 && inWindow) {
-            deltaPos.x = currentPos.x - previousPos.x;
-            deltaPos.y = currentPos.y - previousPos.y;
+        deltaPos = new Float2();
+        if (previousPos.x() >= 0 && previousPos.y() >= 0 && inWindow) {
+            deltaPos = currentPos.sub(previousPos);
         }
-        previousPos.x = currentPos.x;
-        previousPos.y = currentPos.y;
+        previousPos = currentPos;
     }
 
     public boolean isLeftButtonPressed() {

@@ -57,7 +57,7 @@ package org.vulkanb.eng.model;
 
 import com.beust.jcommander.*;
 import com.google.gson.*;
-import org.joml.Vector4f;
+import org.joml2.Vector4f;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.assimp.*;
 import org.lwjgl.system.MemoryStack;
@@ -263,7 +263,7 @@ public class ModelGenerator {
  ```java
  package org.vulkanb.eng.model;
 
-import org.joml.Vector4f;
+import org.joml2.Vector4f;
 
 public record MaterialData(String id, String texturePath, Vector4f diffuseColor) {
 }

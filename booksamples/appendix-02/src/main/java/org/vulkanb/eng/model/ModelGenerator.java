@@ -2,7 +2,7 @@ package org.vulkanb.eng.model;
 
 import com.beust.jcommander.*;
 import com.google.gson.*;
-import org.joml.*;
+import org.joml2.*;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.assimp.*;
 import org.lwjgl.system.MemoryStack;

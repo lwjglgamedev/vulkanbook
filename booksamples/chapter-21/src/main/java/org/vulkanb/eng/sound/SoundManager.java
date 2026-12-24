@@ -1,6 +1,6 @@
 package org.vulkanb.eng.sound;
 
-import org.joml.*;
+import org.joml2.*;
 import org.lwjgl.openal.*;
 import org.tinylog.Logger;
 import org.vulkanb.eng.scene.Camera;

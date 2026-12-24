@@ -54,7 +54,7 @@ normals map path, the metallic roughness texture and the metallic and roughness 
 ```java
 package org.vulkanb.eng.model;
 
-import org.joml.Vector4f;
+import org.joml2.Vector4f;
 
 public record MaterialData(String id, String texturePath, String normalMapPath, String metalRoughMap,
                            Vector4f diffuseColor, float roughnessFactor, float metallicFactor) {
@@ -259,7 +259,7 @@ In order to apply lighting we need to add support for lights. Therefore, the fir
 ```java
 package org.vulkanb.eng.scene;
 
-import org.joml.Vector3f;
+import org.joml2.Vector3f;
 
 public class Light {
     private final Vector3f color;
@@ -1111,7 +1111,7 @@ public class Main implements IGameLogic {
 
         MouseInput mi = window.getMouseInput();
         if (mi.isRightButtonPressed()) {
-            Vector2f deltaPos = mi.getDeltaPos();
+            Float2 deltaPos = mi.getDeltaPos();
             camera.addRotation((float) Math.toRadians(-deltaPos.y * MOUSE_SENSITIVITY),
                     (float) Math.toRadians(-deltaPos.x * MOUSE_SENSITIVITY));
         }

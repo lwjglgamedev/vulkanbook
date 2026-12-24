@@ -81,7 +81,7 @@ We will use the following libraries:
 - [LWJGL](https://www.lwjgl.org/) will provide the bindings to Vulkan and other required libraries
   (such as [GLFW](https://www.glfw.org/) for window and input management, and [STB](https://github.com/nothings/stb) for image loading).
 
-- [JOML](https://github.com/JOML-CI/JOML) as the math library.
+- [JOML2](https://github.com/JOML-CI/JOML2) as the math library.
 
 - [Maven](http://maven.apache.org/) to build the samples.
 

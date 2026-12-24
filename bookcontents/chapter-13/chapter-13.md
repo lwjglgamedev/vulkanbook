@@ -124,7 +124,7 @@ Let's continue by modelling an OpenAL, which will be implemented by class named 
 ```java
 package org.vulkanb.eng.sound;
 
-import org.joml.Vector3f;
+import org.joml2.Vector3f;
 
 import static org.lwjgl.openal.AL10.*;
 
@@ -185,7 +185,7 @@ Now it’s turn for the listener which, surprise, is modeled by a class named `S
 ```java
 package org.vulkanb.eng.sound;
 
-import org.joml.Vector3f;
+import org.joml2.Vector3f;
 
 import java.nio.FloatBuffer;
 
@@ -232,7 +232,7 @@ Now that we have modeled the key elements, we can set them up to work; we need t
 ```java
 package org.vulkanb.eng.sound;
 
-import org.joml.*;
+import org.joml2.*;
 import org.lwjgl.openal.*;
 import org.tinylog.Logger;
 import org.vulkanb.eng.scene.Camera;
@@ -419,7 +419,7 @@ And that’s all. We have all the infrastructure we need in order to play sounds
 ```java
 package org.vulkanb;
 
-import org.joml.*;
+import org.joml2.*;
 import org.lwjgl.openal.AL11;
 import org.tinylog.Logger;
 import org.vulkanb.eng.*;
@@ -524,7 +524,7 @@ public class Main implements IGameLogic {
 
         MouseInput mi = window.getMouseInput();
         if (mi.isRightButtonPressed()) {
-            Vector2f deltaPos = mi.getDeltaPos();
+            Float2 deltaPos = mi.getDeltaPos();
             camera.addRotation((float) Math.toRadians(-deltaPos.y * MOUSE_SENSITIVITY),
                     (float) Math.toRadians(-deltaPos.x * MOUSE_SENSITIVITY));
         }

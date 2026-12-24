@@ -1,6 +1,6 @@
 package org.vulkanb;
 
-import org.joml.Vector3f;
+import org.joml2.Vector3f;
 import org.tinylog.Logger;
 import org.vulkanb.eng.*;
 import org.vulkanb.eng.model.*;

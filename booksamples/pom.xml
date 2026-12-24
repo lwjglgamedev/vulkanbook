@@ -179,7 +179,7 @@
         <imgui-java.version>1.92.7.1</imgui-java.version>
         <java.version>24</java.version>    
         <jcommander.version>3.0</jcommander.version>
-        <joml.version>1.10.9</joml.version>
+        <joml.version>1.0.0-SNAPSHOT</joml.version>
         <lwjgl.version>3.5.0-SNAPSHOT</lwjgl.version>
         <maven.version>3.9</maven.version>
         <maven-clean-plugin.version>3.5.0</maven-clean-plugin.version>

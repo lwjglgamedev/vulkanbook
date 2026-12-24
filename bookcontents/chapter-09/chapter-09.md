@@ -369,14 +369,14 @@ We will create a new class named `Camera` to support moving around the scene. Th
 ```java
 package org.vulkanb.eng.scene;
 
-import org.joml.*;
+import org.joml2.*;
 
 public class Camera {
 
     private final Vector3f direction;
     private final Vector3f position;
     private final Vector3f right;
-    private final Vector2f rotation;
+    private final Float2 rotation;
     private final Vector3f up;
     private final Matrix4f viewMatrix;
 
@@ -386,7 +386,7 @@ public class Camera {
         up = new Vector3f();
         position = new Vector3f();
         viewMatrix = new Matrix4f();
-        rotation = new Vector2f();
+        rotation = new Float2();
     }
 
     public void addRotation(float x, float y) {
@@ -794,7 +794,7 @@ public class Main implements IGameLogic {
 
         MouseInput mi = window.getMouseInput();
         if (mi.isRightButtonPressed()) {
-            Vector2f deltaPos = mi.getDeltaPos();
+            Float2 deltaPos = mi.getDeltaPos();
             camera.addRotation((float) Math.toRadians(-deltaPos.y * MOUSE_SENSITIVITY),
                     (float) Math.toRadians(-deltaPos.x * MOUSE_SENSITIVITY));
         }

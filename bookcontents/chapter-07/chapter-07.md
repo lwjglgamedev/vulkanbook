@@ -398,7 +398,7 @@ If we are going to represent 3D scenes, we need to project from the 3D world int
 ```java
 package org.vulkanb.eng.scene;
 
-import org.joml.Matrix4f;
+import org.joml2.Matrix4f;
 
 public class Projection {
 
@@ -477,7 +477,7 @@ We are going also to introduce a new concept for the engine that will allow to d
 ```java
 package org.vulkanb.eng.scene;
 
-import org.joml.*;
+import org.joml2.*;
 
 public class Entity {
 

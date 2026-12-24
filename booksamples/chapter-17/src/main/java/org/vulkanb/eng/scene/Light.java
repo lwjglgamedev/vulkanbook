@@ -1,6 +1,6 @@
 package org.vulkanb.eng.scene;
 
-import org.joml.Vector3f;
+import org.joml2.Vector3f;
 
 public class Light {
     private final Vector3f color;

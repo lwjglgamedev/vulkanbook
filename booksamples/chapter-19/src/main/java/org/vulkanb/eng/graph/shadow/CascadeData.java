@@ -1,6 +1,6 @@
 package org.vulkanb.eng.graph.shadow;
 
-import org.joml.Matrix4f;
+import org.joml2.Matrix4f;
 
 public class CascadeData {
 

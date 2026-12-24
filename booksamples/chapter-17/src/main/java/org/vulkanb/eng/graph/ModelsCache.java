@@ -1,6 +1,6 @@
 package org.vulkanb.eng.graph;
 
-import org.joml.Matrix4f;
+import org.joml2.Matrix4f;
 import org.lwjgl.system.MemoryUtil;
 import org.vulkanb.eng.graph.vk.*;
 import org.vulkanb.eng.graph.vk.Queue;

@@ -1,6 +1,6 @@
 package org.vulkanb.eng.graph.vk;
 
-import org.joml.Matrix4f;
+import org.joml2.Matrix4f;
 import org.lwjgl.system.*;
 import org.lwjgl.vulkan.*;
 import org.tinylog.Logger;

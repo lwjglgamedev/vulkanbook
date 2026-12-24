@@ -55,7 +55,7 @@ It is just another `record` that defines a name, the milliseconds that each fram
 ```java
 package org.vulkanb.eng.model;
 
-import org.joml.Matrix4f;
+import org.joml2.Matrix4f;
 
 public record AnimatedFrame(Matrix4f[] jointMatrices) {
 }
@@ -181,7 +181,7 @@ In that `processBones` method, we first construct a list of bones. Each bone wil
 ```java
 package org.vulkanb.eng.model;
 
-import org.joml.Matrix4f;
+import org.joml2.Matrix4f;
 
 public record Bone(int boneId, String boneName, Matrix4f offsetMatrix) {
 }
@@ -220,7 +220,7 @@ The `Node` class is defined like this:
 ```java
 package org.vulkanb.eng.model;
 
-import org.joml.Matrix4f;
+import org.joml2.Matrix4f;
 
 import java.util.*;
 

@@ -1,6 +1,6 @@
 package org.vulkanb.eng.scene;
 
-import org.joml.*;
+import org.joml2.*;
 
 public class Entity {
 

@@ -1,6 +1,6 @@
 package org.vulkanb.eng.sound;
 
-import org.joml.Vector3f;
+import org.joml2.Vector3f;
 
 import java.nio.FloatBuffer;
 

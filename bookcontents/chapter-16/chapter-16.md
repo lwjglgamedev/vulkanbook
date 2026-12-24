@@ -28,7 +28,7 @@ We will start by creating a new package, `org.vulkanb.eng.graph.shadows`, that w
 ```java
 package org.vulkanb.eng.graph.shadow;
 
-import org.joml.Matrix4f;
+import org.joml2.Matrix4f;
 
 public class CascadeData {
 
@@ -88,7 +88,7 @@ Shadow cascades calculation is done in the class `ShadowUtils` which starts like
 ```java
 package org.vulkanb.eng.graph.shadow;
 
-import org.joml.*;
+import org.joml2.*;
 import org.vulkanb.eng.EngCfg;
 import org.vulkanb.eng.scene.*;
 
@@ -324,7 +324,7 @@ The `ShadowRender` class starts like this:
 ```java
 package org.vulkanb.eng.graph.shadow;
 
-import org.joml.Matrix4f;
+import org.joml2.Matrix4f;
 import org.lwjgl.system.*;
 import org.lwjgl.util.shaderc.Shaderc;
 import org.lwjgl.vulkan.*;

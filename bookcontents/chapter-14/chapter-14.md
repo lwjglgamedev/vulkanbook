@@ -670,7 +670,7 @@ In the `Main` class we just remove sound effects:
 ```java
 package org.vulkanb;
 
-import org.joml.*;
+import org.joml2.*;
 import org.tinylog.Logger;
 import org.vulkanb.eng.*;
 import org.vulkanb.eng.model.*;
@@ -744,7 +744,7 @@ public class Main implements IGameLogic {
 
         MouseInput mi = window.getMouseInput();
         if (mi.isRightButtonPressed()) {
-            Vector2f deltaPos = mi.getDeltaPos();
+            Float2 deltaPos = mi.getDeltaPos();
             camera.addRotation((float) Math.toRadians(-deltaPos.y * MOUSE_SENSITIVITY),
                     (float) Math.toRadians(-deltaPos.x * MOUSE_SENSITIVITY));
         }
