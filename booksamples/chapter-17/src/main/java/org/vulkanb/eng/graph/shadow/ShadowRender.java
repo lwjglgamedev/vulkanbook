@@ -309,7 +309,7 @@ public class ShadowRender {
         ByteBuffer buff = MemoryUtil.memByteBuffer(mappedMemory, (int) vkBuffer.getRequestedSize());
         for (int i = 0; i < numCascades; i++) {
             CascadeData cascadeData = cascadeDataList.get(i);
-            cascadeData.getProjViewMatrix().get(offset, buff);
+            cascadeData.getProjViewMatrix().storeCMAbsolute(offset, buff);
             offset += VkUtils.MAT4X4_SIZE;
         }
         vkBuffer.unMap(vkCtx);

@@ -32,7 +32,7 @@ import org.joml2.Float4x4;
 
 public class CascadeData {
 
-    private final Float4x4 projViewMatrix;
+    private Float4x4 projViewMatrix;
     private float splitDistance;
 
     public CascadeData() {
@@ -48,7 +48,7 @@ public class CascadeData {
     }
 
     public void setProjViewMatrix(Float4x4 projViewMatrix) {
-        this.projViewMatrix.set(projViewMatrix);
+        this.projViewMatrix = projViewMatrix;
     }
 
     public void setSplitDistance(float splitDistance) {
@@ -117,7 +117,7 @@ public class ShadowUtils {
         int numLights = lights.length;
         Light dirLight = null;
         for (int i = 0; i < numLights; i++) {
-            if (lights[i].position().w == 0) {
+            if (lights[i].isDirectional()) {
                 dirLight = lights[i];
                 break;
             }
@@ -125,7 +125,7 @@ public class ShadowUtils {
         if (dirLight == null) {
             throw new RuntimeException("Could not find directional light");
         }
-        Float4 lightPos = dirLight.position();
+        Float3 lightPos = dirLight.getPosition();
 
         float[] cascadeSplits = new float[Scene.SHADOW_MAP_CASCADE_COUNT];
 
@@ -181,6 +181,7 @@ public class ShadowUtils {
         ...
         // Calculate orthographic projection matrix for each cascade
         float lastSplitDist = 0.0f;
+        var invCam = projMatrix.mul(viewMatrix).invert();
         for (int i = 0; i < numCascades; i++) {
             float splitDist = cascadeSplits[i];
 
@@ -196,10 +197,8 @@ public class ShadowUtils {
             };
 
             // Project frustum corners into world space
-            var invCam = (new Float4x4(projMatrix).mul(viewMatrix)).invert();
             for (int j = 0; j < 8; j++) {
-                Float4 invCorner = new Float4(frustumCorners[j], 1.0f).mul(invCam);
-                frustumCorners[j] = new Float3(invCorner.x, invCorner.y, invCorner.z).div(invCorner.w);
+                frustumCorners[j] = invCam.transformProject(frustumCorners[j]);
             }
             ...
         }
@@ -219,9 +218,9 @@ public class ShadowUtils {
         for (int i = 0; i < numCascades; i++) {
             ...
             for (int j = 0; j < 4; j++) {
-                var dist = new Float3(frustumCorners[j + 4]).sub(frustumCorners[j]);
-                frustumCorners[j + 4] = new Float3(frustumCorners[j]).add(new Float3(dist).mul(splitDist));
-                frustumCorners[j] = new Float3(frustumCorners[j]).add(new Float3(dist).mul(lastSplitDist));
+                Float3 dist = frustumCorners[j + 4].sub(frustumCorners[j]);
+                frustumCorners[j + 4] = frustumCorners[j].add(dist.mul(splitDist));
+                frustumCorners[j] = frustumCorners[j].add(dist.mul(lastSplitDist));
             }
             ...
         }
@@ -250,7 +249,7 @@ public class ShadowUtils {
             var up = UP;
             float sphereRadius = 0.0f;
             for (int j = 0; j < 8; j++) {
-                float dist = new Float3(frustumCorners[j]).sub(frustumCenter).length();
+                float dist = frustumCorners[j].sub(frustumCenter).length();
                 sphereRadius = java.lang.Math.max(sphereRadius, dist);
             }
             sphereRadius = (float) java.lang.Math.ceil(sphereRadius * 16.0f) / 16.0f;
@@ -272,37 +271,29 @@ public class ShadowUtils {
         for (int i = 0; i < numCascades; i++) {
             ...
             var maxExtents = new Float3(sphereRadius, sphereRadius, sphereRadius);
-            var minExtents = new Float3(maxExtents).mul(-1.0f);
+            var minExtents = maxExtents.mul(-1.0f);
 
-            var lightDir = new Float3(lightPos.x, lightPos.y, lightPos.z);
+            var lightDir = new Float3(lightPos.x(), lightPos.y(), lightPos.z());
             // Get position of the shadow camera
-            var shadowCameraPos = new Float3(frustumCenter).add(lightDir.mul(minExtents.z));
+            var shadowCameraPos = frustumCenter.add(lightPos.mul(minExtents.z()));
 
-            float dot = java.lang.Math.abs(new Float3(lightPos.x, lightPos.y, lightPos.z).dot(up));
+            float dot = java.lang.Math.abs(new Float3(lightPos.x(), lightPos.y(), lightPos.z()).dot(up));
             if (dot == 1.0f) {
                 up = UP_ALT;
             }
 
             var lightViewMatrix = new Float4x4().lookAt(shadowCameraPos, frustumCenter, up);
-            var lightOrthoMatrix = new Float4x4().ortho
-                    (minExtents.x, maxExtents.x, minExtents.y, maxExtents.y, 0.0f, maxExtents.z - minExtents.z, true);
+            var lightOrthoMatrix = Float4x4.makeOrtho(minExtents.x(), maxExtents.x(), minExtents.y(), maxExtents.y(),
+                    0.0f, maxExtents.z() - minExtents.z(), DepthRange.ZERO_TO_ONE);
 
             // Stabilize shadow
             int shadowMapSize = EngCfg.getInstance().getShadowMapSize();
             Float4 shadowOrigin = new Float4(0.0f, 0.0f, 0.0f, 1.0f);
-            lightViewMatrix.transform(shadowOrigin);
-            shadowOrigin.mul(shadowMapSize / 2.0f);
-
-            Float4 roundedOrigin = new Float4(shadowOrigin).round();
-            Float4 roundOffset = roundedOrigin.sub(shadowOrigin);
-            roundOffset.mul(2.0f / shadowMapSize);
-            roundOffset.z = 0.0f;
-            roundOffset.w = 0.0f;
-
-            lightOrthoMatrix.m30(lightOrthoMatrix.m30() + roundOffset.x);
-            lightOrthoMatrix.m31(lightOrthoMatrix.m31() + roundOffset.y);
-            lightOrthoMatrix.m32(lightOrthoMatrix.m32() + roundOffset.z);
-            lightOrthoMatrix.m33(lightOrthoMatrix.m33() + roundOffset.w);
+            Float4 roundOffset = lightViewMatrix.mul(new Float4(0.0f, 0.0f, 0.0f, 1.0f))
+                    .mul(shadowMapSize / 2.0f);
+            lightOrthoMatrix = lightOrthoMatrix
+                    .withM03(lightOrthoMatrix.m03() + roundOffset.x())
+                    .withM13(lightOrthoMatrix.m13() + roundOffset.y());
 
             // Store split distance and matrix in cascade
             CascadeData cascadeData = cascadeDataList.get(i);
@@ -703,7 +694,7 @@ public class ShadowRender {
         ByteBuffer buff = MemoryUtil.memByteBuffer(mappedMemory, (int) vkBuffer.getRequestedSize());
         for (int i = 0; i < numCascades; i++) {
             CascadeData cascadeData = cascadeDataList.get(i);
-            cascadeData.getProjViewMatrix().get(offset, buff);
+            cascadeData.getProjViewMatrix().storeCMAbsolute(offset, buff);
             offset += VkUtils.MAT4X4_SIZE;
         }
         vkBuffer.unMap(vkCtx);
@@ -1193,7 +1184,7 @@ public class LightRender {
         int numCascades = cascadeDataList.size();
         for (int i = 0; i < numCascades; i++) {
             CascadeData cascadeData = cascadeDataList.get(i);
-            cascadeData.getProjViewMatrix().get(offset, dataBuff);
+            cascadeData.getProjViewMatrix().storeCMAbsolute(offset, dataBuff);
             dataBuff.putFloat(offset + VkUtils.MAT4X4_SIZE, cascadeData.getSplitDistance());
             offset += VkUtils.MAT4X4_SIZE + VkUtils.VEC4_SIZE;
         }
@@ -1228,7 +1219,7 @@ public class LightRender {
         dataBuff.putInt(offset, numLights);
         offset += VkUtils.INT_SIZE;
 
-        scene.getCamera().getViewMatrix().get(offset, dataBuff);
+        scene.getCamera().getViewMatrix().storeCMAbsolute(offset, dataBuff);
 
         buff.unMap(vkCtx);
     }

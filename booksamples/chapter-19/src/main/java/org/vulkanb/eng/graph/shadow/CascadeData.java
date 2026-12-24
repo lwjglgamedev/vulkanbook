@@ -4,7 +4,7 @@ import org.joml2.Float4x4;
 
 public class CascadeData {
 
-    private final Float4x4 projViewMatrix;
+    private Float4x4 projViewMatrix;
     private float splitDistance;
 
     public CascadeData() {
@@ -20,7 +20,7 @@ public class CascadeData {
     }
 
     public void setProjViewMatrix(Float4x4 projViewMatrix) {
-        this.projViewMatrix.set(projViewMatrix);
+        this.projViewMatrix = projViewMatrix;
     }
 
     public void setSplitDistance(float splitDistance) {

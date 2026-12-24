@@ -284,7 +284,7 @@ public class LightRender {
         int numCascades = cascadeDataList.size();
         for (int i = 0; i < numCascades; i++) {
             CascadeData cascadeData = cascadeDataList.get(i);
-            cascadeData.getProjViewMatrix().get(offset, dataBuff);
+            cascadeData.getProjViewMatrix().storeCMAbsolute(offset, dataBuff);
             dataBuff.putFloat(offset + VkUtils.MAT4X4_SIZE, cascadeData.getSplitDistance());
             offset += VkUtils.MAT4X4_SIZE + VkUtils.VEC4_SIZE;
         }
@@ -334,7 +334,7 @@ public class LightRender {
         dataBuff.putInt(offset, numLights);
         offset += VkUtils.INT_SIZE;
 
-        scene.getCamera().getViewMatrix().get(offset, dataBuff);
+        scene.getCamera().getViewMatrix().storeCMAbsolute(offset, dataBuff);
 
         buff.unMap(vkCtx);
     }
