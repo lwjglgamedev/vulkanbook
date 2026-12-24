@@ -12,7 +12,12 @@ public class CameraController {
     private static final float MOUSE_SENSITIVITY = 0.1f;
     private static final float MOVEMENT_SPEED = 0.01f;
 
-    public void input(EngCtx engCtx, long diffTimeMillis) {
+    private void movePointLight(float x, float y, float z) {
+        pointLight.setPosition(pointLight.getPosition().add(x, y, z));
+    }
+
+    @Override
+        public void input(EngCtx engCtx, long diffTimeMillis) {
         float move = diffTimeMillis * MOVEMENT_SPEED;
         Camera camera = engCtx.scene().getCamera();
         KeyboardInput ki = engCtx.window().getKeyboardInput();

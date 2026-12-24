@@ -60,7 +60,7 @@ public class Main implements IGameLogic {
 
         materials.addAll(ModelLoader.loadMaterials("resources/models/cube/cube_mat.json"));
 
-        scene.getAmbientLightColor().set(1.0f, 1.0f, 1.0f);
+        scene.setAmbientLightColor(new Float3(1.0f, 1.0f, 1.0f));
         scene.setAmbientLightIntensity(0.2f);
         List<Light> lights = new ArrayList<>();
         dirLight = new Light(new Float3(0.0f, -1.0f, 0.0f), true, 8.0f, new Float3(1.0f, 1.0f, 1.0f));
@@ -78,7 +78,12 @@ public class Main implements IGameLogic {
     }
 
     @Override
-    public void input(EngCtx engCtx, long diffTimeMillis) {
+    private void movePointLight(float x, float y, float z) {
+        pointLight.setPosition(pointLight.getPosition().add(x, y, z));
+    }
+
+    @Override
+        public void input(EngCtx engCtx, long diffTimeMillis) {
         Scene scene = engCtx.scene();
         Window window = engCtx.window();
 
@@ -143,10 +148,7 @@ public class Main implements IGameLogic {
     private void updateDirLight() {
         float zValue = (float) Math.cos(Math.toRadians(lightAngle));
         float yValue = (float) Math.sin(Math.toRadians(lightAngle));
-        Float3 lightDirection = dirLight.getPosition();
-        lightDirection.x = 0;
-        lightDirection.y = yValue;
-        lightDirection.z = zValue;
-        lightDirection.normalize();
+        Float3 lightDirection = new Float3(0, yValue, zValue).normalize();
+        dirLight.setPosition(lightDirection);
     }
 }

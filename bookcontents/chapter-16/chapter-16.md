@@ -1214,13 +1214,13 @@ public class LightRender {
         ByteBuffer dataBuff = MemoryUtil.memByteBuffer(mappedMemory, (int) buff.getRequestedSize());
 
         int offset = 0;
-        scene.getCamera().getPosition().get(offset, dataBuff);
+        scene.getCamera().getPosition().storeAbsolute(offset, dataBuff);
         offset += VkUtils.VEC3_SIZE;
 
         dataBuff.putFloat(offset, scene.getAmbientLightIntensity());
         offset += VkUtils.FLOAT_SIZE;
 
-        scene.getAmbientLightColor().get(offset, dataBuff);
+        scene.getAmbientLightColor().storeAbsolute(offset, dataBuff);
         offset += VkUtils.VEC3_SIZE;
 
         Light[] lights = scene.getLights();
@@ -1399,7 +1399,7 @@ public class Main implements IGameLogic {
         scene.addEntity(treeEntity);
         materials.addAll(ModelLoader.loadMaterials("resources/models/tree/tree_mat.json"));
 
-        scene.getAmbientLightColor().set(1.0f, 1.0f, 1.0f);
+        scene.setAmbientLightColor(new Float3(1.0f, 1.0f, 1.0f));
         scene.setAmbientLightIntensity(0.2f);
         List<Light> lights = new ArrayList<>();
         dirLight = new Light(new Float3(0.0f, -1.0f, 0.0f), true, 8.0f, new Float3(1.0f, 1.0f, 1.0f));

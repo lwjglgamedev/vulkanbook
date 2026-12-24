@@ -1579,7 +1579,12 @@ public class Main implements IGameLogic {
     }
     ...
     @Override
-    public void input(EngCtx engCtx, long diffTimeMillis) {
+    private void movePointLight(float x, float y, float z) {
+        pointLight.setPosition(pointLight.getPosition().add(x, y, z));
+    }
+
+    @Override
+        public void input(EngCtx engCtx, long diffTimeMillis) {
         ...
         if (ki.keySinglePress(GLFW_KEY_SPACE)) {
             EntityAnimation entityAnimation = bobEntity.getEntityAnimation();

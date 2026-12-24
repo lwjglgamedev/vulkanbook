@@ -249,13 +249,13 @@ public class LightRender {
         int numLights = lights != null ? lights.length : 0;
         for (int i = 0; i < numLights; i++) {
             Light light = lights[i];
-            light.getPosition().get(offset, dataBuff);
+            light.getPosition().storeAbsolute(offset, dataBuff);
             offset += VkUtils.VEC3_SIZE;
             dataBuff.putInt(offset, light.isDirectional() ? 1 : 0);
             offset += VkUtils.INT_SIZE;
             dataBuff.putFloat(offset, light.getIntensity());
             offset += VkUtils.FLOAT_SIZE;
-            light.getColor().get(offset, dataBuff);
+            light.getColor().storeAbsolute(offset, dataBuff);
             offset += VkUtils.VEC3_SIZE;
         }
 
@@ -268,13 +268,13 @@ public class LightRender {
         ByteBuffer dataBuff = MemoryUtil.memByteBuffer(mappedMemory, (int) buff.getRequestedSize());
 
         int offset = 0;
-        scene.getCamera().getPosition().get(offset, dataBuff);
+            scene.getCamera().getPosition().storeAbsolute(offset, dataBuff);
         offset += VkUtils.VEC3_SIZE;
 
         dataBuff.putFloat(offset, scene.getAmbientLightIntensity());
         offset += VkUtils.FLOAT_SIZE;
 
-        scene.getAmbientLightColor().get(offset, dataBuff);
+        scene.getAmbientLightColor().storeAbsolute(offset, dataBuff);
         offset += VkUtils.VEC3_SIZE;
 
         Light[] lights = scene.getLights();

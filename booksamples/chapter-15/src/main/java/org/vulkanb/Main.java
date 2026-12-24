@@ -54,7 +54,7 @@ public class Main implements IGameLogic {
         List<MaterialData> materials = new ArrayList<>(ModelLoader.loadMaterials("resources/models/sponza/Sponza_mat.json"));
         materials.addAll(ModelLoader.loadMaterials("resources/models/cube/cube_mat.json"));
 
-        scene.getAmbientLightColor().set(1.0f, 1.0f, 1.0f);
+        scene.setAmbientLightColor(new Float3(1.0f, 1.0f, 1.0f));
         scene.setAmbientLightIntensity(0.2f);
 
         List<Light> lights = new ArrayList<>();
@@ -65,7 +65,7 @@ public class Main implements IGameLogic {
         lights.add(pointLight);
         Float3 pointPos = pointLight.getPosition();
 
-        lightEntity.setPosition(pointPos.x, pointPos.y, pointPos.z);
+        lightEntity.setPosition(pointPos.x(), pointPos.y(), pointPos.z());
         lightEntity.updateModelMatrix();
 
         Light[] lightArr = new Light[lights.size()];
@@ -77,6 +77,10 @@ public class Main implements IGameLogic {
         camera.setRotation((float) Math.toRadians(20.0f), (float) Math.toRadians(90.f));
 
         return new InitData(models, materials, null);
+    }
+
+    private void movePointLight(float x, float y, float z) {
+        pointLight.setPosition(pointLight.getPosition().add(x, y, z));
     }
 
     @Override
@@ -113,14 +117,14 @@ public class Main implements IGameLogic {
 
         move = move * 0.1f;
         if (ki.keyPressed(GLFW_KEY_1)) {
-            pointLight.getPosition().y += move;
+            movePointLight(0.0f, move, 0.0f);
         } else if (ki.keyPressed(GLFW_KEY_2)) {
-            pointLight.getPosition().y -= move;
+            movePointLight(0.0f, -move, 0.0f);
         }
         if (ki.keyPressed(GLFW_KEY_3)) {
-            pointLight.getPosition().z -= move;
+            movePointLight(0.0f, 0.0f, -move);
         } else if (ki.keyPressed(GLFW_KEY_4)) {
-            pointLight.getPosition().z += move;
+            movePointLight(0.0f, 0.0f, move);
         }
 
         MouseInput mi = window.getMouseInput();
@@ -144,17 +148,14 @@ public class Main implements IGameLogic {
     @Override
     public void update(EngCtx engCtx, long diffTimeMillis) {
         Float3 pointPos = pointLight.getPosition();
-        lightEntity.setPosition(pointPos.x, pointPos.y, pointPos.z);
+        lightEntity.setPosition(pointPos.x(), pointPos.y(), pointPos.z());
         lightEntity.updateModelMatrix();
     }
 
     private void updateDirLight() {
         float zValue = (float) Math.cos(Math.toRadians(lightAngle));
         float yValue = (float) Math.sin(Math.toRadians(lightAngle));
-        Float3 lightDirection = dirLight.getPosition();
-        lightDirection.x = 0;
-        lightDirection.y = yValue;
-        lightDirection.z = zValue;
-        lightDirection.normalize();
+        Float3 lightDirection = new Float3(0, yValue, zValue).normalize();
+        dirLight.setPosition(lightDirection);
     }
 }

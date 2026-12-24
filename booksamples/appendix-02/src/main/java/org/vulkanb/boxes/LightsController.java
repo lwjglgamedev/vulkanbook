@@ -16,7 +16,7 @@ public class LightsController {
 
     public LightsController(EngCtx engCtx) {
         Scene scene = engCtx.scene();
-        scene.getAmbientLightColor().set(1.0f, 1.0f, 1.0f);
+        scene.setAmbientLightColor(new Float3(1.0f, 1.0f, 1.0f));
         scene.setAmbientLightIntensity(0.1f);
         List<Light> lights = new ArrayList<>();
         directionalLight = new Light(new Float3(0.0f, 0.0f, 0.0f), true, 5.0f, new Float3(1.0f, 1.0f, 1.0f));

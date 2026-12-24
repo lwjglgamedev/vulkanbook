@@ -59,7 +59,12 @@ public class GameController implements IGameLogic {
     }
 
     @Override
-    public void input(EngCtx engCtx, long diffTimeMillis) {
+    private void movePointLight(float x, float y, float z) {
+        pointLight.setPosition(pointLight.getPosition().add(x, y, z));
+    }
+
+    @Override
+        public void input(EngCtx engCtx, long diffTimeMillis) {
         IGuiInstance guiInstance = gameContext.getGuiInstance();
         if (guiInstance != null) {
             guiInstance.defaultGuiInput(engCtx);

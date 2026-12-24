@@ -10,7 +10,7 @@ public class Scene {
 
     public static final int MAX_LIGHTS = 10;
 
-    private final Float3 ambientLightColor;
+    private Float3 ambientLightColor;
     private final Camera camera;
     private final List<Entity> entities;
     private final Projection projection;
@@ -61,6 +61,10 @@ public class Scene {
 
     public void removeEntity(Entity entity) {
         entities.removeIf(entity1 -> entity1.getId().equals(entity.getId()));
+    }
+
+    public void setAmbientLightColor(Float3 ambientLightColor) {
+        this.ambientLightColor = ambientLightColor;
     }
 
     public void setAmbientLightIntensity(float ambientLightIntensity) {

@@ -310,7 +310,7 @@ public class Scene {
     ...
     public static final int MAX_LIGHTS = 10;
 
-    private final Float3 ambientLightColor;
+    private Float3 ambientLightColor;
     ...
     private float ambientLightIntensity;
     private Light[] lights;
@@ -333,6 +333,10 @@ public class Scene {
         return lights;
     }
     ...
+    public void setAmbientLightColor(Float3 ambientLightColor) {
+        this.ambientLightColor = ambientLightColor;
+    }
+
     public void setAmbientLightIntensity(float ambientLightIntensity) {
         this.ambientLightIntensity = ambientLightIntensity;
     }
@@ -713,13 +717,13 @@ public class LightRender {
         ByteBuffer dataBuff = MemoryUtil.memByteBuffer(mappedMemory, (int) buff.getRequestedSize());
 
         int offset = 0;
-        scene.getCamera().getPosition().get(offset, dataBuff);
+        scene.getCamera().getPosition().storeAbsolute(offset, dataBuff);
         offset += VkUtils.VEC3_SIZE;
 
         dataBuff.putFloat(offset, scene.getAmbientLightIntensity());
         offset += VkUtils.FLOAT_SIZE;
 
-        scene.getAmbientLightColor().get(offset, dataBuff);
+        scene.getAmbientLightColor().storeAbsolute(offset, dataBuff);
         offset += VkUtils.VEC3_SIZE;
 
         Light[] lights = scene.getLights();
@@ -747,13 +751,13 @@ public class LightRender {
         int numLights = lights != null ? lights.length : 0;
         for (int i = 0; i < numLights; i++) {
             Light light = lights[i];
-            light.getPosition().get(offset, dataBuff);
+            light.getPosition().storeAbsolute(offset, dataBuff);
             offset += VkUtils.VEC3_SIZE;
             dataBuff.putInt(offset, light.isDirectional() ? 1 : 0);
             offset += VkUtils.INT_SIZE;
             dataBuff.putFloat(offset, light.getIntensity());
             offset += VkUtils.FLOAT_SIZE;
-            light.getColor().get(offset, dataBuff);
+            light.getColor().storeAbsolute(offset, dataBuff);
             offset += VkUtils.VEC3_SIZE;
         }
 
@@ -1049,7 +1053,7 @@ public class Main implements IGameLogic {
         List<MaterialData> materials = new ArrayList<>(ModelLoader.loadMaterials("resources/models/sponza/Sponza_mat.json"));
         materials.addAll(ModelLoader.loadMaterials("resources/models/cube/cube_mat.json"));
 
-        scene.getAmbientLightColor().set(1.0f, 1.0f, 1.0f);
+        scene.setAmbientLightColor(new Float3(1.0f, 1.0f, 1.0f));
         scene.setAmbientLightIntensity(0.2f);
 
         List<Light> lights = new ArrayList<>();
@@ -1060,7 +1064,7 @@ public class Main implements IGameLogic {
         lights.add(pointLight);
         Float3 pointPos = pointLight.getPosition();
 
-        lightEntity.setPosition(pointPos.x, pointPos.y, pointPos.z);
+        lightEntity.setPosition(pointPos.x(), pointPos.y(), pointPos.z());
         lightEntity.updateModelMatrix();
 
         Light[] lightArr = new Light[lights.size()];
@@ -1070,7 +1074,12 @@ public class Main implements IGameLogic {
     }
 
    @Override
-    public void input(EngCtx engCtx, long diffTimeMillis) {
+    private void movePointLight(float x, float y, float z) {
+        pointLight.setPosition(pointLight.getPosition().add(x, y, z));
+    }
+
+    @Override
+        public void input(EngCtx engCtx, long diffTimeMillis) {
         Scene scene = engCtx.scene();
         Window window = engCtx.window();
 
@@ -1103,14 +1112,14 @@ public class Main implements IGameLogic {
 
         move = move * 0.1f;
         if (ki.keyPressed(GLFW_KEY_1)) {
-            pointLight.getPosition().y += move;
+            movePointLight(0.0f, move, 0.0f);
         } else if (ki.keyPressed(GLFW_KEY_2)) {
-            pointLight.getPosition().y -= move;
+            movePointLight(0.0f, -move, 0.0f);
         }
         if (ki.keyPressed(GLFW_KEY_3)) {
-            pointLight.getPosition().z -= move;
+            movePointLight(0.0f, 0.0f, -move);
         } else if (ki.keyPressed(GLFW_KEY_4)) {
-            pointLight.getPosition().z += move;
+            movePointLight(0.0f, 0.0f, move);
         }
 
         MouseInput mi = window.getMouseInput();
@@ -1134,18 +1143,15 @@ public class Main implements IGameLogic {
     @Override
     public void update(EngCtx engCtx, long diffTimeMillis) {
         Float3 pointPos = pointLight.getPosition();
-        lightEntity.setPosition(pointPos.x, pointPos.y, pointPos.z);
+        lightEntity.setPosition(pointPos.x(), pointPos.y(), pointPos.z());
         lightEntity.updateModelMatrix();
     }
 
     private void updateDirLight() {
         float zValue = (float) Math.cos(Math.toRadians(lightAngle));
         float yValue = (float) Math.sin(Math.toRadians(lightAngle));
-        Float3 lightDirection = dirLight.getPosition();
-        lightDirection.x = 0;
-        lightDirection.y = yValue;
-        lightDirection.z = zValue;
-        lightDirection.normalize();
+        Float3 lightDirection = new Float3(0, yValue, zValue).normalize();
+        dirLight.setPosition(lightDirection);
     }
 }
 ```
