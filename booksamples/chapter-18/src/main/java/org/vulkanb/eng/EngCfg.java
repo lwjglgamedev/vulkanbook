@@ -43,7 +43,7 @@ public class EngCfg {
             debugShaders = Boolean.parseBoolean(props.getOrDefault("debugShaders", false).toString());
             fov = (float) Math.toRadians(Float.parseFloat(props.getOrDefault("fov", 60.0f).toString()));
             zNear = Float.parseFloat(props.getOrDefault("zNear", 1.0f).toString());
-            zFar = Float.parseFloat(props.getOrDefault("zFar", 100.f).toString());
+            zFar = Float.parseFloat(props.getOrDefault("zFar", 100.0f).toString());
             maxDescs = Integer.parseInt(props.getOrDefault("maxDescs", 1000).toString());
             defaultTexturePath = props.getProperty("defaultTexturePath");
             fxaa = Boolean.parseBoolean(props.getOrDefault("fxaa", true).toString());

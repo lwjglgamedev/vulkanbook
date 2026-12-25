@@ -36,7 +36,7 @@ public class EngCfg {
             debugShaders = Boolean.parseBoolean(props.getOrDefault("debugShaders", false).toString());
             fov = (float) Math.toRadians(Float.parseFloat(props.getOrDefault("fov", 60.0f).toString()));
             zNear = Float.parseFloat(props.getOrDefault("zNear", 1.0f).toString());
-            zFar = Float.parseFloat(props.getOrDefault("zFar", 100.f).toString());
+            zFar = Float.parseFloat(props.getOrDefault("zFar", 100.0f).toString());
         } catch (IOException excp) {
             Logger.error("Could not read [{}] properties file", FILENAME, excp);
         }
