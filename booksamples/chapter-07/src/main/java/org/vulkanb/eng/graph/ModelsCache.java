@@ -29,7 +29,7 @@ public class ModelsCache {
                 VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        IntBuffer data = MemoryUtil.memIntBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
+        IntBuffer data = MemoryUtil.memIntBuffer(mappedMemory, numIndices);
         data.put(indices);
         srcBuffer.unMap(vkCtx);
 

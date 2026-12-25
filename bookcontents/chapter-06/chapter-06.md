@@ -76,7 +76,8 @@ public class VkBuffer {
 }
 ```
 
-The next thing to do is to allocate the memory. Again, in order to achieve that, we need to setup a structure named `VkMemoryAllocateInfo`, which defines the following attributes:
+The next thing to do is to allocate the memory. Again, in order to achieve that, we need to setup a structure named
+`VkMemoryAllocateInfo`, which defines the following attributes:
 
 - `allocationSize`: It will hold the size of the memory to be allocated in bytes.
 - `memoryTypeIndex`: It will hold the memory type index to be used. The index refers to the memory types available in the device.
@@ -547,15 +548,9 @@ public class ModelsCache {
                 VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
+        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, numElements);
+        data.put(positions);
 
-        int rows = positions.length / 3;
-        for (int row = 0; row < rows; row++) {
-            int startPos = row * 3;
-            data.put(positions[startPos]);
-            data.put(positions[startPos + 1]);
-            data.put(positions[startPos + 2]);
-        }
 
         srcBuffer.unMap(vkCtx);
 
@@ -565,14 +560,23 @@ public class ModelsCache {
 }
 ```
 
-The intermediate buffer, `srcBuffer`, is created with the `VK_BUFFER_USAGE_TRANSFER_SRC_BIT` flag as its usage parameter. With this flag we state that this buffer can be used as the source of a transfer command. For the `reqMask` attribute we use the combination of two flags:
+The intermediate buffer, `srcBuffer`, is created with the `VK_BUFFER_USAGE_TRANSFER_SRC_BIT` flag as its usage parameter. With this flag we
+state that this buffer can be used as the source of a transfer command. For the `reqMask` attribute we use the combination of two flags:
 
-- `VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT`: This means that the memory allocated by this buffer can be mapped and accessed by the CPU. This is what we need in order to populate with the mesh data.
-- `VK_MEMORY_PROPERTY_HOST_COHERENT_BIT`: This means that we do not need to execute flushing commands when the CPU writes to this buffer or vice versa.
+- `VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT`: This means that the memory allocated by this buffer can be mapped and accessed by the CPU. This is
+what we need in order to populate with the mesh data.
+- `VK_MEMORY_PROPERTY_HOST_COHERENT_BIT`: This means that we do not need to execute flushing commands when the CPU writes to this buffer or
+vice versa.
 
-The destination buffer is created with the `VK_BUFFER_USAGE_TRANSFER_DST_BIT` as its usage parameter. With this flag we state that this buffer can used as the destination of a transfer command. We also set the flag `VK_BUFFER_USAGE_VERTEX_BUFFER_BIT` since it will be used for handling vertices data. For the `reqMask` attribute we use the `VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT` flag which states that the memory allocated by this buffer will be used by the GPU.
+The destination buffer is created with the `VK_BUFFER_USAGE_TRANSFER_DST_BIT` as its usage parameter. With this flag we state that this
+buffer can used as the destination of a transfer command. We also set the flag `VK_BUFFER_USAGE_VERTEX_BUFFER_BIT` since it will be used for
+handling vertices data. For the `reqMask` attribute we use the `VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT` flag which states that the memory
+allocated by this buffer will be used by the GPU.
 
-Once the buffers have been created we need to populate the source buffer. In order to do that, we need to map that memory in order to get a pointer to it so we can upload the data. This is done by calling the `map` method on the buffer instance. Now we have a pointer to the memory of the buffer which we will use to load the positions. After we have finished copying the data to the source buffer we call the `unMap` method over the buffer.
+Once the buffers have been created we need to populate the source buffer. In order to do that, we need to map that memory in order to get a
+pointer to it so we can upload the data. This is done by calling the `map` method on the buffer instance. Now we have a pointer to the
+memory of the buffer which we will use to load the positions. After we have finished copying the data to the source buffer we call the
+`unMap` method over the buffer.
 
 The definition of the `createIndicesBuffers` is similar:
 
@@ -590,7 +594,7 @@ public class public class ModelsCache {
                 VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        IntBuffer data = MemoryUtil.memIntBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
+        IntBuffer data = MemoryUtil.memIntBuffer(mappedMemory, numIndices);
         data.put(indices);
         srcBuffer.unMap(vkCtx);
 
@@ -760,7 +764,8 @@ bindings:
 </project>
 ```
 
-We do not want to compile the whole set of shaders every time we start the application, we just want to compile if the source code changes. We will provide a utility method named `compileShaderIfChanged` in a separate class named `ShaderCompiler` which is defined like this:
+We do not want to compile the whole set of shaders every time we start the application, we just want to compile if the source code changes.
+We will provide a utility method named `compileShaderIfChanged` in a separate class named `ShaderCompiler` which is defined like this:
 
 ```java
 package org.vulkanb.eng.graph.vk;
@@ -784,6 +789,7 @@ public class ShaderCompiler {
         long options = 0;
         byte[] compiledShader;
 
+        long result = 0;
         try {
             compiler = Shaderc.shaderc_compiler_initialize();
             options = Shaderc.shaderc_compile_options_initialize();
@@ -793,7 +799,7 @@ public class ShaderCompiler {
                 Shaderc.shaderc_compile_options_set_source_language(options, Shaderc.shaderc_source_language_glsl);
             }
 
-            long result = Shaderc.shaderc_compile_into_spv(
+            result = Shaderc.shaderc_compile_into_spv(
                     compiler,
                     shaderCode,
                     shaderType,
@@ -810,6 +816,7 @@ public class ShaderCompiler {
             compiledShader = new byte[buffer.remaining()];
             buffer.get(compiledShader);
         } finally {
+            if (result != 0) Shaderc.shaderc_result_release(result);
             Shaderc.shaderc_compile_options_release(options);
             Shaderc.shaderc_compiler_release(compiler);
         }
@@ -1130,7 +1137,8 @@ public class Pipeline {
 }
 ```
 
-The next step is to configure color blending. This stage allows combining the color of a fragment with the contents that already exists in that buffer. This allows to apply effects like transparencies:
+The next step is to configure color blending. This stage allows combining the color of a fragment with the contents that already exists in
+that buffer. This allows to apply effects like transparencies:
 
 ```java
 public class Pipeline {
@@ -1241,7 +1249,8 @@ public class Pipeline {
 
 ## Using the pipeline
 
-We are now ready to put all the pieces together and render something to the screen. We will start from our `Main` class. We will create a sample model in the `init` method which was previously empty:
+We are now ready to put all the pieces together and render something to the screen. We will start from our `Main` class. We will create a
+sample model in the `init` method which was previously empty:
 
 ```java
 package org.vulkanb;
@@ -1268,7 +1277,8 @@ public class Main implements IGameLogic {
 }
 ```
 
-We create a new instance of the `MeshData` class that define the vertices and the indices of a triangle. We also create a model with a unique identifier, which will be used later on to link entities with the associated model.
+We create a new instance of the `MeshData` class that define the vertices and the indices of a triangle. We also create a model with a
+unique identifier, which will be used later on to link entities with the associated model.
 In addition, we have modified `init` signature by returning `InitData` which basically just contains the list of models
 that we want to load:
 
@@ -1413,7 +1423,9 @@ public class ScnRender {
 }
 ```
 
-We just create an instance of the `VtxBuffStruct` class which instructs about the structure of the vertices buffer and create an instance of the `Pipeline` class. Once we have created the pipeline we can get rid of `VtxBuffStruct` instance. We need also to update the `cleanup` method to free new class attributes:
+We just create an instance of the `VtxBuffStruct` class which instructs about the structure of the vertices buffer and create an instance
+of the `Pipeline` class. Once we have created the pipeline we can get rid of `VtxBuffStruct` instance. We need also to update the `cleanup`
+method to free new class attributes:
 
 ```java
 public class ScnRender {
@@ -1426,7 +1438,9 @@ public class ScnRender {
 }
 ```
 
-Going back to the `ScnRender` constructor, after the code that checks if recompilation is required, we just create a `ShaderProgram` instance with a vertex and a fragment shader modules. As it has been said, in the loop that iterates to create the command buffers, we have removed the pre-recording. The rest is the same.
+Going back to the `ScnRender` constructor, after the code that checks if recompilation is required, we just create a `ShaderProgram`
+instance with a vertex and a fragment shader modules. As it has been said, in the loop that iterates to create the command buffers, we have
+removed the pre-recording. The rest is the same.
 
 Now we need to update the `ScnRender` `render` method:
 
