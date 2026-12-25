@@ -42,11 +42,11 @@ public class ModelGenerator {
         if (aiNodeAnim != null) {
             nodeTransform = buildNodeTransformationMatrix(aiNodeAnim, frame);
         }
-        Float4x4 nodeGlobalTransform = new Float4x4(parentTransformation).mul(nodeTransform);
+        Float4x4 nodeGlobalTransform = parentTransformation.mul(nodeTransform);
 
         List<Bone> affectedBones = boneList.stream().filter(b -> b.boneName().equals(nodeName)).toList();
         for (Bone bone : affectedBones) {
-            Float4x4 boneTransform = new Float4x4(globalInverseTransform).mul(nodeGlobalTransform).
+            Float4x4 boneTransform = globalInverseTransform.mul(nodeGlobalTransform).
                     mul(bone.offsetMatrix());
             animatedFrame.jointMatrices()[bone.boneId()] = boneTransform;
         }
@@ -77,13 +77,13 @@ public class ModelGenerator {
             AIQuatKey quatKey = rotationKeys.get(Math.min(numRotations - 1, frame));
             AIQuaternion aiQuat = quatKey.mValue();
             FloatQuat quat = new FloatQuat(aiQuat.x(), aiQuat.y(), aiQuat.z(), aiQuat.w());
-            nodeTransform.rotate(quat);
+            nodeTransform = nodeTransform.rotateQuat(quat);
         }
         int numScalingKeys = aiNodeAnim.mNumScalingKeys();
         if (numScalingKeys > 0) {
             aiVecKey = scalingKeys.get(Math.min(numScalingKeys - 1, frame));
             vec = aiVecKey.mValue();
-            nodeTransform.scale(vec.x(), vec.y(), vec.z());
+            nodeTransform = nodeTransform.scale(vec.x(), vec.y(), vec.z());
         }
 
         return nodeTransform;
@@ -290,26 +290,12 @@ public class ModelGenerator {
         return textCoords;
     }
 
-    private static Float4x4 toMatrix(AIMatrix4x4 aiMatrix4x4) {
-        Float4x4 result = new Float4x4();
-        result.m00(aiMatrix4x4.a1());
-        result.m10(aiMatrix4x4.a2());
-        result.m20(aiMatrix4x4.a3());
-        result.m30(aiMatrix4x4.a4());
-        result.m01(aiMatrix4x4.b1());
-        result.m11(aiMatrix4x4.b2());
-        result.m21(aiMatrix4x4.b3());
-        result.m31(aiMatrix4x4.b4());
-        result.m02(aiMatrix4x4.c1());
-        result.m12(aiMatrix4x4.c2());
-        result.m22(aiMatrix4x4.c3());
-        result.m32(aiMatrix4x4.c4());
-        result.m03(aiMatrix4x4.d1());
-        result.m13(aiMatrix4x4.d2());
-        result.m23(aiMatrix4x4.d3());
-        result.m33(aiMatrix4x4.d4());
-
-        return result;
+    private static Float4x4 toMatrix(AIMatrix4x4 m) {
+        return new Float4x4(
+                m.a1(), m.a2(), m.a3(), m.a4(),
+                m.b1(), m.b2(), m.b3(), m.b4(),
+                m.c1(), m.c2(), m.c3(), m.c4(),
+                m.d1(), m.d2(), m.d3(), m.d4());
     }
 
     private void mainProcessing() throws IOException {

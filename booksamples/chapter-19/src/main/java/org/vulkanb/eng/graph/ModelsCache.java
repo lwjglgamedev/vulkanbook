@@ -60,7 +60,7 @@ public class ModelsCache {
         long mappedMemory = srcBuffer.map(vkCtx);
         ByteBuffer matrixBuffer = MemoryUtil.memByteBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
         for (int i = 0; i < numMatrices; i++) {
-            matrices[i].get(i * VkUtils.MAT4X4_SIZE, matrixBuffer);
+            matrices[i].store(i * VkUtils.MAT4X4_SIZE, matrixBuffer);
         }
         srcBuffer.unMap(vkCtx);
 

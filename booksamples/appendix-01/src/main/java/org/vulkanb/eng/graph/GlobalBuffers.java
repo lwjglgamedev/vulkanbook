@@ -176,7 +176,7 @@ public class GlobalBuffers {
                 for (int j = 0; j < numEntities; j++) {
                     Entity entity = entities.get(j);
                     int entityIdx = baseEntities + j;
-                    entity.getModelMatrix().get(entityIdx * VkUtils.MAT4X4_SIZE, matricesData);
+                    entity.getModelMatrix().storeCMAbsolute(entityIdx * VkUtils.MAT4X4_SIZE, matricesData);
 
                     instanceData.putInt(offset, entityIdx);
                     offset += VkUtils.INT_SIZE;
