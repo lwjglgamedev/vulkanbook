@@ -78,7 +78,7 @@ recycles all the resources of the command buffers allocated from the pool. We wi
 initial state instead of resetting them individually.
 
 Now that we are able to create command pools, let's review the class that will allow us to instantiate command buffers, which as you can
-image it's named `CmdBuffer`. This is the constructor code:
+imagine it's named `CmdBuffer`. This is the constructor code:
 
 ```java
 package org.vulkanb.eng.graph.vk;
@@ -188,11 +188,11 @@ We have two methods to start recording, the first one, which receives no paramet
 command buffers. The next one receives an `InheritanceInfo` instance which is required for secondary buffers. To start recording we need to
 create a `VkCommandBufferBeginInfo` structure and invoke the `vkBeginCommandBuffer` function. If we are submitting a short lived command, we
 can signal that using the flag `VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT`. In this case, the driver may not try to optimize that command
-buffer since it will only be used one time. Secondary buffers need to be instructed which render pass and frame buffer they will need to use
-since a render pass will not be started when recording. We need to fill up the `VkCommandBufferInheritanceInfo` structure with the
-color and depth attachments formats (more on this later). Secondary command buffers can be integrated into primary command buffers by
-executing the `vkCmdExecuteCommands` function. Optionally add a note that When using secondary command buffers `vkCmdBeginRendering` must
-use the `VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT` flag.
+buffer since it will only be used one time. Secondary buffers need to declare inheritance information. With dynamic rendering, we provide
+the attachment formats and rasterization samples through a `VkCommandBufferInheritanceRenderingInfo` structure chained to
+`VkCommandBufferInheritanceInfo`. Secondary command buffers can be integrated into primary command buffers by executing the
+`vkCmdExecuteCommands` function. When using secondary command buffers, `vkCmdBeginRendering` must use the
+`VK_RENDERING_CONTENTS_SECONDARY_COMMAND_BUFFERS_BIT` flag.
 
 The next methods are the usual `cleanup` for releasing resources, one to finalize the recording and another one to get the command buffer
 Vulkan instance.
@@ -442,7 +442,7 @@ public class VkUtils {
 There is an excellent resource [here](https://docs.vulkan.org/tutorial/latest/03_Drawing_a_triangle/03_Drawing/03_Frames_in_flight.html)
 which provides additional information.
 
-So then just create as many semaphores and fences as frames in flight an that's all, right? Again, is not so easy!. We need to take care
+So then just create as many semaphores and fences as frames in flight and that's all, right? Again, it is not so easy. We need to take care
 with swap chain image presentation. We will use a semaphore when submitting the work to a queue to be signaled after all the work has been
 done. We will use an array of semaphores for that, called `renderCompleteSemphs`. When presenting the acquired swap chain image we will use
 the proper index `renderCompleteSemphs[i]` when calling the `vkQueuePresentKHR` function so presentation cannot start until render work has
@@ -469,7 +469,7 @@ Therefore, if we wait for a fence, we will be sure that previous work associated
 issue is with presentation, when presenting the swap chain image we only pass a semaphore to wait to be signaled when the render work
 is finished, but we cannot signal when the presentation will be finished. Therefore, fence wait does not know anything about presentation
 state. The solution for this is to have as many render complete semaphores as swap chain images. The rest of synchronization  elements and
-per-frame elements just need to be sized to the maximum number of frames inflight, because they are concerned only wurth render activities,
+per-frame elements just need to be sized to the maximum number of frames inflight, because they are concerned only with render activities,
 presentation is not involved at all.
 
 Let's go now to the `Render` class and see the new attributes that we will need (showing the changes in the constructor and the `cleanup`
@@ -814,7 +814,7 @@ and frame buffers. The result is less code and reduced setup steps. Dynamic rend
 attachments at runtime without recreating the associated elements (render passes and frame buffers). However, for certain tasks it is a
 little bit more explicit than the traditional approach. For example, with render passes you get some implicit image transitions (which
 basically prepare images from undefined layouts to the proper render one). Dynamic render requires us to explicitly define layout
-transitions and synchronization, which requires a little bit more of code, but is not so dramatic. In addition,I personally find the dynamic
+transitions and synchronization, which requires a little bit more of code, but is not so dramatic. In addition, I personally find the dynamic
 rendering approach clearer, where everything is explicit and you do not have to guess what automatic transition or locking is applied.
 
 We will explain how to use dynamic rendering while we define the `ScnRender` class. Let's start by reviewing the constructor:
@@ -880,7 +880,7 @@ public class ScnRender {
 }
 ```
 
-Our render attachments will be our swap chain images, this is why we need to create and array of `VkRenderingAttachmentInfo.Buffer`
+Our render attachments will be our swap chain images, this is why we need to create an array of `VkRenderingAttachmentInfo.Buffer`
 instances. We need a buffer because we can have several output image views, by now our buffer will just have one entry. Let's review the
 fields used by `VkRenderingAttachmentInfo`:
 
@@ -900,7 +900,7 @@ Let's review the `createRenderInfo` method:
 ```java
 public class ScnRender {
     ...
-    private static VkRenderingInfo[] createRenderInfo(VkCtx vkCtx, VkRenderingAttachmentInfo.Buffer[] colorAttachments) {
+    private static VkRenderingInfo[] createRenderInfo(VkCtx vkCtx, VkRenderingAttachmentInfo.Buffer[] attachments) {
         SwapChain swapChain = vkCtx.getSwapChain();
         int numImages = swapChain.getNumImages();
         var result = new VkRenderingInfo[numImages];
@@ -914,7 +914,7 @@ public class ScnRender {
                         .sType$Default()
                         .renderArea(renderArea)
                         .layerCount(1)
-                        .pColorAttachments(colorAttachments[i]);
+                        .pColorAttachments(attachments[i]);
                 result[i] = renderingInfo;
             }
         }
@@ -1066,7 +1066,7 @@ combination with `dstStage`.
 
 It is the turn now for the second image memory barrier:
 - We set the `oldLayout` to the `VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL`, which is the layout that our swap chain image will be when
-rendering, and set `newLayout` to `VK_IMAGE_LAYOUT_PRESENT_SRC_KHR` which is is the state we want to have when presenting the image.
+rendering, and set `newLayout` to `VK_IMAGE_LAYOUT_PRESENT_SRC_KHR` which is the state we want to have when presenting the image.
 - We set `srcStage` mask to `VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT` which basically states that all previously submitted commands
 need to have finished
 that state in the pipeline. All the rendering commands must have passed that stage.
