@@ -503,7 +503,7 @@ public class Instance {
 ```
 
 The last step is to instantiate the debug extension. We have passed its configuration while creating the Vulkan instance, but this will
-only be used in the instance creation and destruction phases. For the rest of the code, we will create the messenger by by calling the
+only be used in the instance creation and destruction phases. For the rest of the code, we will create the messenger by calling the
 `vkCreateDebugUtilsMessengerEXT` Vulkan function.
 
 ```java

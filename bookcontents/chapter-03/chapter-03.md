@@ -25,7 +25,7 @@ suitable one. The method starts like this:
 ```java
 public class PhysDevice {
     ...
-    public static PhysDevice createPhysicalDevice(Instance instance, String prefDeviceName) {
+    public static PhysDevice createPhysicalDevice(Instance instance, String preferredDeviceName) {
         Logger.debug("Selecting physical devices");
         PhysDevice result = null;
         try (var stack = MemoryStack.stackPush()) {
@@ -46,7 +46,7 @@ code for that loop:
 ```java
 public class PhysDevice {
     ...
-    public static PhysDevice createPhysicalDevice(Instance instance, String prefDeviceName) {
+    public static PhysDevice createPhysicalDevice(Instance instance, String preferredDeviceName) {
         ...
             // Populate available devices
             var physDevices = new ArrayList<PhysDevice>();
@@ -67,7 +67,7 @@ public class PhysDevice {
                     continue;
                 }
 
-                if (prefDeviceName != null && prefDeviceName.equals(deviceName)) {
+                if (preferredDeviceName != null && preferredDeviceName.equals(deviceName)) {
                     result = physDevice;
                     break;
                 }
@@ -105,7 +105,7 @@ device has been selected we throw another `RuntimeException`.
 ```java
 public class PhysDevice {
     ...
-    public static PhysDevice createPhysicalDevice(Instance instance, String prefDeviceName) {
+    public static PhysDevice createPhysicalDevice(Instance instance, String preferredDeviceName) {
         ...
             // No preferred device or it does not meet requirements, just pick the first one
             result = result == null && !physDevices.isEmpty() ? physDevices.removeFirst() : result;
@@ -682,8 +682,6 @@ import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.*;
 import org.tinylog.Logger;
 
-import java.nio.IntBuffer;
-
 import static org.lwjgl.vulkan.VK13.*;
 
 public class Queue {
@@ -785,7 +783,7 @@ public class VkCtx {
     private final Device device;
     private final Instance instance;
     private final PhysDevice physDevice;
-    private final Surface surface;
+    private Surface surface;
 
     public VkCtx(Window window) {
         var engCfg = EngCfg.getInstance();
