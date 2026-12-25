@@ -341,7 +341,9 @@ We have created a method named `getOS` in `VkUtils` class to get the type of OS:
 ```java
 package org.vulkanb.eng.graph.vk;
 
-import static org.lwjgl.vulkan.VK11.VK_SUCCESS;
+import java.util.Locale;
+
+import static org.lwjgl.vulkan.VK13.*;
 
 public class VkUtils {
 
@@ -352,11 +354,11 @@ public class VkUtils {
     public static OSType getOS() {
         OSType result;
         String os = System.getProperty("os.name", "generic").toLowerCase(Locale.ENGLISH);
-        if ((os.indexOf("mac") >= 0) || (os.indexOf("darwin") >= 0)) {
+        if ((os.contains("mac")) || (os.contains("darwin"))) {
             result = OSType.MACOS;
-        } else if (os.indexOf("win") >= 0) {
+        } else if (os.contains("win")) {
             result = OSType.WINDOWS;
-        } else if (os.indexOf("nux") >= 0) {
+        } else if (os.contains("nux")) {
             result = OSType.LINUX;
         } else {
             result = OSType.OTHER;
@@ -364,6 +366,8 @@ public class VkUtils {
 
         return result;
     }
+
+    public enum OSType {WINDOWS, MACOS, LINUX, OTHER}
     ...
 }
 ```
