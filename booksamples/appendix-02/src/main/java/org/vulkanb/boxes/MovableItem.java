@@ -70,40 +70,40 @@ public class MovableItem {
         Float3 entityPos = entity.getPosition();
         switch (moveDir) {
             case LEFT -> {
-                float posX = entityPos.x - inc;
+                float posX = entityPos.x() - inc;
                 float dest = col;
                 if (posX <= dest) {
                     posX = dest;
                     moveDir = MoveDir.NONE;
                 }
-                entity.setPosition(posX, entityPos.y, entityPos.z);
+                entity.setPosition(posX, entityPos.y(), entityPos.z());
             }
             case RIGHT -> {
-                float posX = entityPos.x + inc;
+                float posX = entityPos.x() + inc;
                 float dest = col;
                 if (posX >= dest) {
                     posX = dest;
                     moveDir = MoveDir.NONE;
                 }
-                entity.setPosition(posX, entityPos.y, entityPos.z);
+                entity.setPosition(posX, entityPos.y(), entityPos.z());
             }
             case UP -> {
-                float posZ = entityPos.z - inc;
+                float posZ = entityPos.z() - inc;
                 float dest = row;
                 if (posZ <= dest) {
                     posZ = dest;
                     moveDir = MoveDir.NONE;
                 }
-                entity.setPosition(entityPos.x, entityPos.y, posZ);
+                entity.setPosition(entityPos.x(), entityPos.y(), posZ);
             }
             case DOWN -> {
-                float posZ = entityPos.z + inc;
+                float posZ = entityPos.z() + inc;
                 float dest = row;
                 if (posZ >= dest) {
                     posZ = dest;
                     moveDir = MoveDir.NONE;
                 }
-                entity.setPosition(entityPos.x, entityPos.y, posZ);
+                entity.setPosition(entityPos.x(), entityPos.y(), posZ);
             }
         }
     }

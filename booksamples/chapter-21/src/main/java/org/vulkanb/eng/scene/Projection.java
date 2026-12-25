@@ -34,9 +34,7 @@ public class Projection {
     }
 
     public void resize(int width, int height) {
-        projectionMatrix.identity();
-        projectionMatrix.perspective(fov, (float) width / (float) height, zNear, zFar, true);
-        // Flip y coordinates
-        projectionMatrix.m11(-projectionMatrix.m11());
+        projectionMatrix = Float4x4.makePerspective(
+                fov, (float) width / (float) height, zNear, zFar, DepthRange.ZERO_TO_ONE);
     }
 }

@@ -47,10 +47,7 @@ public class LightsController {
     private void updateDirectionalLight() {
         float zValue = (float) Math.cos(Math.toRadians(lightAngle));
         float yValue = (float) Math.sin(Math.toRadians(lightAngle));
-        Float3 lightDirection = directionalLight.getPosition();
-        lightDirection.x = 0;
-        lightDirection.y = -yValue;
-        lightDirection.z = zValue;
-        lightDirection.normalize();
+        Float3 lightDirection = new Float3(0, yValue, zValue).normalize();
+        directionalLight.setPosition(lightDirection);
     }
 }

@@ -68,13 +68,16 @@ public class Entity {
         updateModelMatrix();
     }
 
+    public void setRotation(FloatQuat rotation) {
+        this.rotation = rotation;
+    }
+
     public void setScale(float scale) {
         this.scale = scale;
         updateModelMatrix();
     }
 
     public void updateModelMatrix() {
-        modelMatrix.translationRotateScale(position, rotation, scale);
-        updateTime = System.nanoTime();
+        modelMatrix = Float4x4.composeTRS(position, rotation, new Float3(scale, scale, scale));
     }
 }

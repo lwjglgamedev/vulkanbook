@@ -44,8 +44,8 @@ public class RtRender {
     private final DescSetLayout descLayoutText;
     private final DescSetLayout descLayoutVtxUniform;
     private final RtPipeline pipeline;
-    private final Float4x4 prevProjMatrix;
-    private final Float4x4 prevViewMatrix;
+    private Float4x4 prevProjMatrix;
+    private Float4x4 prevViewMatrix;
     private final VkBuffer projMatrixBuff;
     private final ShaderBindingTables shaderBindingTables;
     private final TextureSampler textureSampler;
@@ -57,8 +57,8 @@ public class RtRender {
 
     public RtRender(VkCtx vkCtx, Scene scene) {
         blasMap = new HashMap<>();
-        prevViewMatrix = new Float4x4(scene.getCamera().getViewMatrix());
-        prevProjMatrix = new Float4x4(scene.getProjection().getProjectionMatrix());
+        prevViewMatrix = scene.getCamera().getViewMatrix();
+        prevProjMatrix = scene.getProjection().getProjectionMatrix();
         modelsOffsets = new ArrayList<>();
 
         attColor = createColorAttachment(vkCtx);
@@ -386,11 +386,11 @@ public class RtRender {
         Float4x4 viewMatrix = scene.getCamera().getViewMatrix();
         Float4x4 projMatrix = scene.getProjection().getProjectionMatrix();
         if (!viewMatrix.equals(prevViewMatrix)) {
-            prevViewMatrix.set(viewMatrix);
+            prevViewMatrix = viewMatrix;
             changed = true;
         }
         if (!changed && !projMatrix.equals(prevProjMatrix)) {
-            prevProjMatrix.set(projMatrix);
+            prevProjMatrix = projMatrix;
             changed = true;
         }
         if (!changed) {

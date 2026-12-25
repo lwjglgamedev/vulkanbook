@@ -12,12 +12,7 @@ public class CameraController {
     private static final float MOUSE_SENSITIVITY = 0.1f;
     private static final float MOVEMENT_SPEED = 0.01f;
 
-    private void movePointLight(float x, float y, float z) {
-        pointLight.setPosition(pointLight.getPosition().add(x, y, z));
-    }
-
-    @Override
-        public void input(EngCtx engCtx, long diffTimeMillis) {
+    public void input(EngCtx engCtx, long diffTimeMillis) {
         float move = diffTimeMillis * MOVEMENT_SPEED;
         Camera camera = engCtx.scene().getCamera();
         KeyboardInput ki = engCtx.window().getKeyboardInput();
@@ -35,8 +30,8 @@ public class CameraController {
         MouseInput mouseInput = engCtx.window().getMouseInput();
         if (mouseInput.isRightButtonPressed()) {
             Float2 displVec = mouseInput.getDeltaPos();
-            camera.addRotation((float) Math.toRadians(-displVec.x * MOUSE_SENSITIVITY),
-                    (float) Math.toRadians(-displVec.y * MOUSE_SENSITIVITY));
+            camera.addRotation((float) Math.toRadians(-displVec.x() * MOUSE_SENSITIVITY),
+                    (float) Math.toRadians(-displVec.y() * MOUSE_SENSITIVITY));
         }
     }
 }

@@ -1,6 +1,6 @@
 package org.vulkanb.eng.graph.vk;
 
-import org.joml2.Matrix4x3f;
+import org.joml2.Joml;
 import org.lwjgl.system.*;
 import org.lwjgl.vulkan.*;
 import org.vulkanb.eng.graph.*;
@@ -140,10 +140,9 @@ public class BLAS {
                 VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT | VK_BUFFER_USAGE_ACCELERATION_STRUCTURE_BUILD_INPUT_READ_ONLY_BIT_KHR,
                 VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
                 VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
-        var matrix = new Matrix4x3f().identity();
         long mappedMemory = transformBuff.map(vkCtx);
         ByteBuffer matrixBuffer = MemoryUtil.memByteBuffer(mappedMemory, (int) transformBuff.getRequestedSize());
-        matrix.getTransposed(0, matrixBuffer);
+        Joml.float3x4().storeRM(matrixBuffer);
         transformBuff.unMap(vkCtx);
 
         return transformBuff;

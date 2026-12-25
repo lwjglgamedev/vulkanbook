@@ -134,9 +134,9 @@ public class Main implements IGameLogic {
             angle = angle - 360;
         }
         float angleRad = (float) Math.toRadians(angle);
-        cubeEntity1.getRotation().identity().rotateAxis(angleRad, rotatingAxis);
+        cubeEntity1.setRotation(FloatQuat.makeRotationAxis(angleRad, rotatingAxis));
         cubeEntity1.updateModelMatrix();
-        cubeEntity2.getRotation().identity().rotateAxis(-angleRad, rotatingAxis);
+        cubeEntity2.setRotation(FloatQuat.makeRotationAxis(-angleRad, rotatingAxis));
         cubeEntity2.updateModelMatrix();
     }
 

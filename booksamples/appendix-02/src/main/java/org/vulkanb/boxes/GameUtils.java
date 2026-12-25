@@ -22,8 +22,6 @@ public class GameUtils {
 
     public static void setPosition(Entity entity, int col, int row) {
         Float3 pos = entity.getPosition();
-        pos.x = col;
-        pos.z = row;
-        entity.setPosition(pos.x, pos.y, pos.z);
+        entity.setPosition(col, pos.y(), row);
     }
 }

@@ -34,4 +34,8 @@ public class Light {
     public void setIntensity(float intensity) {
         this.intensity = intensity;
     }
+
+    public void setPosition(Float3 position) {
+        this.position = position;
+    }
 }
