@@ -21,7 +21,7 @@ Let's start with its attributes and the constructor for the `SwapChain` class:
 ```java
 package org.vulkanb.eng.graph.vk;
 
-import org.lwjgl.system.*;
+import org.lwjgl.system.MemoryStack;
 import org.lwjgl.vulkan.*;
 import org.tinylog.Logger;
 import org.vulkanb.eng.wnd.Window;
@@ -380,6 +380,10 @@ public class ImageView {
         return mipLevels;
     }
 
+    public long getVkImage() {
+        return vkImage;
+    }
+
     public long getVkImageView() {
         return vkImageView;
     }
@@ -396,10 +400,6 @@ public class SwapChain {
         swapChainExtent.free();
         Arrays.asList(imageViews).forEach(i -> i.cleanup(device));
         KHRSwapchain.vkDestroySwapchainKHR(device.getVkDevice(), vkSwapChain, null);
-    }
-
-    public long getVkImage() {
-        return vkImage;
     }
 
     public ImageView getImageView(int pos) {
