@@ -203,7 +203,7 @@ public class Image {
                     .sType$Default()
                     .allocationSize(memReqs.size())
                     .memoryTypeIndex(VkUtils.memoryTypeFromProperties(vkCtx,
-                            memReqs.memoryTypeBits(), 0));
+                            memReqs.memoryTypeBits(), VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT));
             ...
         ...
     }
@@ -401,7 +401,7 @@ public class ModelsCache {
                 VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
+        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, numElements);
 
         int rows = positions.length / 3;
         for (int row = 0; row < rows; row++) {
@@ -934,7 +934,7 @@ public class ScnRender {
     ...
     public ScnRender(VkCtx vkCtx) {
         ...
-        clrValueDepth = VkClearValue.calloc().color(c -> c.float32(0, 1.0f));
+        clrValueDepth = VkClearValue.calloc().depthStencil(ds -> ds.depth(1.0f));
         attDepth = createDepthAttachments(vkCtx);
         attInfoColor = createColorAttachmentsInfo(vkCtx, clrValueColor);
         attInfoDepth = createDepthAttachmentsInfo(vkCtx, attDepth, clrValueDepth);
@@ -1003,7 +1003,7 @@ public class ScnRender {
             var attachments = VkRenderingAttachmentInfo.calloc()
                     .sType$Default()
                     .imageView(depthAttachments[i].getImageView().getVkImageView())
-                    .imageLayout(VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)
+                    .imageLayout(VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL)
                     .loadOp(VK_ATTACHMENT_LOAD_OP_CLEAR)
                     .storeOp(VK_ATTACHMENT_STORE_OP_DONT_CARE)
                     .clearValue(clearValue);

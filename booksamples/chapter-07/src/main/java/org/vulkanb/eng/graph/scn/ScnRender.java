@@ -36,7 +36,7 @@ public class ScnRender {
     public ScnRender(VkCtx vkCtx) {
         clrValueColor = VkClearValue.calloc().color(
                 c -> c.float32(0, 0.0f).float32(1, 0.0f).float32(2, 0.0f).float32(3, 0.0f));
-        clrValueDepth = VkClearValue.calloc().color(c -> c.float32(0, 1.0f));
+        clrValueDepth = VkClearValue.calloc().depthStencil(ds -> ds.depth(1.0f));
         attDepth = createDepthAttachments(vkCtx);
         attInfoColor = createColorAttachmentsInfo(vkCtx, clrValueColor);
         attInfoDepth = createDepthAttachmentsInfo(vkCtx, attDepth, clrValueDepth);
@@ -90,7 +90,7 @@ public class ScnRender {
             var attachments = VkRenderingAttachmentInfo.calloc()
                     .sType$Default()
                     .imageView(depthAttachments[i].getImageView().getVkImageView())
-                    .imageLayout(VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)
+                    .imageLayout(VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL)
                     .loadOp(VK_ATTACHMENT_LOAD_OP_CLEAR)
                     .storeOp(VK_ATTACHMENT_STORE_OP_DONT_CARE)
                     .clearValue(clearValue);

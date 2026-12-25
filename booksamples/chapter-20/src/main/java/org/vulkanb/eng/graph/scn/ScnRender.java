@@ -41,7 +41,7 @@ public class ScnRender {
     public ScnRender(VkCtx vkCtx, EngCtx engCtx) {
         clrValueColor = VkClearValue.calloc().color(
                 c -> c.float32(0, 0.0f).float32(1, 0.0f).float32(2, 0.0f).float32(3, 0.0f));
-        clrValueDepth = VkClearValue.calloc().color(c -> c.float32(0, 1.0f));
+        clrValueDepth = VkClearValue.calloc().depthStencil(ds -> ds.depth(1.0f));
         mrtAttachments = new MrtAttachments(vkCtx);
         attInfoColor = createColorAttachmentsInfo(mrtAttachments, clrValueColor);
         attInfoDepth = createDepthAttachmentInfo(mrtAttachments, clrValueDepth);

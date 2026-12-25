@@ -51,7 +51,7 @@ public class Image {
                     .sType$Default()
                     .allocationSize(memReqs.size())
                     .memoryTypeIndex(VkUtils.memoryTypeFromProperties(vkCtx,
-                            memReqs.memoryTypeBits(), 0));
+                            memReqs.memoryTypeBits(), VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT));
 
             // Allocate memory
             vkCheck(vkAllocateMemory(device.getVkDevice(), memAlloc, null, lp), "Failed to allocate memory");
