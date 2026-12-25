@@ -223,7 +223,10 @@ The `createShaderModules` method needs to be updated due to the specialization c
 public class ScnRender {
     ...
     private static ShaderModule[] createShaderModules(VkCtx vkCtx) {
-        if (EngCfg.getInstance().isShaderRecompilation()) {
+        boolean compile = EngCfg.getInstance().isShaderRecompilation()
+                || !new java.io.File(VERTEX_SHADER_FILE_SPV).exists()
+                || !new java.io.File(FRAGMENT_SHADER_FILE_SPV).exists();
+        if (compile) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }
@@ -604,7 +607,10 @@ Back to the `PostRender` class, we need to pass the instance to `SpecConstants` 
 public class PostRender {
     ...
     private static ShaderModule[] createShaderModules(VkCtx vkCtx, SpecConstants specConstants) {
-        if (EngCfg.getInstance().isShaderRecompilation()) {
+        boolean compile = EngCfg.getInstance().isShaderRecompilation()
+                || !new java.io.File(VERTEX_SHADER_FILE_SPV).exists()
+                || !new java.io.File(FRAGMENT_SHADER_FILE_SPV).exists();
+        if (compile) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }
@@ -983,7 +989,10 @@ public class SwapChainRender {
     }
 
     private static ShaderModule[] createShaderModules(VkCtx vkCtx) {
-        if (EngCfg.getInstance().isShaderRecompilation()) {
+        boolean compile = EngCfg.getInstance().isShaderRecompilation()
+                || !new java.io.File(VERTEX_SHADER_FILE_SPV).exists()
+                || !new java.io.File(FRAGMENT_SHADER_FILE_SPV).exists();
+        if (compile) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }

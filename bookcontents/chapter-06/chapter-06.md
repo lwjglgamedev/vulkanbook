@@ -53,7 +53,7 @@ structure named `VkBufferCreateInfo`, which defines the following attributes:
 - `size`: The number of bytes that the buffer will hold.
 - `usage`: It specifies the allowed usages of the buffer. We can specify that this buffer can be used for transfer commands (for example to
 be used as the source in buffer copy operations), as a destination transfer, for uniforms, etc. This will be received in the constructor of
-the `VulkanBuffer` class through an argument with the same name.
+the `VkBuffer` class through an argument with the same name.
 - `sharingMode`: If set to `VK_SHARING_MODE_EXCLUSIVE`, it can only be accessed by a queue family at a time. `VK_SHARING_MODE_CONCURRENT`
 allows the buffer contents to be accessed by more than one queue family at a time. Concurrent mode incurs performance penalties, so we
 will just use exclusive mode.
@@ -83,7 +83,7 @@ The next thing to do is to allocate the memory. Again, in order to achieve that,
 - `memoryTypeIndex`: It will hold the memory type index to be used. The index refers to the memory types available in the device.
 
 ```java
-public class VulkanBuffer {
+public class VkBuffer {
     ...
     public VkBuffer(VkCtx vkCtx, long size, int usage, int reqMask) {
         ...
@@ -195,7 +195,7 @@ calls the `vkMapMemory` function which returns a handle that can be used to get 
 just calls the `vkUnmapMemory` to un-map the previously mapped buffer memory:
 
 ```java
-public class VulkanBuffer {
+public class VkBuffer {
     ...
     public long map(VkCtx vkCtx) {
         if (mappedMemory == NULL) {
@@ -569,7 +569,7 @@ what we need in order to populate with the mesh data.
 vice versa.
 
 The destination buffer is created with the `VK_BUFFER_USAGE_TRANSFER_DST_BIT` as its usage parameter. With this flag we state that this
-buffer can used as the destination of a transfer command. We also set the flag `VK_BUFFER_USAGE_VERTEX_BUFFER_BIT` since it will be used for
+buffer can be used as the destination of a transfer command. We also set the flag `VK_BUFFER_USAGE_VERTEX_BUFFER_BIT` since it will be used for
 handling vertices data. For the `reqMask` attribute we use the `VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT` flag which states that the memory
 allocated by this buffer will be used by the GPU.
 
@@ -581,7 +581,7 @@ memory of the buffer which we will use to load the positions. After we have fini
 The definition of the `createIndicesBuffers` is similar:
 
 ```java
-public class public class ModelsCache {
+public class ModelsCache {
     ...
     private static TransferBuffer createIndicesBuffers(VkCtx vkCtx, MeshData meshData) {
         int[] indices = meshData.indices();
@@ -609,7 +609,7 @@ The `ModelsCache` class is completed by the `cleanup` method (to free resources)
 the loaded models.
 
 ```java
-public class public class ModelsCache {
+public class ModelsCache {
     ...
     public void cleanup(VkCtx vkCtx) {
         modelsMap.forEach((k, t) -> t.cleanup(vkCtx));
@@ -852,8 +852,7 @@ it writes the result to a file constructed with the same path but adding the `.s
 
 The `compileShader` method first checks if debugging shader is enabled from global configuration file. If so, we need to setup
 some special instructions so we can debug shaders using the original GLSL source code in tools like [Renderdoc](https://renderdoc.org/).
-After that, we invokes the `shaderc_result_get_compilation_status` from the `Shaderc` compiler binding provided by LWJGL to
-compile GLSL into SPIR-V.
+After that, we invoke `Shaderc.shaderc_compile_into_spv(...)` to compile GLSL into SPIR-V and check the compilation status with `Shaderc.shaderc_result_get_compilation_status(...)`.
 
 ## Pipeline
 
@@ -1124,13 +1123,12 @@ public class Pipeline {
     ...
     public Pipeline(VkCtx vkCtx, PipelineBuildInfo buildInfo) {
         ...
-            VkPipelineDynamicStateCreateInfo vkPipelineDynamicStateCreateInfo =
-                    VkPipelineDynamicStateCreateInfo.calloc(stack)
-                            .sType(VK_STRUCTURE_TYPE_PIPELINE_DYNAMIC_STATE_CREATE_INFO)
-                            .pDynamicStates(stack.ints(
-                                    VK_DYNAMIC_STATE_VIEWPORT,
-                                    VK_DYNAMIC_STATE_SCISSOR
-                            ));
+            var dynamicStateCreateInfo = VkPipelineDynamicStateCreateInfo.calloc(stack)
+                    .sType$Default()
+                    .pDynamicStates(stack.ints(
+                            VK_DYNAMIC_STATE_VIEWPORT,
+                            VK_DYNAMIC_STATE_SCISSOR
+                    ));
         ...
     }
     ...
@@ -1382,7 +1380,7 @@ public class ScnRender {
 }
 ```
 
-We define some constants that will store the path to the vertex and fragment shaders in GLS and SPIR-V format. In the constructor
+We define some constants that will store the path to the vertex and fragment shaders in GLSL and SPIR-V format. In the constructor
 we change the clear color to black and create the shader modules and the pipeline. Once we have created the pipeline we no longer
 need shader modules.
 
@@ -1392,7 +1390,10 @@ Let's review the `createShaderModules` source code:
 public class ScnRender {
     ...
     private static ShaderModule[] createShaderModules(VkCtx vkCtx) {
-        if (EngCfg.getInstance().isShaderRecompilation()) {
+        boolean compile = EngCfg.getInstance().isShaderRecompilation()
+                || !new java.io.File(VERTEX_SHADER_FILE_SPV).exists()
+                || !new java.io.File(FRAGMENT_SHADER_FILE_SPV).exists();
+        if (compile) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }
@@ -1438,9 +1439,8 @@ public class ScnRender {
 }
 ```
 
-Going back to the `ScnRender` constructor, after the code that checks if recompilation is required, we just create a `ShaderProgram`
-instance with a vertex and a fragment shader modules. As it has been said, in the loop that iterates to create the command buffers, we have
-removed the pre-recording. The rest is the same.
+Going back to the `ScnRender` constructor, after creating the attachments and render info, we create the shader modules and build the
+`Pipeline`. Once the pipeline has been created, the shader modules can be destroyed.
 
 Now we need to update the `ScnRender` `render` method:
 
@@ -1532,8 +1532,8 @@ render pass and the recording.
 
 ## Shaders code
 
-There's still a very important task to do to render anything, we need to code the shaders themselves. We will create a vertex and a fragment
-shaders. The source code of the vertex shader is:
+There's still a very important task to do to render anything: we need to code the shaders themselves. We will create a vertex and a fragment
+shader. The source code of the vertex shader is:
 
 ```glsl
 #version 450

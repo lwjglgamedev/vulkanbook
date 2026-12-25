@@ -138,7 +138,10 @@ public class LightRender {
     }
 
     private static ShaderModule[] createShaderModules(VkCtx vkCtx, LightSpecConsts lightSpecConsts) {
-        if (EngCfg.getInstance().isShaderRecompilation()) {
+        boolean compile = EngCfg.getInstance().isShaderRecompilation()
+                || !new java.io.File(VERTEX_SHADER_FILE_SPV).exists()
+                || !new java.io.File(FRAGMENT_SHADER_FILE_SPV).exists();
+        if (compile) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }
