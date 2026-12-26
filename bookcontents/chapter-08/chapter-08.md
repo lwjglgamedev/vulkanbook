@@ -1017,7 +1017,7 @@ public class ModelsCache {
                 VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        IntBuffer data = MemoryUtil.memIntBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
+        IntBuffer data = MemoryUtil.memIntBuffer(mappedMemory, meshData.idxSize() / VkUtils.INT_SIZE);
 
         int valuesToRead = meshData.idxSize() / VkUtils.INT_SIZE;
         while (valuesToRead > 0) {
@@ -1039,7 +1039,7 @@ public class ModelsCache {
                 VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, numElements);
+        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, meshData.vtxSize() / VkUtils.FLOAT_SIZE);
 
         int valuesToRead = meshData.vtxSize() / VkUtils.FLOAT_SIZE;
         while (valuesToRead > 0) {

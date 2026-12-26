@@ -31,7 +31,7 @@ public class ModelsCache {
                 0, 0);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        IntBuffer data = MemoryUtil.memIntBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
+        IntBuffer data = MemoryUtil.memIntBuffer(mappedMemory, meshData.idxSize() / VkUtils.INT_SIZE);
 
         int valuesToRead = meshData.idxSize() / VkUtils.INT_SIZE;
         while (valuesToRead > 0) {
@@ -55,7 +55,7 @@ public class ModelsCache {
                 0, 0);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, numElements);
+        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, meshData.vtxSize() / VkUtils.FLOAT_SIZE);
 
         int valuesToRead = meshData.vtxSize() / VkUtils.FLOAT_SIZE;
         while (valuesToRead > 0) {
