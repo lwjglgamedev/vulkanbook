@@ -65,7 +65,6 @@ public class Entity {
 
     public final void setPosition(float x, float y, float z) {
         position = new Float3(x, y, z);
-        updateModelMatrix();
     }
 
     public void setRotation(FloatQuat rotation) {
@@ -74,7 +73,6 @@ public class Entity {
 
     public void setScale(float scale) {
         this.scale = scale;
-        updateModelMatrix();
     }
 
     public void updateModelMatrix() {

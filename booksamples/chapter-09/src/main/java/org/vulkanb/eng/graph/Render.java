@@ -119,10 +119,10 @@ public class Render {
 
         int imageIndex;
         if (resize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame])) < 0) {
+            recordingStop(cmdBuffer);
             resize(engCtx);
             return;
         }
-
         scnRender.render(engCtx, vkCtx, cmdBuffer, modelsCache, materialsCache, imageIndex, currentFrame);
 
         recordingStop(cmdBuffer);

@@ -172,10 +172,10 @@ public class Render {
 
         int imageIndex;
         if (resize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame])) < 0) {
+            recordingStop(cmdBuffer);
             resize(engCtx);
             return;
         }
-
         swapChainRender.render(vkCtx, cmdBuffer, postRender.getAttachment(), imageIndex);
 
         recordingStop(cmdBuffer);
