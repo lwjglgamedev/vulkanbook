@@ -8,7 +8,7 @@ import org.vulkanb.eng.graph.vk.Queue;
 import java.io.IOException;
 import java.util.*;
 
-import static org.lwjgl.vulkan.VK10.VK_FORMAT_R8G8B8A8_SRGB;
+import static org.lwjgl.vulkan.VK13.VK_FORMAT_R8G8B8A8_SRGB;
 
 public class TextureCache {
 
@@ -28,11 +28,11 @@ public class TextureCache {
     }
     
     public Texture addTexture(VkCtx vkCtx, String id, ImageSrc srcImage, int format) {
-        if (textureMap.size() > MAX_TEXTURES) {
-            throw new IllegalArgumentException("Texture cache is full");
-        }
         Texture texture = textureMap.get(id);
         if (texture == null) {
+            if (textureMap.size() >= MAX_TEXTURES) {
+                throw new IllegalStateException("Texture cache is full");
+            }
             texture = new Texture(vkCtx, id, srcImage, format);
             textureMap.put(id, texture);
         }

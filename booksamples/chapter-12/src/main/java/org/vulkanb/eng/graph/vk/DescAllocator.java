@@ -104,17 +104,18 @@ public class DescAllocator {
     }
 
     public synchronized void freeDescSet(Device device, String id) {
-        DescSetInfo descSetInfo = descSetInfoMap.get(id);
-        if (descSetInfo == null) {
+        DescSetInfo info = descSetInfoMap.remove(id);
+        if (info == null) {
             Logger.info("Could not find descriptor set with id [{}]", id);
             return;
         }
-        if (descSetInfo.poolPos >= descPoolList.size()) {
-            Logger.info("Could not find descriptor pool associated to set with id [{}]", id);
-            return;
-        }
-        DescPoolInfo descPoolInfo = descPoolList.get(descSetInfo.poolPos);
-        Arrays.asList(descSetInfo.descSets).forEach(d -> descPoolInfo.descPool.freeDescriptorSet(device, d.getVkDescriptorSet()));
+        DescPoolInfo pool = descPoolList.get(info.poolPos());
+        Arrays.stream(info.descSets()).forEach(d -> pool.descPool().freeDescriptorSet(device, d.getVkDescriptorSet()));
+        info.consumed().forEach((type, num) -> pool.descCount().merge(type, num, Integer::sum));
+    }
+
+    public synchronized DescSet getDescSet(String id) {
+        return getDescSet(id, 0);
     }
 
     public synchronized DescSet getDescSet(String id, int pos) {
@@ -126,13 +127,22 @@ public class DescAllocator {
         return result;
     }
 
-    public synchronized DescSet getDescSet(String id) {
-        return getDescSet(id, 0);
+    private static boolean hasRoom(DescPoolInfo pool, Map<Integer, Integer> needed) {
+        return needed.entrySet().stream()
+                .allMatch(e -> pool.descCount().getOrDefault(e.getKey(), 0) >= e.getValue());
+    }
+
+    private static Map<Integer, Integer> requiredDescs(DescSetLayout layout, int count) {
+        Map<Integer, Integer> needed = new HashMap<>();
+        for (var li : layout.getLayoutInfos()) {
+            needed.merge(li.descType(), li.descCount() * count, Integer::sum);
+        }
+        return needed;
     }
 
     record DescPoolInfo(Map<Integer, Integer> descCount, DescPool descPool) {
     }
 
-    record DescSetInfo(DescSet[] descSets, int poolPos) {
+    record DescSetInfo(DescSet[] descSets, int poolPos, Map<Integer, Integer> consumed) {
     }
 }
