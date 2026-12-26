@@ -434,6 +434,7 @@ will support its creation and update (due to windows resizing) named `Projection
 ```java
 package org.vulkanb.eng.scene;
 
+import org.joml2.DepthRange;
 import org.joml2.*;
 
 public class Projection {
@@ -447,7 +448,7 @@ public class Projection {
         this.fov = fov;
         this.zNear = zNear;
         this.zFar = zFar;
-        projectionMatrix = new Float4x4();
+        projectionMatrix = Float4x4.makeIdentity();
         resize(width, height);
     }
 
@@ -468,21 +469,20 @@ public class Projection {
     }
 
     public void resize(int width, int height) {
-        projectionMatrix = Float4x4.makePerspective(
-                fov, (float) width / (float) height, zNear, zFar, DepthRange.ZERO_TO_ONE);
+        projectionMatrix = Float4x4.makeIdentity()
+                .perspective(fov, (float) width / (float) height, zNear, zFar, DepthRange.ZERO_TO_ONE);
     }
 }
 ```
 
 We are using the [JOML](https://github.com/JOML-CI/JOML) library to create a `Float4x4` which will hold the projection matrix. The `resize`
-should be called, at least once, to initialize the parameters of the matrix with the correct parameters (by invoking the `Float4x4`
-`Projection` method). The `Projection` method receives the usual arguments, the field of view (in radians), the aspect ratio and the near
-and far planes. You may have noticed that it receives an extra argument, which in JOML documentation is named `zZeroToOne`. We have already
-talked about that Vulkan uses a different coordinate system where `y` axis points downwards. Vulkan also defines a different range for `z`
-coordinates. The Normalized Device Coordinates (NDC), in OpenGL use the range [-1, 1] to represent screen coordinates and also for the `z`
-value. Anything outside that range is considered to be out of the field of view and will not be presented. In Vulkan, and also in
-Direct3D, the NDC range used for the `z` coordinates is `[0, 1]`. We need to set the `zZeroToOne` parameter to true to be compliant with
-Vulkan coordinates System.
+method should be called, at least once, to initialize the matrix with the correct parameters (by invoking `perspective(...)`). The
+`perspective(...)` method receives the usual arguments: the field of view (in radians), the aspect ratio and the near and far planes. You may
+notice that it also receives an extra argument, `DepthRange.ZERO_TO_ONE`. We have already talked about that Vulkan uses a different
+coordinate system where the `y` axis points downwards. Vulkan also defines a different range for `z` coordinates. The Normalized Device
+Coordinates (NDC), in OpenGL use the range [-1, 1] to represent screen coordinates and also for the `z` value. Anything outside that range
+is considered to be out of the field of view and will not be presented. In Vulkan, and also in Direct3D, the NDC range used for the `z`
+coordinates is `[0, 1]`. We need to use `DepthRange.ZERO_TO_ONE` to be compliant with Vulkan's coordinate system.
 
 The parameters of the perspective matrix can be configured in the `eng.properties` file, so we need to update the `EngCfg` class:
 
@@ -541,8 +541,8 @@ public class Entity {
         this.modelId = modelId;
         this.position = position;
         scale = 1;
-        rotation = new FloatQuat();
-        modelMatrix = new Float4x4();
+        rotation = FloatQuat.makeIdentity();
+        modelMatrix = Float4x4.makeIdentity();
         updateModelMatrix();
     }
 
@@ -550,12 +550,12 @@ public class Entity {
         return id;
     }
 
-    public String getModelId() {
-        return modelId;
-    }
-
     public Float4x4 getModelMatrix() {
         return modelMatrix;
+    }
+
+    public String getModelId() {
+        return modelId;
     }
 
     public Float3 getPosition() {
@@ -571,11 +571,16 @@ public class Entity {
     }
 
     public void resetRotation() {
-        rotation = new FloatQuat();
+        rotation = FloatQuat.makeIdentity();
     }
 
     public final void setPosition(float x, float y, float z) {
         position = new Float3(x, y, z);
+        updateModelMatrix();
+    }
+
+    public void setRotation(FloatQuat rotation) {
+        this.rotation = rotation;
         updateModelMatrix();
     }
 
@@ -585,15 +590,15 @@ public class Entity {
     }
 
     public void updateModelMatrix() {
-        modelMatrix = Float4x4.composeTRS(position, rotation, new Float3(scale, scale, scale));
+        modelMatrix = Float4x4.composeTRS(position, rotation, new Float3(scale));
     }
 }
 ```
 
 Each `Entity` shall have an identifier which should be unique. It is also linked to the model that will be used to render it through the
 `modelId` attribute. An `Entity` will have also a position, a rotation (modeled using a quaternion) and a scale. With all that information
-we are able to construct a model matrix by calling the `updateModelMatrix` from the `Float4x4` class. The `updateModelMatrix` should be
-called, each time the position, rotation or scale changes.
+we can build its model matrix using `Float4x4.composeTRS(...)`. The `updateModelMatrix()` method should be called each time the position,
+rotation or scale changes (the setter methods in this sample do that for us).
 
 Now we can setup the required infrastructure to put the `Projection` and `Entity` classes into work. We will add this to an empty class
 which has been there since the beginning, the `Scene` class. The class definition starts like this:
@@ -614,10 +619,9 @@ public class Scene {
 }
 ```
 
-The constructor receives a `Window` instance and creates a `Map` of `List`s which will contain `Entity` instances. That map will
-organize the entities by its `modelId`. The constructor initializes that map and also creates an instance of the `Projection` class, which
-will hold the perspective matrix. The next methods will be used to add and remove entities and some *getters* to access them and the
-projection instance:
+The constructor receives a `Window` instance and creates a list to store `Entity` instances. It also creates an instance of the `Projection`
+class, which will hold the perspective matrix. The next methods will be used to add and remove entities and provide getters to access them
+and the projection instance:
 
 ```java
 public class Scene {
@@ -809,13 +813,13 @@ public class Pipeline {
 }
 ```
 
-We need to create a push constant range, defined by the structure `VkPushConstantRange`. This will only be done if the new
-`pushConstantsSize` attribute of the `PipeLineCreationInfo` class is higher than `0`. The attributes of the `VkPushConstantRange` are:
+We need to create a push constant range, defined by the structure `VkPushConstantRange`. This will only be done if the
+`pushConstRanges` attribute of the `PipelineBuildInfo` class contains at least one range. The attributes of `VkPushConstantRange` are:
 
 - `stageFlags`: It is a combination of flags that states the shader stages that will access this range of push constants. We will use this
-in the vertex buffer so we pass  the `VK_SHADER_STAGE_VERTEX_BIT` value.
+in the vertex shader, so we pass the `VK_SHADER_STAGE_VERTEX_BIT` value.
 - `offset`:  This is the offset from the start where this range starts. In our case, we will simplify this. We provide support for just one
-push constant and always start on `0`. 
+push constant range and always start at `0`. 
 - `size`:  This is the size for this range in bytes. 
 
 Once we have created the ranges, we can include them in the `VkPipelineLayoutCreateInfo` structure using the `pPushConstantRanges`  attribute.
@@ -1015,8 +1019,8 @@ public class ScnRender {
 }
 ```
 
-The code is quite similar as the one used for color attachments, but the layout is different:
-`VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL` to state that is for depth values. In this case the store operation can be
+The code is quite similar to the one used for color attachments, but the layout is different:
+`VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL` to state that it is for depth values. In this case the store operation can be
 `VK_ATTACHMENT_STORE_OP_DONT_CARE` instead of `VK_ATTACHMENT_STORE_OP_STORE` because we do not need to store the results, we just
 need a depth attachment to perform depth tests. We do not need to access those results later on.
 
@@ -1204,8 +1208,8 @@ Let's examine the `setPushConstants` method:
 public class ScnRender {
     ...
     private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 projMatrix, Float4x4 modelMatrix) {
-        projMatrix.get(pushConstBuff);
-        modelMatrix.get(VkUtils.MAT4X4_SIZE, pushConstBuff);
+        projMatrix.storeCM(pushConstBuff);
+        modelMatrix.storeCMAbsolute(VkUtils.MAT4X4_SIZE, pushConstBuff);
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0, pushConstBuff);
     }
     ...
@@ -1310,7 +1314,7 @@ public class Main implements IGameLogic {
         if (angle >= 360) {
             angle = angle - 360;
         }
-        cubeEntity.getRotation().identity().rotateAxis((float) Math.toRadians(angle), rotatingAngle);
+        cubeEntity.setRotation(FloatQuat.makeIdentity().rotateAxis((float) Math.toRadians(angle), rotatingAngle));
         cubeEntity.updateModelMatrix();
     }
 }
