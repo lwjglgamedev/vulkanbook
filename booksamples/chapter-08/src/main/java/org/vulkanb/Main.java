@@ -10,7 +10,7 @@ import java.util.*;
 
 public class Main implements IGameLogic {
 
-    private final Float3 rotatingAngle = new Float3(1, 1, 1);
+    private final Float3 rotatingAngle = new Float3(1, 1, 1).normalize();
     private float angle = 0;
     private Entity cubeEntity;
 

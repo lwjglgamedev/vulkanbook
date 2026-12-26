@@ -1242,7 +1242,7 @@ The next step missing now is to modify the `init` method in our `Main` class:
 ```java
 public class Main implements IGameLogic {
     ...
-    private final Float3 rotatingAngle = new Float3(1, 1, 1);
+    private final Float3 rotatingAngle = new Float3(1, 1, 1).normalize();
     private float angle = 0;
     private Entity cubeEntity;
     ...    
