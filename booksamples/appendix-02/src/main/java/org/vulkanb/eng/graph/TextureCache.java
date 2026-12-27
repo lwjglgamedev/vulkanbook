@@ -12,6 +12,7 @@ import static org.lwjgl.vulkan.VK13.VK_FORMAT_R8G8B8A8_SRGB;
 
 public class TextureCache {
 
+    public static final String DEFAULT_TEXTURE_ID = "DEFAULT_TEXTURE_ID";
     public static final int MAX_TEXTURES = 100;
     private final IndexedLinkedHashMap<String, Texture> textureMap;
 
@@ -78,12 +79,13 @@ public class TextureCache {
 
     public void transitionTexts(VkCtx vkCtx, CmdPool cmdPool, Queue queue) {
         Logger.debug("Recording texture transitions");
-        int numTextures = textureMap.size();
-        if (numTextures < MAX_TEXTURES) {
-            int numPaddingTexts = MAX_TEXTURES - numTextures;
+        if (textureMap.size() < MAX_TEXTURES) {
             String defaultTexturePath = EngCfg.getInstance().getDefaultTexturePath();
-            for (int i = 0; i < numPaddingTexts; i++) {
-                addTexture(vkCtx, UUID.randomUUID().toString(), defaultTexturePath, VK_FORMAT_R8G8B8A8_SRGB);
+            if (defaultTexturePath == null || defaultTexturePath.isBlank()) {
+                throw new IllegalStateException("Property [defaultTexturePath] is not set");
+            }
+            if (addTexture(vkCtx, DEFAULT_TEXTURE_ID, defaultTexturePath, VK_FORMAT_R8G8B8A8_SRGB) == null) {
+                throw new IllegalStateException("Could not load default texture [" + defaultTexturePath + "]");
             }
         }
         var cmdBuf = new CmdBuffer(vkCtx, cmdPool, true, true);
@@ -95,4 +97,5 @@ public class TextureCache {
         textureMap.forEach((k, v) -> v.cleanupStgBuffer(vkCtx));
         Logger.debug("Recorded texture transitions");
     }
+
 }

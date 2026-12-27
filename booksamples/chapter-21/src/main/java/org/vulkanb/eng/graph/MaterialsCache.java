@@ -26,6 +26,7 @@ public class MaterialsCache {
         if (materialsBuffer != null) {
             materialsBuffer.cleanup(vkCtx);
         }
+        materialsMap.clear();
     }
 
     public VulkanMaterial getMaterial(String id) {
@@ -37,10 +38,8 @@ public class MaterialsCache {
     }
 
     public int getPosition(String id) {
-        int result = -1;
-        if (id != null) {
-            result = materialsMap.getIndexOf(id);
-        } else {
+        int result = id != null ? materialsMap.getIndexOf(id) : -1;
+        if (result < 0) {
             Logger.warn("Could not find material with id [{}]", id);
         }
         return result;

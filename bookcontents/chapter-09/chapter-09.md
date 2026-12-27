@@ -710,7 +710,8 @@ struct Material {
     vec4 diffuseColor;
     uint hasTexture;
     uint textureIdx;
-    uint padding[2];
+    uint padding1;
+    uint padding2;
 };
 
 layout(set = 2, binding = 0) readonly buffer MaterialUniform {

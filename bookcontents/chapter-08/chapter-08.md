@@ -828,6 +828,7 @@ import static org.lwjgl.vulkan.VK13.VK_FORMAT_R8G8B8A8_SRGB;
 
 public class TextureCache {
 
+    public static final String DEFAULT_TEXTURE_ID = "DEFAULT_TEXTURE_ID";
     public static final int MAX_TEXTURES = 100;
     private final IndexedLinkedHashMap<String, Texture> textureMap;
 
@@ -913,12 +914,13 @@ public class TextureCache {
     ...
     public void transitionTexts(VkCtx vkCtx, CmdPool cmdPool, Queue queue) {
         Logger.debug("Recording texture transitions");
-        int numTextures = textureMap.size();
-        if (numTextures < MAX_TEXTURES) {
-            int numPaddingTexts = MAX_TEXTURES - numTextures;
+        if (textureMap.size() < MAX_TEXTURES) {
             String defaultTexturePath = EngCfg.getInstance().getDefaultTexturePath();
-            for (int i = 0; i < numPaddingTexts; i++) {
-                addTexture(vkCtx, UUID.randomUUID().toString(), defaultTexturePath, VK_FORMAT_R8G8B8A8_SRGB);
+            if (defaultTexturePath == null || defaultTexturePath.isBlank()) {
+                throw new IllegalStateException("Property [defaultTexturePath] is not set");
+            }
+            if (addTexture(vkCtx, DEFAULT_TEXTURE_ID, defaultTexturePath, VK_FORMAT_R8G8B8A8_SRGB) == null) {
+                throw new IllegalStateException("Could not load default texture [" + defaultTexturePath + "]");
             }
         }
         var cmdBuf = new CmdBuffer(vkCtx, cmdPool, true, true);
@@ -934,12 +936,13 @@ public class TextureCache {
 }
 ```
 
-We first check if we have reached the maximum number of textures. If we have not reached that size, we will add empty slots with a default
-texture. The reason behind this code is that we will be using arrays of textures in the shaders. When using those arrays, the size needs to
-be set upfront and it expects to have valid images (empty slots will not work). We will see later on how this works. After that we just
-create a command buffer, iterate over the textures calling `recordTextureTransition`, and submit the work and wait for it to complete. Using
-arrays of textures is also the reason why we need to keep track of the position of each texture. This is why we use the
-`IndexedLinkedHashMap` class, which basically keeps insertion order on a HashMap and allows us to access elements by their positions:
+We first check if we have reached the maximum number of textures. If not, we load one default texture (its path comes from the
+`defaultTexturePath` property) and store it in the cache. The reason is that we will use an array of textures in the shaders. The size of
+that array is fixed upfront and every element must reference a valid image, so we cannot leave slots empty. The `getImageViews` method
+returns the views of all the textures and repeats the view of the default texture until it reaches `MAX_TEXTURES`. After that we create a
+command buffer, iterate over the textures calling recordTextureTransition, submit the work and wait for it to complete. Since the
+descriptors for the textures are indexed by position, we need to keep track of the position of each texture, which is why we use the
+`IndexedLinkedHashMap` class.
 
 ```java
 package org.vulkanb.eng.graph;
@@ -1125,6 +1128,7 @@ public class MaterialsCache {
         if (materialsBuffer != null) {
             materialsBuffer.cleanup(vkCtx);
         }
+        materialsMap.clear();
     }
 
     public VulkanMaterial getMaterial(String id) {
@@ -1136,10 +1140,8 @@ public class MaterialsCache {
     }
 
     public int getPosition(String id) {
-        int result = -1;
-        if (id != null) {
-            result = materialsMap.getIndexOf(id);
-        } else {
+        int result = id != null ? materialsMap.getIndexOf(id) : -1;
+        if (result < 0) {
             Logger.warn("Could not find material with id [{}]", id);
         }
         return result;
@@ -1166,6 +1168,12 @@ public class MaterialsCache {
     ...
     public void loadMaterials(VkCtx vkCtx, List<MaterialData> materials, TextureCache textureCache, CmdPool cmdPool,
                               Queue queue) {
+        if (materialsBuffer != null) {
+            throw new IllegalStateException("Materials have already been loaded");
+        }
+        if (materials.isEmpty()) {
+            materials = List.of(new MaterialData("default-mat", "", new Float4(1, 1, 1, 1)));
+        }
         int numMaterials = materials.size();
         int bufferSize = MATERIAL_SIZE * numMaterials;
 
@@ -1179,26 +1187,34 @@ public class MaterialsCache {
 
         TransferBuffer transferBuffer = new TransferBuffer(srcBuffer, materialsBuffer);
         long mappedMemory = srcBuffer.map(vkCtx);
-        ByteBuffer data = MemoryUtil.memByteBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
+        ByteBuffer data = MemoryUtil.memByteBuffer(mappedMemory, bufferSize);
 
         int offset = 0;
         for (int i = 0; i < numMaterials; i++) {
             var material = materials.get(i);
-            String texturePath = material.texturePath();
-            boolean hasTexture = texturePath != null && !texturePath.isEmpty();
-            if (hasTexture) {
-                textureCache.addTexture(vkCtx, texturePath, texturePath, VK_FORMAT_R8G8B8A8_SRGB);
-            }
-            VulkanMaterial vulkanMaterial = new VulkanMaterial(material.id());
-            materialsMap.put(vulkanMaterial.id(), vulkanMaterial);
 
-            Float4 diffuse = material.diffuseColor();
+            boolean hasTexture = false;
+            int textureIdx = 0;
+            String texturePath = material.texturePath();
+            if (texturePath != null && !texturePath.isEmpty()) {
+                Texture texture = textureCache.addTexture(vkCtx, texturePath, texturePath, VK_FORMAT_R8G8B8A8_SRGB);
+                if (texture != null) {
+                    hasTexture = true;
+                    textureIdx = textureCache.getPosition(texturePath);
+                } else {
+                    Logger.warn("Material [{}] will use its diffuse color, texture [{}] could not be loaded",
+                            material.id(), texturePath);
+                }
+            }
+            materialsMap.put(material.id(), new VulkanMaterial(material.id()));
+
+            Float4 diffuse = material.diffuseColor() != null ? material.diffuseColor() : new Float4(1, 1, 1, 1);
             data.putFloat(offset, diffuse.x());
             data.putFloat(offset + Float.BYTES, diffuse.y());
             data.putFloat(offset + Float.BYTES * 2, diffuse.z());
             data.putFloat(offset + Float.BYTES * 3, diffuse.w());
             data.putInt(offset + VkUtils.VEC4_SIZE, hasTexture ? 1 : 0);
-            data.putInt(offset + VkUtils.VEC4_SIZE + VkUtils.INT_SIZE, textureCache.getPosition(texturePath));
+            data.putInt(offset + VkUtils.VEC4_SIZE + VkUtils.INT_SIZE, textureIdx);
 
             // Padding
             data.putInt(offset + VkUtils.VEC4_SIZE + VkUtils.INT_SIZE * 2, 0);
@@ -1219,12 +1235,12 @@ public class MaterialsCache {
 }
 ```
 
-As in the case of the models, we create a staging buffer and a GPU-only accessible buffer for the materials. We iterate over
-the materials populating the buffer. We also populate the texture cache with the textures that we find associated with the materials. 
-Keep in mind that we may use more textures than the ones strictly used by models. You will see that we need to add padding data,
-because due to the layout rules used in shaders, the minimum size of data will be multiples of `vec4`. Therefore, we need 6 four-byte values
-(4 floats), padded with 2 more ints to 32 bytes. At the end of the loop, we just record the transfer command, submit it to the queue, and
-wait for it to finish.
+As in the case of the models, we create a staging buffer and a GPU-only buffer for the materials. We iterate over the materials populating
+the buffer, and we register in the texture cache the textures that we find. If a texture cannot be loaded, the material falls back to its
+diffuse color instead of pointing to an invalid slot of the texture array. If there are no materials we create a default one, because a
+buffer cannot have zero size. Keep in mind that we may use more textures than the ones strictly used by models. Each material needs six
+four-byte values: four floats for the diffuse color and two integers (the has-texture flag and the texture index). We add two more integers
+of padding, so each material takes 8 × 4 = 32 bytes, a multiple of the `vec4` alignment.
 
 ## Descriptors
 
@@ -1834,7 +1850,8 @@ public class DescAllocator {
 
 The `descLimits` attribute stores the limits of the device per supported descriptor type. The `descPoolList` will store the list of 
 descriptor pools. Remember that we will create new pools as long as we exhaust existing ones. The `descSetInfoMap` will just contain
-the references of the descriptor sets to the pool used to create them (using the pool position).
+the references of the descriptor sets to the pool used to create them (using the pool position) and the descriptors it consumed, so
+`freeDescSet` can give them back to the pool.
 
 The `createDescLimits` method is defined like this:
 
@@ -1879,8 +1896,8 @@ public class DescAllocator {
 
 As you can see we get the physical device descriptor limits. The `descCount` will contain a copy of the descriptor set limits,
 we will use this in the `DescPoolInfo` as a register of the descriptor sets that we can still use per type. The `descTypeCounts` 
-variable will store also the maximum number of descriptor sets per type so we can pass it to the `DescriptorPool` constructor
-so it gets initialized with those limits.
+variable will store also the maximum number of descriptors per type so we can pass it to the `DescriptorPool` constructor so it gets
+initialized with those limits.
 
 Let's review the methods to add a single and multiple descriptor sets:
 
@@ -1934,8 +1951,8 @@ The process is as follows:
 - We pick the first pool that has enough descriptors of every type. If none does, we create a new pool.
 - We allocate the sets and subtract the consumed descriptors from that pool.
 
-The `hasRoom` method returns `true` only if, for every descriptor type in needed, the pool's remaining count (pool.descCount(), which
-addDescSets decrements as it allocates) is at least what the request needs. It is defined like this:
+The `hasRoom` method returns `true` only if, for every descriptor type in needed, the pool's remaining count (`pool.descCount()`, which
+`addDescSets` decrements as it allocates) is at least what the request needs. It is defined like this:
 
 ```java
 public class DescAllocator {
@@ -1990,6 +2007,10 @@ public class DescAllocator {
         info.consumed().forEach((type, num) -> pool.descCount().merge(type, num, Integer::sum));
     }
 
+    public synchronized DescSet getDescSet(String id) {
+        return getDescSet(id, 0);
+    }
+
     public synchronized DescSet getDescSet(String id, int pos) {
         DescSet result = null;
         DescSetInfo descSetInfo = descSetInfoMap.get(id);
@@ -1998,19 +2019,7 @@ public class DescAllocator {
         }
         return result;
     }
-
-    private static boolean hasRoom(DescPoolInfo pool, Map<Integer, Integer> needed) {
-        return needed.entrySet().stream()
-                .allMatch(e -> pool.descCount().getOrDefault(e.getKey(), 0) >= e.getValue());
-    }
-
-    private static Map<Integer, Integer> requiredDescs(DescSetLayout layout, int count) {
-        Map<Integer, Integer> needed = new HashMap<>();
-        for (var li : layout.getLayoutInfos()) {
-            needed.merge(li.descType(), li.descCount() * count, Integer::sum);
-        }
-        return needed;
-    }
+    ...
 }
 ```
 
@@ -2139,10 +2148,11 @@ struct Material {
     vec4 diffuseColor;
     uint hasTexture;
     uint textureIdx;
-    uint padding[2];
+    uint padding1;
+    uint padding2;
 };
 
-layout(set = 1, binding = 0) readonly buffer MaterialUniform {
+layout(std430, set = 1, binding = 0) readonly buffer MaterialUniform {
     Material materials[];
 } matUniform;
 
@@ -2168,9 +2178,12 @@ of `sampler2D` uniforms to perform texture lookups. This array needs to be sized
 with this constant in GLSL code and the one on the Java side. In the next chapters we will see how to use specialization constants,
 which allow us to modify constants when loading shader modules, but this should not be used in this array of uniforms.
 
-Then we define a read-only buffer which holds an array of materials, which is a struct that stores material information (diffuse color, 
-whether it has a texture, and the associated index). Remember that due to `std140` layout constraints (the default), we need to take into
-consideration extra padding. This will be a storage buffer, and does not need to be sized.
+Then we define a read-only storage buffer which holds an array of materials. `Material` is a struct that stores the diffuse color, whether
+the material has a texture, and the texture index. We declare the block with the std430 layout, which is the default for storage buffers
+in Vulkan GLSL (uniform buffers use std140), and we state it explicitly to make the layout obvious. Under `std430` the struct is aligned to
+16 bytes because of the vec4, so adding two uint padding members makes each Material exactly 32 bytes, matching `MATERIAL_SIZE` on the Java
+side. We use two scalars instead of `uint padding[2]` because array stride rules differ between `std140` and `std430`. The buffer is a
+runtime array, so it does not need to be sized.
 
 We will receive the position of the associated material in the buffer through a push constant. With all that information we can get
 the output color either from the associated texture or the material diffuse color.
