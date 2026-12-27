@@ -28,7 +28,7 @@ public class Camera {
     }
 
     public void moveBackwards(float inc) {
-        position = position.sub(viewMatrix.positiveZ().negate().mul(inc));
+        position = position.add(viewMatrix.positiveZ().negate().mul(inc));
         recalculate();
     }
 
@@ -38,7 +38,7 @@ public class Camera {
     }
 
     public void moveForward(float inc) {
-        position = position.add(viewMatrix.positiveZ().negate().mul(inc));
+        position = position.sub(viewMatrix.positiveZ().negate().mul(inc));
         recalculate();
     }
 
