@@ -27,7 +27,7 @@ public class Texture {
 
         setTransparent(srcImage.data());
         createStgBuffer(vkCtx, srcImage.data());
-        int mipLevels = (int) Math.floor(log2(Math.min(width, height))) + 1;
+        int mipLevels = 32 - Integer.numberOfLeadingZeros(Math.max(width, height));
         var imageData = new Image.ImageData().width(width).height(height).
                 usage(VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT).
                 format(imageFormat).mipLevels(mipLevels);
@@ -80,10 +80,6 @@ public class Texture {
 
     public boolean isTransparent() {
         return transparent;
-    }
-
-    private double log2(int n) {
-        return Math.log(n) / Math.log(2);
     }
 
     private void recordCopyBuffer(MemoryStack stack, CmdBuffer cmd, VkBuffer bufferData) {

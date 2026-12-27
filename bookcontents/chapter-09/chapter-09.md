@@ -41,7 +41,7 @@ We need to set up the blending by filling in a `VkPipelineColorBlendAttachmentSt
 rendering.
 - `colorBlendOp`: Defines the blending operation for the RGB components. In this case, we are adding source and destination colors, so the
 resulting color components will be calculated according to this formula:
-`R = Rs0 × Sr + Rd × Dr`, `G = Gs0 × Sg + Gd × Dg` and `B = Bs0 × Sb + Bd × Db`. As you can see, source and destination colors are added
+`R = Rs × Sr + Rd × Dr`, `G = Gs × Sg + Gd × Dg` and `B = Bs × Sb + Bd × Db`. As you can see, source and destination colors are added
 modulated by some factors (`Sx` for source colors and `Dx` for destination colors). Source color is the new color to be mixed, and
 destination color is the one already present in the color attachment.
 - `alphaBlendOp`: Defines the blending operation for the alpha components. In this case we are also adding source and destination
@@ -49,10 +49,10 @@ colors: `As0 × Sa + Ad × Da`. As you can see, again, source and destination co
 `Da` for destination). 
 - `srcColorBlendFactor`: This controls the blend factor to be used for the RGB source factors (`Sr`, `Sg` and `Sb`). In our case we are
 using the `VK_BLEND_FACTOR_SRC_ALPHA` value, which sets those factors to the alpha value of the source color.
-- `destColorBlendFactor`: This controls the blend factor to be used for the RGB destination factors (`Dr`, `Dg` and `Db`). In our case we
+- `dstColorBlendFactor`: This controls the blend factor to be used for the RGB destination factors (`Dr`, `Dg` and `Db`). In our case we
 are using the `VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA` value, which sets those factors to one minus the alpha value of the destination color.
 - `srcAlphaBlendFactor`: This controls the blend factor to be used for the alpha source component (`Sa`). In our case, we set it to the
-value `VK_BLEND_FACTOR_ONE`, that is, it will have a one.
+value `VK_BLEND_FACTOR_SRC_ALPHA`.
 - `dstAlphaBlendFactor`: This controls the blend factor to be used for the alpha destination component (`Da`). In our case, we set it to the
 value `VK_BLEND_FACTOR_ZERO`, that is, it will have a zero, ignoring the alpha value of the destination color.
 
@@ -88,8 +88,8 @@ this effect.
 
 <img src="rc09-transparent-artifact.png" title="" alt="Screen Shot" data-align="center">
 
-In order to solve that, we are going to apply an easy fix, we will first draw non transparent objects to force transparent objects to blend
-with non transparent ones. This method still can make some artifacts (if we have many transparent objects that overlap with each other), but
+In order to solve that, we apply an easy fix: we first draw non transparent objects to force transparent objects to blend with non
+transparent ones. This method still can make some artifacts (if we have many transparent objects that overlap with each other), but
 it is simple enough and produces good results. In order to apply that, we need first to have a way to check if an object is transparent or
 not. We will add this support in the `Texture` class. We will add a new attribute named `transparent` that will hold `true` if the texture
 has transparent values. We will set up this attribute in the constructor by calling a new method named `setTransparent`.
@@ -126,9 +126,9 @@ public class Texture {
 }
 ```
 
-This new method basically, iterates over the image contents, checking if the alpha component has a value different than `255` (one in
-normalized color components). If so, we consider that the texture has transparencies. With that information, we will add a new field to the
-`VulkanMaterial` class which states if the material is transparent:
+This new method iterates over the image contents, checking if the alpha component has a value different than `255` (one in normalized color
+components). If so, we consider that the texture has transparencies. With that information, we will add a new field to the `VulkanMaterial`
+record which states if the material is transparent:
 
 ```java
 package org.vulkanb.eng.graph;
@@ -169,10 +169,10 @@ When rendering the models, we will render transparent materials last. We will se
 
 Mipmaps are a sequence of lower-scale versions of an original image frequently used in textures. They are used to increase performance:
 higher-resolution images are used when the objects are close to the camera and lower-resolution ones are used when the object is far away.
-Each of those versions is a power of two smaller than the previous version.
+Each of those versions is half the size of the previous one.
 
 The following image shows a mipmap image (obtained from the
-[Wikipedia]([File:MipMap Example STS101.jpg - Wikipedia](https://en.wikipedia.org/wiki/File:MipMap_Example_STS101.jpg)),
+[Wikipedia](https://en.wikipedia.org/wiki/File:MipMap_Example_STS101.jpg),
 Created by [en:User:Mulad](https://en.wikipedia.org/wiki/User:Mulad) based on
 [File:ISS from Atlantis - Sts101-714-016.jpg](https://commons.wikimedia.org/wiki/File:ISS_from_Atlantis_-_Sts101-714-016.jpg)).
 
@@ -191,7 +191,7 @@ public class Texture {
     ...
     public Texture(VkCtx vkCtx, String id, ImageSrc srcImage, int imageFormat) {
         ...
-        int mipLevels = (int) Math.floor(log2(Math.min(width, height))) + 1;
+        int mipLevels = 32 - Integer.numberOfLeadingZeros(Math.max(width, height));
         var imageData = new Image.ImageData().width(width).height(height).
                 usage(VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT).
                 format(imageFormat).mipLevels(mipLevels);
@@ -201,18 +201,14 @@ public class Texture {
         ...
     }
     ...
-    private double log2(int n) {
-        return Math.log(n) / Math.log(2);
-    }
-    ...
 }
 ```
 
-Since the images get scaled down by a power of two, we use the logarithm in base `2` to calculate the number of levels using the minimum
-value of the width and height of the image. Java does not provide a method to calculate base `2` logarithms, so we calculate it using
-logarithms in base `10`. We will be generating reduced versions of the original image iteratively, using the last scaled image as the source
-for the next one. This is the reason why you will see that we are using another usage flag for the `Image`. We are setting the
-`VK_IMAGE_USAGE_TRANSFER_SRC_BIT` flag, since we will be using the image itself as a source to generate the different levels.
+The number of levels is `floor(log2(max(width, height))) + 1`, which is the number of bits needed to represent the higher dimension. We
+compute it with `Integer.numberOfLeadingZeros`, which avoids floating-point rounding. Each level is half the size of the previous one. We
+will be generating reduced versions of the original image iteratively, using the last scaled image as the source for the next one. This is
+the reason why you will see that we are using another usage flag for the `Image`. We are setting the `VK_IMAGE_USAGE_TRANSFER_SRC_BIT`
+flag, since we will be using the image itself as a source to generate the different levels.
 
 The next step is to modify the `recordTextureTransition`:
 
@@ -355,7 +351,7 @@ into a destination image and is able to perform format conversions. The paramete
 - The regions to blit.
 - The filter to apply if the blit operation requires scaling. In our case, we select the `VK_FILTER_LINEAR` filter.
 
-Prior to invoking the `vkCmdBlitImage` function we need to define the regions by defining a `VkImageBlit` buffer. This structure defines the
+Before invoking the `vkCmdBlitImage` function we need to define the regions by defining a `VkImageBlit` buffer. This structure defines the
 following parameters:
 
 - `srcOffsets`: This parameter defines the boundaries to be used in the blit operation for the source image. In our case, in the first
@@ -418,9 +414,24 @@ public class Texture {
 }
 ```
 
-Generating the levels is not enough: the sampler decides which level is read. maxLod must be at least the highest level we want to reach, so
-we pass a large value (all textures share the sampler, and maxLod only acts as an upper clamp). We also switch to linear filtering so
-transitions between levels are smooth.
+Generating the levels is not enough: the sampler decides which level is read. The `maxLod` attribute when cretaing the `TextureSampler` must
+be at least the highest level we want to reach, so we pass a large value (all textures share the sampler, and `maxLod` only acts as an
+upper clamp). We also switch to linear filtering so transitions between levels are smooth.
+
+```java
+public class TextureSampler {
+    ...
+    public TextureSampler(VkCtx vkCtx, TextureSamplerInfo textureSamplerInfo) {
+        ...
+            var samplerInfo = VkSamplerCreateInfo.calloc(stack)
+            ...
+                    .maxLod(textureSamplerInfo.mipLevels())
+            ...
+        ...
+    }
+    ...
+}
+```
 
 ## Camera
 
@@ -559,7 +570,7 @@ public class ScnRender {
 }
 ```
 
-We will need a buffer per swap chain image to store view matrices. Unlike the projection matrix, the contents of the view matrix will change
+We will need a buffer per frame in flight to store view matrices. Unlike the projection matrix, the contents of the view matrix will change
 from frame to frame, so to avoid modifying the data while we render, we need this array. We also need to include these buffers in the
 `cleanup` method. The `createHostVisibleBuffs` is similar to the `createHostVisibleBuff` but returns an array of buffers and creates a
 descriptor set for each of them:
@@ -756,7 +767,7 @@ void main()
 }
 ```
 
-The fragment shader (`fwd_fragment.glsl`) needs to be updated because we need to update descriptor sets numbers:
+The fragment shader (`scn_frg.glsl`) needs to be updated because we need to update descriptor sets numbers:
 ```glsl
 #version 450
 
@@ -812,7 +823,7 @@ public class Render {
 
 The last step is to change the `Main` class to use the camera and a new model. In this case we will be using the famous Sponza model (we are
 using the models from [GitHub - KhronosGroup/glTF-Sample-Models: glTF Sample Models](https://github.com/KhronosGroup/glTF-Sample-Models)).
-We have modified the `input` to update the camera position with the mouse movement when pressing the right button:
+We have modified `input` method to update the camera position with the mouse movement when pressing the right button:
 
 ```java
 public class Main implements IGameLogic {
