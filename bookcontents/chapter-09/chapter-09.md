@@ -45,12 +45,12 @@ resulting color components will be calculated according to this formula:
 modulated by some factors (`Sx` for source colors and `Dx` for destination colors). Source color is the new color to be mixed, and
 destination color is the one already present in the color attachment.
 - `alphaBlendOp`: Defines the blending operation for the alpha components. In this case we are also adding source and destination
-colors: `As0 × Sa + Ad × Da`. As you can see, again, source and destination colors are added modulated by some factors (`Sa` for source and
-`Da` for destination). 
+alpha values: `As × Sa + Ad × Da`. As you can see, again, source and destination alpha values are added modulated by some factors (`Sa` for
+source and `Da` for destination).
 - `srcColorBlendFactor`: This controls the blend factor to be used for the RGB source factors (`Sr`, `Sg` and `Sb`). In our case we are
 using the `VK_BLEND_FACTOR_SRC_ALPHA` value, which sets those factors to the alpha value of the source color.
 - `dstColorBlendFactor`: This controls the blend factor to be used for the RGB destination factors (`Dr`, `Dg` and `Db`). In our case we
-are using the `VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA` value, which sets those factors to one minus the alpha value of the destination color.
+are using the `VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA` value, which sets those factors to one minus the alpha value of the source color.
 - `srcAlphaBlendFactor`: This controls the blend factor to be used for the alpha source component (`Sa`). In our case, we set it to the
 value `VK_BLEND_FACTOR_SRC_ALPHA`.
 - `dstAlphaBlendFactor`: This controls the blend factor to be used for the alpha destination component (`Da`). In our case, we set it to the
@@ -147,14 +147,10 @@ public class MaterialsCache {
         ...
         for (int i = 0; i < numMaterials; i++) {
             ...
-            boolean isTransparent;
-            if (hasTexture) {
-                Texture texture = textureCache.addTexture(vkCtx, texturePath, texturePath, VK_FORMAT_R8G8B8A8_SRGB);
-                isTransparent = texture.isTransparent();
-            } else {
-                isTransparent = material.diffuseColor().w() < 1.0f;
-            }
-            VulkanMaterial vulkanMaterial = new VulkanMaterial(material.id(), isTransparent);
+            Float4 diffuse = material.diffuseColor() != null ? material.diffuseColor() : new Float4(1, 1, 1, 1);
+            ...
+            boolean isTransparent = texture != null ? texture.isTransparent() : diffuse.w() < 1.0f;
+            materialsMap.put(material.id(), new VulkanMaterial(material.id(), isTransparent));
             ...
         }
         ...
@@ -334,7 +330,7 @@ public class Texture {
                     blit, VK_FILTER_LINEAR);
             ...
         }
-        ....
+        ...
     }
     ...
 }
@@ -397,7 +393,7 @@ When we finalize the loop we need to transition the layout of the last mip level
 ```java
 public class Texture {
     ...
-    private void recordGenerateMipMaps(MemoryStack stack, CommandBuffer cmd) {
+    private void recordGenerateMipMaps(MemoryStack stack, CmdBuffer cmd) {
         ...
         barrier.subresourceRange(it -> it
                         .baseMipLevel(mipLevels - 1))
@@ -414,19 +410,42 @@ public class Texture {
 }
 ```
 
-Generating the levels is not enough: the sampler decides which level is read. The `maxLod` attribute when cretaing the `TextureSampler` must
-be at least the highest level we want to reach, so we pass a large value (all textures share the sampler, and `maxLod` only acts as an
-upper clamp). We also switch to linear filtering so transitions between levels are smooth.
+Generating the levels is not enough: the sampler decides which level is read. Since all textures share the same sampler, the `maxLod`
+attribute when creating the `TextureSampler` must be high enough to cover the mip levels of any texture, so we pass a large value
+(`TextureCache.MAX_MIP_LEVELS`, that is, `16`), which acts as an upper clamp. Transitions between levels are smoothed by using
+`VK_SAMPLER_MIPMAP_MODE_LINEAR` as the mipmap mode, while `magFilter` and `minFilter` remain `VK_FILTER_NEAREST`:
 
 ```java
 public class TextureSampler {
     ...
     public TextureSampler(VkCtx vkCtx, TextureSamplerInfo textureSamplerInfo) {
-        ...
+        try (var stack = MemoryStack.stackPush()) {
             var samplerInfo = VkSamplerCreateInfo.calloc(stack)
-            ...
+                    .sType$Default()
+                    .magFilter(VK_FILTER_NEAREST)
+                    .minFilter(VK_FILTER_NEAREST)
+                    ...
+                    .mipmapMode(VK_SAMPLER_MIPMAP_MODE_LINEAR)
+                    .minLod(0.0f)
                     .maxLod(textureSamplerInfo.mipLevels())
+                    .mipLodBias(0.0f);
             ...
+        }
+    }
+    ...
+}
+```
+
+In `ScnRender`, we pass that constant instead of `1` when constructing the `TextureSamplerInfo` (previously, with a single mip level, `maxLod` was `1`):
+
+```java
+public class ScnRender {
+    ...
+    public ScnRender(VkCtx vkCtx, EngCtx engCtx) {
+        ...
+        var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
+                VK_BORDER_COLOR_INT_OPAQUE_BLACK, TextureCache.MAX_MIP_LEVELS, true);
+        textureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
         ...
     }
     ...
@@ -538,7 +557,9 @@ public class Camera {
 ```
 
 This class, in essence, stores the view matrix, which can be modified by the different methods that it provides to change its position, to
-apply rotation or to displace around the scene. It uses the JOML library to calculate up and forward vectors to displace.
+apply rotation or to displace around the scene. It uses JOML's `Float3`, `Float2` and `Float4x4` types: the `forward`, `right` and `up`
+displacement vectors are computed from the pitch and yaw angles with trigonometric functions, and `recalculate` builds the view matrix with
+JOML's `rotateX`, `rotateY` and `translate` methods.
 
 The camera is now part of the scene:
 
@@ -570,7 +591,7 @@ camera view matrix in the vertex shader:
 public class ScnRender {
     ...
     private static final String DESC_ID_VIEW = "SCN_DESC_ID_VIEW";
-    ....
+    ...
     private final VkBuffer[] buffViewMatrices;
     ...
     public ScnRender(VkCtx vkCtx, EngCtx engCtx) {
@@ -658,7 +679,7 @@ public class ScnRender {
                     VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
                     VK_ACCESS_2_NONE, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
                     VK_IMAGE_ASPECT_COLOR_BIT);
-            VkUtils.imageBarrier(stack, cmdHandle, depthAttachments[imageIndex].getImage().getVkImage(),
+            VkUtils.imageBarrier(stack, cmdHandle, attDepth[imageIndex].getImage().getVkImage(),
                     VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
                     VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
                     VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
