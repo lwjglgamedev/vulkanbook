@@ -34,6 +34,7 @@ public class Projection {
     }
 
     public void resize(int width, int height) {
-        projectionMatrix = new Float4x4().perspective(fov, (float) width / (float) height, zNear, zFar);
+        projectionMatrix = Float4x4.makePerspective(
+                fov, (float) width / (float) height, zNear, zFar, DepthRange.ZERO_TO_ONE);
     }
 }
