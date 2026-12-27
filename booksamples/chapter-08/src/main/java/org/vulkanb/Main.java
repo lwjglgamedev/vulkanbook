@@ -1,11 +1,12 @@
 package org.vulkanb;
 
-import org.joml2.Float3;
+import org.joml2.*;
 import org.tinylog.Logger;
 import org.vulkanb.eng.*;
 import org.vulkanb.eng.model.*;
 import org.vulkanb.eng.scene.*;
 
+import java.lang.Math;
 import java.util.*;
 
 public class Main implements IGameLogic {
@@ -52,7 +53,7 @@ public class Main implements IGameLogic {
         if (angle >= 360) {
             angle = angle - 360;
         }
-        cubeEntity.getRotation().rotateAxis((float) Math.toRadians(angle), rotatingAngle);
+        cubeEntity.setRotation(FloatQuat.makeIdentity().rotateAxis((float) Math.toRadians(angle), rotatingAngle));
         cubeEntity.updateModelMatrix();
     }
 }

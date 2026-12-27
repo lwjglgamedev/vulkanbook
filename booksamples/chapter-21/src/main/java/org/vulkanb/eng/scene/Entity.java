@@ -71,6 +71,10 @@ public class Entity {
         this.rotation = rotation;
     }
 
+    public void setRotation(FloatQuat rotation) {
+        this.rotation = rotation;
+    }
+
     public void setScale(float scale) {
         this.scale = scale;
     }
