@@ -290,7 +290,7 @@ public class ShadowRender {
     }
 
     private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 modelMatrix, int materialIdx) {
-        modelMatrix.store(0, pushConstBuff);
+        modelMatrix.storeCMAbsolute(0, pushConstBuff);
         pushConstBuff.putInt(VkUtils.MAT4X4_SIZE, materialIdx);
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0, pushConstBuff);
     }

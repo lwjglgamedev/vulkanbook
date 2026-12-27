@@ -2248,7 +2248,7 @@ public class VkUtils {
     public static void copyMatrixToBuffer(VkCtx vkCtx, VkBuffer vkBuffer, Float4x4 matrix, int offset) {
         long mappedMemory = vkBuffer.map(vkCtx);
         ByteBuffer matrixBuffer = MemoryUtil.memByteBuffer(mappedMemory, (int) vkBuffer.getRequestedSize());
-        matrix.store(offset, matrixBuffer);
+        matrix.storeCMAbsolute(offset, matrixBuffer);
         vkBuffer.unMap(vkCtx);
     }
 
@@ -2380,7 +2380,7 @@ The `setPushConstants` needs also to be changed:
 public class ScnRender {
     ...
     private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 modelMatrix, int materialIdx) {
-        modelMatrix.store(0, pushConstBuff);
+        modelMatrix.storeCMAbsolute(0, pushConstBuff);
         pushConstBuff.putInt(VkUtils.MAT4X4_SIZE, materialIdx);
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0,
                 pushConstBuff.slice(0, VkUtils.MAT4X4_SIZE));
@@ -2489,7 +2489,7 @@ public class Main implements IGameLogic {
 
         ModelData cubeModel = ModelLoader.loadModel("resources/models/cube/cube.json");
         models.add(cubeModel);
-        cubeEntity = new Entity("CubeEntity", cubeModel.id(), new Float3(0.0f, 0.0f, -2.0f));
+        cubeEntity = new Entity("CubeEntity", cubeModel.id(), new Float3(0.0f, 0.0f, -3.0f));
         scene.addEntity(cubeEntity);
 
         List<MaterialData> materials = new ArrayList<>(ModelLoader.loadMaterials("resources/models/cube/cube_mat.json"));

@@ -34,7 +34,7 @@ public class Main implements IGameLogic {
 
         ModelData cubeModel = ModelLoader.loadModel("resources/models/cube/cube.json");
         models.add(cubeModel);
-        cubeEntity = new Entity("CubeEntity", cubeModel.id(), new Float3(0.0f, 0.0f, -2.0f));
+        cubeEntity = new Entity("CubeEntity", cubeModel.id(), new Float3(0.0f, 0.0f, -3.0f));
         scene.addEntity(cubeEntity);
 
         List<MaterialData> materials = new ArrayList<>(ModelLoader.loadMaterials("resources/models/cube/cube_mat.json"));

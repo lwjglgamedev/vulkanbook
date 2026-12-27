@@ -29,7 +29,7 @@ public class VkUtils {
     public static void copyMatrixToBuffer(VkCtx vkCtx, VkBuffer vkBuffer, Float4x4 matrix, int offset) {
         long mappedMemory = vkBuffer.map(vkCtx);
         ByteBuffer matrixBuffer = MemoryUtil.memByteBuffer(mappedMemory, (int) vkBuffer.getRequestedSize());
-        matrix.store(offset, matrixBuffer);
+        matrix.storeCMAbsolute(offset, matrixBuffer);
         vkBuffer.unMap(vkCtx);
     }
 
