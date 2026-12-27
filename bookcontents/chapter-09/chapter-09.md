@@ -418,6 +418,10 @@ public class Texture {
 }
 ```
 
+Generating the levels is not enough: the sampler decides which level is read. maxLod must be at least the highest level we want to reach, so
+we pass a large value (all textures share the sampler, and maxLod only acts as an upper clamp). We also switch to linear filtering so
+transitions between levels are smooth.
+
 ## Camera
 
 We will create a new class named `Camera` to support moving around the scene. The definition is quite simple:

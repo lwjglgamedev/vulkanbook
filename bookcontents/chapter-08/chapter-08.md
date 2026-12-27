@@ -1494,7 +1494,7 @@ public class TextureSampler {
                     .unnormalizedCoordinates(false)
                     .compareEnable(false)
                     .compareOp(VK_COMPARE_OP_NEVER)
-                    .mipmapMode(VK_SAMPLER_MIPMAP_MODE_NEAREST)
+                    .mipmapMode(VK_SAMPLER_MIPMAP_MODE_LINEAR)
                     .minLod(0.0f)
                     .maxLod(textureSamplerInfo.mipLevels())
                     .mipLodBias(0.0f);

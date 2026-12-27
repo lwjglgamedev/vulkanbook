@@ -4,6 +4,7 @@ import org.lwjgl.system.*;
 import org.lwjgl.util.shaderc.Shaderc;
 import org.lwjgl.vulkan.*;
 import org.vulkanb.eng.EngCfg;
+import org.vulkanb.eng.graph.TextureCache;
 import org.vulkanb.eng.graph.vk.*;
 
 import java.nio.*;
@@ -40,7 +41,7 @@ public class PostRender {
         renderInfo = createRenderInfo(colorAttachment, colorAttachmentInfo);
 
         var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
-                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, true);
+                VK_BORDER_COLOR_INT_OPAQUE_BLACK, TextureCache.MAX_MIP_LEVELS, true);
         textureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
 
         var layoutInfo = new DescSetLayout.LayoutInfo(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,

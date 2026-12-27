@@ -13,6 +13,7 @@ import static org.lwjgl.vulkan.VK13.VK_FORMAT_R8G8B8A8_SRGB;
 public class TextureCache {
 
     public static final String DEFAULT_TEXTURE_ID = "DEFAULT_TEXTURE_ID";
+    public static final int MAX_MIP_LEVELS = 16;
     public static final int MAX_TEXTURES = 100;
     private final IndexedLinkedHashMap<String, Texture> textureMap;
 
