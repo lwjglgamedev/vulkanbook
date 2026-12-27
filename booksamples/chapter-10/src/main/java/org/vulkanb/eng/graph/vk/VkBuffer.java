@@ -53,7 +53,8 @@ public class VkBuffer {
     }
 
     public void flush(VkCtx vkCtx) {
-        vmaFlushAllocation(vkCtx.getMemAlloc().getVmaAlloc(), allocation, 0, VK_WHOLE_SIZE);
+        vkCheck(vmaFlushAllocation(vkCtx.getMemAlloc().getVmaAlloc(), allocation, 0, VK_WHOLE_SIZE),
+                "Failed to flush buffer");
     }
 
     public long getBuffer() {
@@ -74,6 +75,7 @@ public class VkBuffer {
 
     public void unMap(VkCtx vkCtx) {
         if (mappedMemory != NULL) {
+            flush(vkCtx);
             vmaUnmapMemory(vkCtx.getMemAlloc().getVmaAlloc(), allocation);
             mappedMemory = NULL;
         }

@@ -2,20 +2,24 @@
 
 This will be a short chapter where we will introduce the VMA library which will help us with Vulkan memory allocation.
 
-You can find the complete source code for this chapter [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-10).
+You can find the complete source code for this chapter
+[here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-10).
 
 ## Vulkan Memory Allocator (VMA)
 
-[Vulkan Memory Allocator (VMA)](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator) is a library that will help us to allocate memory in Vulkan in an easier en more efficient way. The advantages that this library provides, as stated in the Github page, are:
+[Vulkan Memory Allocator (VMA)](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator) is a library that will help us to
+allocate memory in Vulkan in an easier and more efficient way. The advantages that this library provides, as stated on the GitHub page, are:
 
 - Reduction of boilerplate code.
 - Separation of elements that should be managed together (memory and buffers).
 - Memory type selection is complex and needs to be adapted to different GPUs.
-- Allocation if large chunks of memory is much more efficient than allocating small chunks individually.
+- Allocation of large chunks of memory is much more efficient than allocating small chunks individually.
 
-IMHO, the biggest advantages are the last ones. VMA helps you in selecting the most appropriate type of memory and hides the complexity of managing large buffers to accommodate individual allocations while preventing fragmentation. In addition to that, VMA does not prevent you to still managing allocation in the pure Vulkan way in case you need it.
+IMHO, the biggest advantages are the last ones. VMA helps you in selecting the most appropriate type of memory and hides the complexity of
+managing large buffers to accommodate individual allocations while preventing fragmentation. In addition to that, VMA does not prevent you
+from still managing allocations in the pure Vulkan way in case you need it.
 
-In order to use VMA library the following dependencies need to be added to the `pom.xml` file:
+In order to use the VMA library, the following dependencies need to be added to the `pom.xml` file:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -86,10 +90,14 @@ public class MemAlloc {
 }
 ```
 
-The constructor instantiates a VMA allocator by setting up a `VmaAllocatorCreateInfo` structure. In this structure we setup the device and physical device handles and a `VmaVulkanFunctions` structure which provides the Vulkan functions references that this library will use. The `VmaAllocatorCreateInfo` structure also defines a `flags` attribute to configure the behavior of the allocator. In our case, we will just use default values. The `MemAlloc` class also defines the classical methods to free the resources, to get the device used to instate the allocator and the handle to the VMA allocator itself. It is very important to properly set the `vulkanApiVersion` to `VK_API_VERSION_1_3`. If you
-forget to use this, since we are using Vulkan 1.3, you will find strange issues when allocating buffers.
+The constructor instantiates a VMA allocator by setting up a `VmaAllocatorCreateInfo` structure. In this structure we set up the device and
+physical device handles and a `VmaVulkanFunctions` structure which provides references to the Vulkan functions that this library will use.
+The `VmaAllocatorCreateInfo` structure also defines a `flags` attribute to configure the behavior of the allocator. In our case, we will
+just use default values. The `MemAlloc` class also defines the standard methods to free the resources and to get the handle to the VMA
+allocator itself. It is very important to properly set the `vulkanApiVersion` to `VK_API_VERSION_1_3`. If you forget to use this, since we
+are using Vulkan 1.3, you will find strange issues when allocating buffers.
 
-We will create an instance of the `MemAlloc` in the `VkCtx` class:
+We will create an instance of `MemAlloc` in the `VkCtx` class:
 
 ```java
 public class VkCtx {
@@ -126,7 +134,9 @@ public class VkBuffer {
 }
 ```
 
-The `allocation` attribute is a handle to the allocated memory, which will be used later on to refer to that block and to perform the map and unmap operations. This removes the need to get track of the allocated size and the memory handle. Let's review the changes in the constructor:
+The `allocation` attribute is a handle to the allocated memory, which will be used later on to refer to that block and to perform the map
+and unmap operations. This removes the need to keep track of the allocated size and the memory handle. Let's review the changes in the
+constructor:
 
 ```java
 public class VkBuffer {
@@ -160,14 +170,18 @@ public class VkBuffer {
 ```
 
 The constructor has split the old parameter `usage` flag into two: `bufferUsage` to control the buffer usage characteristics and `vmaUsage`
-to tune the memory usage. Buffer creation information is almost identical with the exception of the utilization of the `bufferUsage` parameter.
-To allocate the buffer memory using the VMA library we need to create a  `VmaAllocationCreateInfo` structure which is defined by the following attributes:
+to tune the memory usage. Buffer creation information is almost identical with the exception of the utilization of the `bufferUsage`
+parameter. To allocate the buffer memory using the VMA library we need to create a `VmaAllocationCreateInfo` structure which is defined by
+the following attributes:
 
-- `requiredFlags`: This will control the memory requirements (For example if we are using the `VK_MEMORY_PROPERTY_HOST_COHERENT_BIT` flag). It can have a value equal to `0` if this is specified in other way.
-- `usage`: This will instruct the intended usage for this buffer. For example if it should be accessed only by the GPU (`VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE`) or the CPU (`VMA_MEMORY_USAGE_AUTO_PREFER_HOST`). Regarding this attribute, the recommended approach
+- `requiredFlags`: This will control the memory requirements (for example, if we are using the `VK_MEMORY_PROPERTY_HOST_COHERENT_BIT` flag).
+It can have a value equal to `0` if no specific memory properties are required.
+- `usage`: This will instruct the intended usage for this buffer. For example, if it should be accessed only by the GPU
+(`VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE`) or the CPU (`VMA_MEMORY_USAGE_AUTO_PREFER_HOST`). Regarding this attribute, the recommended approach
 is to set it always to `VMA_MEMORY_USAGE_AUTO` and let VMA manage it for us.
 
-After that, we call the `vmaCreateBuffer` function which creates the Vulkan buffer, allocates the memory for it and binds the buffer to the allocated memory. The rest of the method of the `VkBuffer` class that need also to be modified are shown below:
+After that, we call the `vmaCreateBuffer` function which creates the Vulkan buffer, allocates the memory for it and binds the buffer to the
+allocated memory. The rest of the methods of the `VkBuffer` class that also need to be modified are shown below:
 
 ```java
 public class VkBuffer {
@@ -179,7 +193,8 @@ public class VkBuffer {
     }
 
     public void flush(VkCtx vkCtx) {
-        vmaFlushAllocation(vkCtx.getMemAlloc().getVmaAlloc(), allocation, 0, VK_WHOLE_SIZE);
+        vkCheck(vmaFlushAllocation(vkCtx.getMemAlloc().getVmaAlloc(), allocation, 0, VK_WHOLE_SIZE),
+                "Failed to flush buffer");
     }
     ...
     public long map(VkCtx vkCtx) {
@@ -192,17 +207,23 @@ public class VkBuffer {
 
     public void unMap(VkCtx vkCtx) {
         if (mappedMemory != NULL) {
+            flush(vkCtx);
             vmaUnmapMemory(vkCtx.getMemAlloc().getVmaAlloc(), allocation);
             mappedMemory = NULL;
         }
     }
+
 }
 ```
 
-We need to modify the way the buffer resources are freed. Since the buffer and the associated memory are created in a single call, we can now free them by just calling the `vmaDestroyBuffer` function. Map and unmap operations also need to call VMA functions, `vmaMapMemory` for mapping the memory and `vmaUnmapMemory` for un-mapping. We have added a new method to flush the contents of CPU mapped buffers if we do not want to
-use the coherent flag to do it automatically for us.
+We need to modify the way the buffer resources are freed. Since the buffer and the associated memory are created in a single call, we can
+now free them by just calling the `vmaDestroyBuffer` function. Map and unmap operations also need to call VMA functions, `vmaMapMemory` for
+mapping the memory and `vmaUnmapMemory` for unmapping. The allocator may give us host-visible memory that is not coherent, so after writing
+we must `flush` the range to make the writes visible to the GPU. The `unMap` methods does it for us. On coherent memory the call does
+nothing, so it is safe to always call it.
 
-The next class to be modified is the `Texture` one. This class creates a buffer to store the texture image contents. Since the `VkBuffer` class constructor has been modified, we need to update the `createStgBuffer` to correctly specify the usage flags.
+The next class to be modified is the `Texture` one. This class creates a buffer to store the texture image contents. Since the `VkBuffer`
+class constructor has been modified, we need to update the `createStgBuffer` method to correctly specify the usage flags.
 
 ```java
 public class Texture {
@@ -217,10 +238,10 @@ public class Texture {
 }
 ```
 
-In this case, since it is a buffer that needs to be accessed by both CPU and GPU, we use `VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT`
-flag. 
+In this case, since it is a buffer that needs to be accessed by both CPU and GPU, we use the `VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT`
+flag.
 
-The class `ModelsCache` class needs also to be updated with small changes due to the changes in the `VkBuffer` constructor:
+The `ModelsCache` class also needs to be updated with small changes due to the changes in the `VkBuffer` constructor:
 
 ```java
 public class ModelsCache {
@@ -252,7 +273,7 @@ public class ModelsCache {
 }
 ```
 
-We need to update also the `MaterialsCache` class due to the changes in the `VkBuffer` constructor:
+We also need to update the `MaterialsCache` class due to the changes in the `VkBuffer` constructor:
 
 ```java
 public class MaterialsCache {
@@ -274,7 +295,7 @@ public class MaterialsCache {
 
 In this case we also use the same flags.
 
-We need to update also the `VkUtils`class which have two utility methods to use CPU-GPU accessible buffers:
+We also need to update the `VkUtils` class, which has two utility methods to create CPU-GPU accessible buffers:
 
 ```java
 public class VkUtils {
@@ -308,8 +329,8 @@ public class VkUtils {
 }
 ```
 
-The `Image` class needs to be also highly modified, since the allocation mechanisms for images and the associated buffers change a lot
-when using VMA.
+The `Image` class also needs to be heavily modified, since the allocation mechanisms for images and the associated memory allocations change
+a lot when using VMA.
 
 ```java
 public class Image {
@@ -319,9 +340,10 @@ public class Image {
     private final int mipLevels;
     private final long vkImage;
     ...
+}
 ```
 
-First, we no longer will need keep track of the allocated memory but we will need to keep an allocation handle, as in the case of the
+First, we will no longer need to keep track of the allocated memory, but we will need to keep an allocation handle, as in the case of the
 `VkBuffer` class. The constructor now looks like this:
 
 ```java
@@ -370,7 +392,7 @@ public class Image {
 We now use a `VmaAllocationCreateInfo` structure with `VMA_MEMORY_USAGE_AUTO` usage value and the memory usage flags. The `vmaCreateImage`
 function will take care of allocating and binding the memory.
 
-We need to update also the `cleanup` method to use `vmaDestroyImage`:
+We also need to update the `cleanup` method to use `vmaDestroyImage`:
 
 ```java
 public class Image {
@@ -406,8 +428,8 @@ public class Image {
 }
 ```
 
-Finally, we update the `Attachment` class. In this case we use `VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT` class which is specially
-recommended for large allocations such as full screen images.
+Finally, we update the `Attachment` class. In this case we use the `VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT` flag, which is especially
+recommended for large allocations such as full-screen images.
 
 ```java
 public class Attachment {
