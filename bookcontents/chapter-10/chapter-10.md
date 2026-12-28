@@ -14,10 +14,12 @@ allocate memory in Vulkan in an easier and more efficient way. The advantages th
 - Separation of elements that should be managed together (memory and buffers).
 - Memory type selection is complex and needs to be adapted to different GPUs.
 - Allocation of large chunks of memory is much more efficient than allocating small chunks individually.
+- Drivers also limit the number of separate allocations (`maxMemoryAllocationCount`, often 4096), so allocating one memory block per
+buffer, as we did before, does not scale.
 
-IMHO, the biggest advantages are the last ones. VMA helps you in selecting the most appropriate type of memory and hides the complexity of
-managing large buffers to accommodate individual allocations while preventing fragmentation. In addition to that, VMA does not prevent you
-from still managing allocations in the pure Vulkan way in case you need it.
+In my opinion, the biggest advantages are the last ones. VMA helps you in selecting the most appropriate type of memory and hides the
+complexity of managing large buffers to accommodate individual allocations while preventing fragmentation. In addition to that, VMA does not
+prevent you from still managing allocations in the pure Vulkan way in case you need it.
 
 In order to use the VMA library, the following dependencies need to be added to the `pom.xml` file:
 
@@ -97,6 +99,10 @@ just use default values. The `MemAlloc` class also defines the standard methods 
 allocator itself. It is very important to properly set the `vulkanApiVersion` to `VK_API_VERSION_1_3`. If you forget to use this, since we
 are using Vulkan 1.3, you will find strange issues when allocating buffers.
 
+The classes that use VMA (`VkBuffer`, `Image`, `Texture`, `ModelsCache`, `MaterialsCache`, `VkUtils` and `Attachment`) need
+`import static org.lwjgl.util.vma.Vma.*;` for the functions and constants, and `import org.lwjgl.util.vma.*;` in those that use structures
+such as `VmaAllocationCreateInfo`.
+
 We will create an instance of `MemAlloc` in the `VkCtx` class:
 
 ```java
@@ -130,6 +136,8 @@ public class VkBuffer {
     private final long buffer;
     private final PointerBuffer pb;
     private final long requestedSize;
+    ...
+    private long mappedMemory;
     ...
 }
 ```
@@ -169,16 +177,21 @@ public class VkBuffer {
 }
 ```
 
-The constructor has split the old parameter `usage` flag into two: `bufferUsage` to control the buffer usage characteristics and `vmaUsage`
-to tune the memory usage. Buffer creation information is almost identical with the exception of the utilization of the `bufferUsage`
-parameter. To allocate the buffer memory using the VMA library we need to create a `VmaAllocationCreateInfo` structure which is defined by
-the following attributes:
+The constructor now receives four parameters instead of the old `usage` and `reqMask`: bufferUsage controls the usage of the buffer
+(as usage did before), `vmaUsage` and `vmaFlags` tell VMA how the memory will be used, and `reqFlags` states the memory properties that are
+required. The buffer creation information is the same as before, apart from using `bufferUsage`. To allocate the buffer memory using the VMA
+library we need to create a `VmaAllocationCreateInfo` structure which is defined by the following attributes:
 
-- `requiredFlags`: This will control the memory requirements (for example, if we are using the `VK_MEMORY_PROPERTY_HOST_COHERENT_BIT` flag).
-It can have a value equal to `0` if no specific memory properties are required.
-- `usage`: This will instruct the intended usage for this buffer. For example, if it should be accessed only by the GPU
-(`VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE`) or the CPU (`VMA_MEMORY_USAGE_AUTO_PREFER_HOST`). Regarding this attribute, the recommended approach
-is to set it always to `VMA_MEMORY_USAGE_AUTO` and let VMA manage it for us.
+- `requiredFlags`: This will control the memory requirements that the selected memory type must fulfill (for example, 
+`VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT` for buffers that the CPU writes to). It is 0 if no specific memory properties are required, as in the
+buffers that only the GPU uses.
+- `usage`: This states the intended usage of the memory. For example, `VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE` or
+`VMA_MEMORY_USAGE_AUTO_PREFER_HOST` express a preference for GPU or CPU memory. The recommended approach is to always use
+`VMA_MEMORY_USAGE_AUTO` and let VMA choose the memory type from the buffer usage and the flags, which is what we do in all the classes of
+this chapter.
+- `flags`: Allocation flags. `VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT` tells VMA that the CPU will write to the memory
+sequentially (for example with a copy) and will not read from it, so VMA chooses host-visible memory.
+`VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT` asks for a dedicated memory block.
 
 After that, we call the `vmaCreateBuffer` function which creates the Vulkan buffer, allocates the memory for it and binds the buffer to the
 allocated memory. The rest of the methods of the `VkBuffer` class that also need to be modified are shown below:
@@ -212,7 +225,6 @@ public class VkBuffer {
             mappedMemory = NULL;
         }
     }
-
 }
 ```
 
@@ -223,7 +235,7 @@ we must `flush` the range to make the CPU writes visible to the GPU. The unMap m
 nothing, so it is safe to always call it.
 
 The next class to be modified is the `Texture` one. This class creates a buffer to store the texture image contents. Since the `VkBuffer`
-class constructor has been modified, we need to update the `createStgBuffer` method to correctly specify the usage flags.
+class constructor has been modified, we need to update the `createStgBuffer` method to pass the new arguments.
 
 ```java
 public class Texture {
@@ -238,8 +250,9 @@ public class Texture {
 }
 ```
 
-In this case, since it is a buffer that needs to be accessed by both CPU and GPU, we use the `VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT`
-flag.
+In this case, since the CPU writes the contents of the buffer sequentially and never reads them back, we use the
+`VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT` flag together with `VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT`, so VMA selects memory
+that the CPU can map.
 
 The `ModelsCache` class also needs to be updated with small changes due to the changes in the `VkBuffer` constructor:
 
@@ -373,7 +386,7 @@ public class Image {
 
             var allocCreateInfo = VmaAllocationCreateInfo.calloc(stack)
                     .usage(VMA_MEMORY_USAGE_AUTO)
-                    .flags(imageData.memUsage)
+                    .flags(imageData.memFlags)
                     .priority(1.0f);
 
 
@@ -389,8 +402,8 @@ public class Image {
 }
 ```
 
-We now use a `VmaAllocationCreateInfo` structure with `VMA_MEMORY_USAGE_AUTO` usage value and the memory usage flags. The `vmaCreateImage`
-function will take care of allocating and binding the memory.
+We now use a `VmaAllocationCreateInfo` structure with `VMA_MEMORY_USAGE_AUTO` as usage and the allocation flags received in ImageData. The
+`vmaCreateImage` function takes care of creating the image, allocating the memory and binding it.
 
 We also need to update the `cleanup` method to use `vmaDestroyImage`:
 
@@ -404,6 +417,8 @@ public class Image {
 }
 ```
 
+With VMA selecting the memory type, the `VkUtils.memoryTypeFromProperties` method is no longer used, so you can remove it.
+
 Also we need to include an additional attribute in the `ImageData` inner class to store allocation flags:
 
 ```java
@@ -411,15 +426,15 @@ public class Image {
     ...
     public static class ImageData {
         ...
-        private int memUsage;
+        private int memFlags;
         ...
         public ImageData() {
             ...
-            memUsage = 0;
+            memFlags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
         }
         ...
-        public ImageData memUsage(int memUsage) {
-            this.memUsage = memUsage;
+        public ImageData memFlags(int memFlags) {
+            this.memFlags = memFlags;
             return this;
         }
         ...
@@ -438,7 +453,7 @@ public class Attachment {
         var imageData = new Image.ImageData().width(width).height(height).
                 usage(usage | VK_IMAGE_USAGE_SAMPLED_BIT).
                 format(format)
-                .memUsage(VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT);
+                .memFlags(VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT);
         ...
     }
     ...

@@ -130,22 +130,6 @@ public class VkUtils {
         }
     }
 
-    public static int memoryTypeFromProperties(VkCtx vkCtx, int typeBits, int reqsMask) {
-        int result = -1;
-        VkMemoryType.Buffer memoryTypes = vkCtx.getPhysDevice().getVkMemoryProperties().memoryTypes();
-        for (int i = 0; i < VK_MAX_MEMORY_TYPES; i++) {
-            if ((typeBits & 1) == 1 && (memoryTypes.get(i).propertyFlags() & reqsMask) == reqsMask) {
-                result = i;
-                break;
-            }
-            typeBits >>= 1;
-        }
-        if (result < 0) {
-            throw new RuntimeException("Failed to find memoryType");
-        }
-        return result;
-    }
-
     public static void vkCheck(int err, String errMsg) {
         if (err != VK_SUCCESS) {
             String errCode = switch (err) {

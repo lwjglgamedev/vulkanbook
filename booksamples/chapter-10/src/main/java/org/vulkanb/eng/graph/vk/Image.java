@@ -42,7 +42,7 @@ public class Image {
 
             var allocCreateInfo = VmaAllocationCreateInfo.calloc(stack)
                     .usage(VMA_MEMORY_USAGE_AUTO)
-                    .flags(imageData.memUsage)
+                    .flags(imageData.memFlags)
                     .priority(1.0f);
 
 
@@ -75,7 +75,7 @@ public class Image {
         private int arrayLayers;
         private int format;
         private int height;
-        private int memUsage;
+        private int memFlags;
         private int mipLevels;
         private int sampleCount;
         private int usage;
@@ -86,7 +86,7 @@ public class Image {
             mipLevels = 1;
             sampleCount = 1;
             arrayLayers = 1;
-            memUsage = 0;
+            memFlags = VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT;
         }
 
         public ImageData arrayLayers(int arrayLayers) {
@@ -104,8 +104,8 @@ public class Image {
             return this;
         }
 
-        public ImageData memUsage(int memUsage) {
-            this.memUsage = memUsage;
+        public ImageData memFlags(int memFlags) {
+            this.memFlags = memFlags;
             return this;
         }
 

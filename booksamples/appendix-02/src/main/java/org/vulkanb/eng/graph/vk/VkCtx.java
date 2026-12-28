@@ -27,11 +27,11 @@ public class VkCtx {
     }
 
     public void cleanup() {
-        memAlloc.cleanUp();
         descAllocator.cleanup(device);
         pipelineCache.cleanup(device);
         swapChain.cleanup(device);
         surface.cleanup(instance);
+        memAlloc.cleanUp();
         device.cleanup();
         physDevice.cleanup();
         instance.cleanup();
