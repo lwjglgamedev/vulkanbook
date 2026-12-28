@@ -4,6 +4,7 @@ import org.lwjgl.system.*;
 import org.lwjgl.util.shaderc.Shaderc;
 import org.lwjgl.vulkan.*;
 import org.vulkanb.eng.*;
+import org.vulkanb.eng.graph.TextureCache;
 import org.vulkanb.eng.graph.scn.MrtAttachments;
 import org.vulkanb.eng.graph.shadow.*;
 import org.vulkanb.eng.graph.vk.*;

@@ -48,52 +48,36 @@ public class DescAllocator {
         return addDescSets(device, id, 1, descSetLayout)[0];
     }
 
-    public synchronized DescSet[] addDescSets(Device device, String id, int count, DescSetLayout descSetLayout) {
-        // Check if we have room for the sets in any descriptor pool
-        DescPoolInfo targetPool = null;
-        int poolPos = 0;
-        for (DescPoolInfo descPoolInfo : descPoolList) {
-            targetPool = descPoolInfo;
-            for (DescSetLayout.LayoutInfo layoutInfo : descSetLayout.getLayoutInfos()) {
-                int descType = layoutInfo.descType();
-                Integer available = descPoolInfo.descCount.get(descType);
-                if (available == null) {
-                    throw new RuntimeException("Unknown type [" + descType + "]");
-                }
-                Integer maxTotal = descLimits.get(descType);
-                if (count > maxTotal) {
-                    throw new RuntimeException("Cannot create more than [" + maxTotal + "] for descriptor type [" + descType + "]");
-                }
-                if (available < count) {
-                    targetPool = null;
-                    break;
-                }
-            }
-            if (targetPool != null) {
+    public synchronized DescSet[] addDescSets(Device device, String id, int count, DescSetLayout layout) {
+        if (descSetInfoMap.containsKey(id)) {
+            throw new IllegalArgumentException("Descriptor set [" + id + "] already exists");
+        }
+        Map<Integer, Integer> needed = requiredDescs(layout, count);
+        needed.forEach((type, num) -> {
+            Integer max = descLimits.get(type);
+            if (max == null) throw new RuntimeException("Unknown type [" + type + "]");
+            if (num > max) throw new RuntimeException("Cannot create more than [" + max + "] for descriptor type [" + type + "]");
+        });
+
+        int poolPos = -1;
+        for (int p = 0; p < descPoolList.size(); p++) {
+            if (hasRoom(descPoolList.get(p), needed)) {
+                poolPos = p;
                 break;
             }
-            poolPos++;
         }
-
-        if (targetPool == null) {
-            targetPool = createDescPoolInfo(device, descLimits);
-            descPoolList.add(targetPool);
-            poolPos++;
+        if (poolPos < 0) {
+            descPoolList.add(createDescPoolInfo(device, descLimits));
+            poolPos = descPoolList.size() - 1;
         }
+        DescPoolInfo targetPool = descPoolList.get(poolPos);
 
         var result = new DescSet[count];
         for (int i = 0; i < count; i++) {
-            DescSet descSet = new DescSet(device, targetPool.descPool(), descSetLayout);
-            result[i] = descSet;
+            result[i] = new DescSet(device, targetPool.descPool(), layout);
         }
-        descSetInfoMap.put(id, new DescSetInfo(result, poolPos));
-
-        // Update consumed descriptors
-        for (DescSetLayout.LayoutInfo layoutInfo : descSetLayout.getLayoutInfos()) {
-            int descType = layoutInfo.descType();
-            targetPool.descCount.put(descType, targetPool.descCount.get(descType) - count);
-        }
-
+        needed.forEach((type, num) -> targetPool.descCount().merge(type, -num, Integer::sum));
+        descSetInfoMap.put(id, new DescSetInfo(result, poolPos, needed));
         return result;
     }
 
@@ -112,6 +96,10 @@ public class DescAllocator {
         DescPoolInfo pool = descPoolList.get(info.poolPos());
         Arrays.stream(info.descSets()).forEach(d -> pool.descPool().freeDescriptorSet(device, d.getVkDescriptorSet()));
         info.consumed().forEach((type, num) -> pool.descCount().merge(type, num, Integer::sum));
+    }
+
+    public synchronized DescSet getDescSet(String id) {
+        return getDescSet(id, 0);
     }
 
     public synchronized DescSet getDescSet(String id, int pos) {

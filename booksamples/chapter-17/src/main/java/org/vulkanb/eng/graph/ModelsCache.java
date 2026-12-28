@@ -104,7 +104,7 @@ public class ModelsCache {
                 VMA_MEMORY_USAGE_AUTO, 0, 0);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, meshData.vtxSize() / VkUtils.FLOAT_SIZE);
+        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
 
         int rows = weights.length / 4;
         for (int row = 0; row < rows; row++) {
