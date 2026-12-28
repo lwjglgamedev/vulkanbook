@@ -58,6 +58,19 @@ public class TextureCache {
         return new ArrayList<>(textureMap.values());
     }
 
+    public List<ImageView> getImageViews() {
+        List<ImageView> result = new ArrayList<>();
+        textureMap.values().forEach(t -> result.add(t.getImageView()));
+        Texture defaultTexture = textureMap.get(DEFAULT_TEXTURE_ID);
+        if (defaultTexture != null) {
+            ImageView defaultImageView = defaultTexture.getImageView();
+            while (result.size() < MAX_TEXTURES) {
+                result.add(defaultImageView);
+            }
+        }
+        return result;
+    }
+
     public int getPosition(String id) {
         int result = -1;
         if (id != null) {

@@ -239,12 +239,12 @@ public class ModelGenerator {
                     // Embedded texture
                     var aiTexture = AITexture.create(aiScene.mTextures().get(embeddedTextureIdx));
                     String baseFileName = aiTexture.mFilename().dataString() + ".png";
-                    texturePath = baseDir + File.separator + baseFileName;
+                    texturePath = baseDir + "/" + baseFileName;
                     Logger.info("Dumping texture file to [{}]", texturePath);
                     var channel = FileChannel.open(Path.of(texturePath), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
                     channel.write(aiTexture.pcDataCompressed());
                 } else {
-                    texturePath = baseDir + File.separator + new File(texturePath).getName();
+                    texturePath = baseDir + "/" + new File(texturePath).getName();
                 }
             }
         }
@@ -617,7 +617,7 @@ The `Texture` class constructor is defined like this:
 package org.vulkanb.eng.graph.vk;
 
 import org.lwjgl.system.*;
-import org.lwjgl.vulkan.*;
+import org.lwjgl.vulkan.VkBufferImageCopy;
 
 import java.nio.ByteBuffer;
 
@@ -668,7 +668,7 @@ At the end of the constructor we create an `ImageView` associated with the image
 The `createStgBuffer` method is defined like this:
 
 ```java
-  public class Texture {
+public class Texture {
     ...
     private void createStgBuffer(VkCtx vkCtx, ByteBuffer data) {
         int size = data.remaining();
@@ -680,8 +680,9 @@ The `createStgBuffer` method is defined like this:
         data.flip();
 
         stgBuffer.unMap(vkCtx);
-    }    ...
-  }
+    }
+    ...
+}
 ```
 
 We just create a new `VkBuffer` instance which will accommodate the `data` instance. The buffer will be used to transfer the image
@@ -881,7 +882,7 @@ public class TextureCache {
 ```
 
 We will also add the usual `cleanup` method to free the images, a method to get the position of a texture using its
-identifier, and a method to get the list itself.
+identifier, a method to get the list itself, and a method to get the list of image views padded to `MAX_TEXTURES`.
 
 ```java
 public class TextureCache {
@@ -893,6 +894,19 @@ public class TextureCache {
 
     public List<Texture> getAsList() {
         return new ArrayList<>(textureMap.values());
+    }
+
+    public List<ImageView> getImageViews() {
+        List<ImageView> result = new ArrayList<>();
+        textureMap.values().forEach(t -> result.add(t.getImageView()));
+        Texture defaultTexture = textureMap.get(DEFAULT_TEXTURE_ID);
+        if (defaultTexture != null) {
+            ImageView defaultImageView = defaultTexture.getImageView();
+            while (result.size() < MAX_TEXTURES) {
+                result.add(defaultImageView);
+            }
+        }
+        return result;
     }
 
     public int getPosition(String id) {
@@ -937,12 +951,12 @@ public class TextureCache {
 ```
 
 We first check if we have reached the maximum number of textures. If not, we load one default texture (its path comes from the
-`defaultTexturePath` property) and store it in the cache. The reason is that we will use an array of textures in the shaders. The size of
-that array is fixed upfront and every element must reference a valid image, so we cannot leave slots empty. The `getImageViews` method
-returns the views of all the textures and repeats the view of the default texture until it reaches `MAX_TEXTURES`. After that we create a
-command buffer, iterate over the textures calling recordTextureTransition, submit the work and wait for it to complete. Since the
-descriptors for the textures are indexed by position, we need to keep track of the position of each texture, which is why we use the
-`IndexedLinkedHashMap` class.
+`defaultTexturePath` property) and store it in the cache. After that we create a command buffer, iterate over the textures calling
+`recordTextureTransition`, submit the work and wait for it to complete. The reason for loading a default texture is that we will use an
+array of textures in the shaders whose size is fixed upfront: every element must reference a valid image, so we cannot leave slots empty.
+The `getImageViews` method returns the views of all the textures and repeats the view of the default texture until it reaches
+`MAX_TEXTURES` when the descriptors are created later. Since the descriptors for the textures are indexed by position, we need to keep
+track of the position of each texture, which is why we use the `IndexedLinkedHashMap` class.
 
 ```java
 package org.vulkanb.eng.graph;
@@ -2305,7 +2319,8 @@ public class ScnRender {
 
 We will add a new method named `loadMaterials`. This method will create a descriptor set for the storage buffer that contains material
 data, and associate it with the buffer we created in the `MaterialsCache` class. We will also create the array-of-samplers descriptor set
-with the textures loaded in the `TextureCache` class. This method will need to be invoked during initialization so descriptor sets are ready
+with the image views returned by `TextureCache.getImageViews()` (padded to `MAX_TEXTURES` with the default texture view). This method will
+need to be invoked during initialization so descriptor sets are ready
 during the render process.
 
 ```java
@@ -2319,7 +2334,7 @@ public class ScnRender {
         var buffer = materialsCache.getMaterialsBuffer();
         descSet.setBuffer(device, buffer, buffer.getRequestedSize(), layoutInfo.binding(), layoutInfo.descType());
 
-        List<ImageView> imageViews = textureCache.getAsList().stream().map(Texture::getImageView).toList();
+        List<ImageView> imageViews = textureCache.getImageViews();
         descSet = vkCtx.getDescAllocator().addDescSet(device, DESC_ID_TEXT, descLayoutTexture);
         descSet.setImagesArr(device, imageViews, textureSampler, 0);
     }
@@ -2413,7 +2428,7 @@ public class Render {
     ...
     private final MaterialsCache materialsCache;
     ...
-    private TextureCache textureCache;
+    private final TextureCache textureCache;
     ...
     public Render(EngCtx engCtx) {
         ...

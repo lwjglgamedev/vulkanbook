@@ -209,7 +209,7 @@ public class ScnRender {
         var buffer = materialsCache.getMaterialsBuffer();
         descSet.setBuffer(device, buffer, buffer.getRequestedSize(), layoutInfo.binding(), layoutInfo.descType());
 
-        List<ImageView> imageViews = textureCache.getAsList().stream().map(Texture::getImageView).toList();
+        List<ImageView> imageViews = textureCache.getImageViews();
         descSet = vkCtx.getDescAllocator().addDescSet(device, DESC_ID_TEXT, descLayoutTexture);
         descSet.setImagesArr(device, imageViews, textureSampler, 0);
     }
