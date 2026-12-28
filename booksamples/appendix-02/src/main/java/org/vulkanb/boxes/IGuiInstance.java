@@ -14,7 +14,7 @@ public interface IGuiInstance {
         imGuiIO.addMouseButtonEvent(0, mouseInput.isLeftButtonPressed());
         imGuiIO.addMouseButtonEvent(1, mouseInput.isRightButtonPressed());
 
-        return imGuiIO.getWantCaptureKeyboard();
+        return imGuiIO.getWantCaptureKeyboard() || imGuiIO.getWantCaptureMouse();
     }
 
     void processGui(EngCtx engCtx, FontsManager fontsManager);

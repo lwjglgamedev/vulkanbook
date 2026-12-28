@@ -45,7 +45,6 @@ public class Main implements IGameLogic {
         if (defaultGui) {
             ImGui.newFrame();
             ImGui.showDemoWindow();
-            ImGui.endFrame();
             ImGui.render();
         } else {
             ImGui.newFrame();
@@ -54,11 +53,10 @@ public class Main implements IGameLogic {
             ImGui.begin("Test Window");
             ImGui.image(guiTexture.id(), new ImVec2(300, 300));
             ImGui.end();
-            ImGui.endFrame();
             ImGui.render();
         }
 
-        return imGuiIO.getWantCaptureKeyboard();
+        return imGuiIO.getWantCaptureKeyboard() || imGuiIO.getWantCaptureMouse();
     }
 
     @Override
