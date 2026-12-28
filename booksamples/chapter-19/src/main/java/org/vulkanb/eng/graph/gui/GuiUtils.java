@@ -137,15 +137,23 @@ public class GuiUtils {
     public static class KeyCallback implements GLFWKeyCallback {
         @Override
         public void invoke(long windowHandle, int key, int scancode, int action, int mods) {
-            ImGuiIO io = ImGui.getIO();
-            if (!io.getWantCaptureKeyboard()) {
+            if (action != GLFW_PRESS && action != GLFW_RELEASE) {
                 return;
             }
-            if (action == GLFW_PRESS) {
-                io.addKeyEvent(getImKey(key), true);
-            } else if (action == GLFW_RELEASE) {
-                io.addKeyEvent(getImKey(key), false);
-            }
+            ImGuiIO io = ImGui.getIO();
+            io.addKeyEvent(ImGuiKey.ImGuiMod_Ctrl,
+                    isDown(windowHandle, GLFW_KEY_LEFT_CONTROL, GLFW_KEY_RIGHT_CONTROL));
+            io.addKeyEvent(ImGuiKey.ImGuiMod_Shift,
+                    isDown(windowHandle, GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT));
+            io.addKeyEvent(ImGuiKey.ImGuiMod_Alt,
+                    isDown(windowHandle, GLFW_KEY_LEFT_ALT, GLFW_KEY_RIGHT_ALT));
+            io.addKeyEvent(ImGuiKey.ImGuiMod_Super,
+                    isDown(windowHandle, GLFW_KEY_LEFT_SUPER, GLFW_KEY_RIGHT_SUPER));
+            io.addKeyEvent(getImKey(key), action == GLFW_PRESS);
+        }
+
+        private static boolean isDown(long window, int left, int right) {
+            return glfwGetKey(window, left) == GLFW_PRESS || glfwGetKey(window, right) == GLFW_PRESS;
         }
     }
 }

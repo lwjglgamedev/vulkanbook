@@ -8,7 +8,7 @@ chapter is not to explain ImGui deeply, but to show how it can be integrated wit
 
 You can find the complete source code for this chapter [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-12).
 
-## Imgui-java dependencies
+## ImGui-java dependencies
 
 The first step is to add the [imgui-java](https://github.com/SpaiR/imgui-java) dependencies in the project's `pom.xml` file (The
 `imgui-java.version` property is defined in the root project `pom.xml` file):
@@ -310,7 +310,7 @@ as the parameter of the `setIniFilename` to deactivate it. After that, we set th
 texture that will be used to render fonts in a `Texture` instance which will also need to be transitioned to the adequate final layout.
 
 We will add a new method named `loadTextures` which will be used to load textures that we need to use in the GUI (in addition to the one
-used for text rendering). Imgui can associate opaque handles (`long`) to widgets that can display images which refer to a unique identifier
+used for text rendering). ImGui can associate opaque handles (`long`) to widgets that can display images which refer to a unique identifier
 associated to a texture. In our case, we will use those handles to store an identifier which later on we can associate to a descriptor set
 that we will bind while rendering. The `loadTextures` method is defined like this:
 
@@ -475,21 +475,20 @@ The first thing that we do is to update the buffers that we will use to store ve
 in flight. We will use just a single buffer (one for vertices and one for indices) when rendering the GUI elements (we will see later on how
 this is done). One important thing is that we have not initialized those buffers in the constructor, so they can be null. In fact, as long
 as there is no GUI information to be rendered they will stay in that state. Therefore, if they are null, there is nothing to be done, so we
-just return. We then just do the usual steps: begin the render, bind the pipeline, set the viewport and bind the vertex and indices buffers.
-Then, we set push constants to pass a scaling factor (composed by two floats). ImGui will use a coordinate system which sets `(0, 0)` at
-the top left corner of the screen and `(width, height)` as the bottom right corner, being `width` and `height` the values set in the
-`ImGuiIO` `setDisplaySize` method call. We need to transform from that coordinate system to one in the range of `[-1, 1]` for the x and y
-axes, which will be done in the vertex shader with the help of that scaling factor. After that, we iterate over the ImGui draw data, which
-will help us to set the proper offsets over the vertex and index buffers when calling `vkCmdDrawIndexed`. We also restrict the drawing
-area using the `vkCmdSetScissor` for each of the GUI elements to be rendered. For each of these elements, we will check if it has a specific
-texture or not. If the GUI element has defined a texture it will contain a value different from `0` in the opaque handle retrieved by
-`getCmdListCmdBufferTextureId`. With that information and the help of the `guiTexturesMap` we can set the proper descriptor set.
+just return. We then just do the usual steps: begin the render, bind the pipeline, set the viewport and bind the vertices and indices
+buffers. Then, we set push constants to pass a scaling factor (composed by two floats). ImGui will use a coordinate system which sets
+`(0, 0)` at the top left corner of the screen and `(width, height)` as the bottom right corner, being `width` and `height` the values set
+in the `ImGuiIO` `setDisplaySize` method call. We need to transform from that coordinate system to one in the range of `[-1, 1]` for the
+`x` and `y` axes, which will be done in the vertex shader with the help of that scaling factor. After that, we iterate over the ImGui draw
+data, which will help us to set the proper offsets over the vertex and index buffers when calling `vkCmdDrawIndexed`. We also restrict the
+drawing area using the `vkCmdSetScissor` for each of the GUI elements to be rendered. For each of these elements, we will check if it has a
+specific texture or not. If the GUI element has defined a texture it will contain a value different from `0` in the opaque handle retrieved
+by `getCmdListCmdBufferTextureId`. With that information and the help of the `guiTexturesMap` we can set the proper descriptor set.
 
 > [!WARNING]  
-> ImGui applies gamma correction on its own, so it is very important to render to a format that does not apply also gamma correction
-> automatically to avoid applying it twice. If you cannot do it, for example, because you are rendering directly to swap chain images, you
-> can use different image views for the same swap chain image and use different formats. You will probably need to enable the
-> `VK_KHR_multiview` extension in this case.
+> ImGui colors are already in sRGB space, so writing them unchanged to an sRGB attachment encodes them twice. Render to a UNORM view, or
+> convert vertex colors to linear in the shader. A UNORM view of an sRGB swap chain image requires `VK_KHR_swapchain_mutable_format` and a
+> swap chain created with the mutable format flag.
 
 Let us review now the `updateBuffers` method:
 ```java
@@ -724,15 +723,23 @@ public class GuiUtils {
     public static class KeyCallback implements GLFWKeyCallback {
         @Override
         public void invoke(long windowHandle, int key, int scancode, int action, int mods) {
-            ImGuiIO io = ImGui.getIO();
-            if (!io.getWantCaptureKeyboard()) {
+            if (action != GLFW_PRESS && action != GLFW_RELEASE) {
                 return;
             }
-            if (action == GLFW_PRESS) {
-                io.addKeyEvent(getImKey(key), true);
-            } else if (action == GLFW_RELEASE) {
-                io.addKeyEvent(getImKey(key), false);
-            }
+            ImGuiIO io = ImGui.getIO();
+            io.addKeyEvent(ImGuiKey.ImGuiMod_Ctrl,
+                    isDown(windowHandle, GLFW_KEY_LEFT_CONTROL, GLFW_KEY_RIGHT_CONTROL));
+            io.addKeyEvent(ImGuiKey.ImGuiMod_Shift,
+                    isDown(windowHandle, GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT));
+            io.addKeyEvent(ImGuiKey.ImGuiMod_Alt,
+                    isDown(windowHandle, GLFW_KEY_LEFT_ALT, GLFW_KEY_RIGHT_ALT));
+            io.addKeyEvent(ImGuiKey.ImGuiMod_Super,
+                    isDown(windowHandle, GLFW_KEY_LEFT_SUPER, GLFW_KEY_RIGHT_SUPER));
+            io.addKeyEvent(getImKey(key), action == GLFW_PRESS);
+        }
+
+        private static boolean isDown(long window, int left, int right) {
+            return glfwGetKey(window, left) == GLFW_PRESS || glfwGetKey(window, right) == GLFW_PRESS;
         }
     }
 }
@@ -851,7 +858,7 @@ public class Main implements IGameLogic {
     private boolean defaultGui = true;
     private GuiTexture guiTexture;
     ...
-    private boolean handleGui(EngCtx engCtx) {
+    private void  handleGui(EngCtx engCtx) {
         ImGuiIO imGuiIO = ImGui.getIO();
         MouseInput mouseInput = engCtx.window().getMouseInput();
         Float2 mousePos = mouseInput.getCurrentPos();
@@ -872,8 +879,6 @@ public class Main implements IGameLogic {
             ImGui.end();
             ImGui.render();
         }
-
-        return imGuiIO.getWantCaptureKeyboard() || imGuiIO.getWantCaptureMouse();
     }
 
     @Override
@@ -888,16 +893,45 @@ public class Main implements IGameLogic {
 
     @Override
     public void input(EngCtx engCtx, long diffTimeMillis) {
-        if (handleGui(engCtx)) {
-            return;
+        Scene scene = engCtx.scene();
+        Window window = engCtx.window();
+        Camera camera = scene.getCamera();
+
+        handleGui(engCtx);
+        ImGuiIO io = ImGui.getIO();
+        if (!io.getWantCaptureKeyboard()) {
+            KeyboardInput ki = window.getKeyboardInput();
+            float move = diffTimeMillis * MOVEMENT_SPEED;
+            if (ki.keyPressed(GLFW_KEY_W)) {
+                camera.moveForward(move);
+            } else if (ki.keyPressed(GLFW_KEY_S)) {
+                camera.moveBackwards(move);
+            }
+            if (ki.keyPressed(GLFW_KEY_A)) {
+                camera.moveLeft(move);
+            } else if (ki.keyPressed(GLFW_KEY_D)) {
+                camera.moveRight(move);
+            }
+            if (ki.keyPressed(GLFW_KEY_UP)) {
+                camera.moveUp(move);
+            } else if (ki.keyPressed(GLFW_KEY_DOWN)) {
+                camera.moveDown(move);
+            }
+
+            if (ki.keyPressed(GLFW_KEY_1)) {
+                defaultGui = true;
+            } else if (ki.keyPressed(GLFW_KEY_2)) {
+                defaultGui = false;
+            }
         }
-        ...
-        if (ki.keyPressed(GLFW_KEY_1)) {
-            defaultGui = true;
-        } else if (ki.keyPressed(GLFW_KEY_2)) {
-            defaultGui = false;
+        if (!io.getWantCaptureMouse()) {
+            MouseInput mi = window.getMouseInput();
+            if (mi.isRightButtonPressed()) {
+                Float2 deltaPos = mi.getDeltaPos();
+                camera.addRotation((float) Math.toRadians(-deltaPos.y() * MOUSE_SENSITIVITY),
+                        (float) Math.toRadians(-deltaPos.x() * MOUSE_SENSITIVITY));
+            }
         }
-        ...
     }
     ...
 }
@@ -905,7 +939,7 @@ public class Main implements IGameLogic {
 
 We have two possible GUI windows to show, the default ImGui demo window and a simple one which shows a texture. Therefore, we need to load
 that sample texture. In the `input` method we also check if the input has been handled by ImGui and return in this case to avoid double
-handling of user input. The final result is shown in  the next figure.
+handling of user input. The final result is shown in the next figure.
 
 <img src="rc12-screen-shot.png" title="" alt="Screen Shot" data-align="center">
 

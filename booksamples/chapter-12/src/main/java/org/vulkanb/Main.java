@@ -34,7 +34,7 @@ public class Main implements IGameLogic {
         // To be implemented
     }
 
-    private boolean handleGui(EngCtx engCtx) {
+    private void  handleGui(EngCtx engCtx) {
         ImGuiIO imGuiIO = ImGui.getIO();
         MouseInput mouseInput = engCtx.window().getMouseInput();
         Float2 mousePos = mouseInput.getCurrentPos();
@@ -55,8 +55,6 @@ public class Main implements IGameLogic {
             ImGui.end();
             ImGui.render();
         }
-
-        return imGuiIO.getWantCaptureKeyboard() || imGuiIO.getWantCaptureMouse();
     }
 
     @Override
@@ -84,43 +82,44 @@ public class Main implements IGameLogic {
 
     @Override
     public void input(EngCtx engCtx, long diffTimeMillis) {
-        if (handleGui(engCtx)) {
-            return;
-        }
-
         Scene scene = engCtx.scene();
         Window window = engCtx.window();
-
-        KeyboardInput ki = window.getKeyboardInput();
-        float move = diffTimeMillis * MOVEMENT_SPEED;
         Camera camera = scene.getCamera();
-        if (ki.keyPressed(GLFW_KEY_W)) {
-            camera.moveForward(move);
-        } else if (ki.keyPressed(GLFW_KEY_S)) {
-            camera.moveBackwards(move);
-        }
-        if (ki.keyPressed(GLFW_KEY_A)) {
-            camera.moveLeft(move);
-        } else if (ki.keyPressed(GLFW_KEY_D)) {
-            camera.moveRight(move);
-        }
-        if (ki.keyPressed(GLFW_KEY_UP)) {
-            camera.moveUp(move);
-        } else if (ki.keyPressed(GLFW_KEY_DOWN)) {
-            camera.moveDown(move);
-        }
 
-        if (ki.keyPressed(GLFW_KEY_1)) {
-            defaultGui = true;
-        } else if (ki.keyPressed(GLFW_KEY_2)) {
-            defaultGui = false;
-        }
+        handleGui(engCtx);
+        ImGuiIO io = ImGui.getIO();
+        if (!io.getWantCaptureKeyboard()) {
+            KeyboardInput ki = window.getKeyboardInput();
+            float move = diffTimeMillis * MOVEMENT_SPEED;
+            if (ki.keyPressed(GLFW_KEY_W)) {
+                camera.moveForward(move);
+            } else if (ki.keyPressed(GLFW_KEY_S)) {
+                camera.moveBackwards(move);
+            }
+            if (ki.keyPressed(GLFW_KEY_A)) {
+                camera.moveLeft(move);
+            } else if (ki.keyPressed(GLFW_KEY_D)) {
+                camera.moveRight(move);
+            }
+            if (ki.keyPressed(GLFW_KEY_UP)) {
+                camera.moveUp(move);
+            } else if (ki.keyPressed(GLFW_KEY_DOWN)) {
+                camera.moveDown(move);
+            }
 
-        MouseInput mi = window.getMouseInput();
-        if (mi.isRightButtonPressed()) {
-            Float2 deltaPos = mi.getDeltaPos();
-            camera.addRotation((float) Math.toRadians(-deltaPos.y() * MOUSE_SENSITIVITY),
-                    (float) Math.toRadians(-deltaPos.x() * MOUSE_SENSITIVITY));
+            if (ki.keyPressed(GLFW_KEY_1)) {
+                defaultGui = true;
+            } else if (ki.keyPressed(GLFW_KEY_2)) {
+                defaultGui = false;
+            }
+        }
+        if (!io.getWantCaptureMouse()) {
+            MouseInput mi = window.getMouseInput();
+            if (mi.isRightButtonPressed()) {
+                Float2 deltaPos = mi.getDeltaPos();
+                camera.addRotation((float) Math.toRadians(-deltaPos.y() * MOUSE_SENSITIVITY),
+                        (float) Math.toRadians(-deltaPos.x() * MOUSE_SENSITIVITY));
+            }
         }
     }
 
