@@ -41,7 +41,7 @@ public class PostRender {
         renderInfo = createRenderInfo(colorAttachment, colorAttachmentInfo);
 
         var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
-                VK_BORDER_COLOR_INT_OPAQUE_BLACK, TextureCache.MAX_MIP_LEVELS, true);
+                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, true);
         textureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
 
         var layoutInfo = new DescSetLayout.LayoutInfo(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
@@ -212,7 +212,7 @@ public class PostRender {
 
     private void setScrSizeBuffer(VkCtx vkCtx) {
         long mappedMemory = scrSizeBuff.map(vkCtx);
-        FloatBuffer dataBuff = MemoryUtil.memFloatBuffer(mappedMemory, (int) scrSizeBuff.getRequestedSize());
+        FloatBuffer dataBuff = MemoryUtil.memFloatBuffer(mappedMemory, (int) (scrSizeBuff.getRequestedSize() / VkUtils.FLOAT_SIZE));
         VkExtent2D swapChainExtent = vkCtx.getSwapChain().getSwapChainExtent();
         dataBuff.put(0, swapChainExtent.width());
         dataBuff.put(1, swapChainExtent.height());

@@ -116,7 +116,7 @@ public class GuiRender {
 
         initUI(vkCtx);
         var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
-                VK_BORDER_COLOR_INT_OPAQUE_BLACK, TextureCache.MAX_MIP_LEVELS, true);
+                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, true);
         fontsTextureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
 
         KeyboardInput ki = engCtx.window().getKeyboardInput();

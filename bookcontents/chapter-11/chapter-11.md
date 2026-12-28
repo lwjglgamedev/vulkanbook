@@ -407,7 +407,7 @@ public class PostRender {
         renderInfo = createRenderInfo(colorAttachment, colorAttachmentInfo);
 
         var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
-                VK_BORDER_COLOR_INT_OPAQUE_BLACK, TextureCache.MAX_MIP_LEVELS, true);
+                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, true);
         textureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
 
         var layoutInfo = new DescSetLayout.LayoutInfo(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
@@ -751,7 +751,7 @@ public class PostRender {
 
     private void setScrSizeBuffer(VkCtx vkCtx) {
         long mappedMemory = scrSizeBuff.map(vkCtx);
-        FloatBuffer dataBuff = MemoryUtil.memFloatBuffer(mappedMemory, (int) scrSizeBuff.getRequestedSize());
+        FloatBuffer dataBuff = MemoryUtil.memFloatBuffer(mappedMemory, (int) (scrSizeBuff.getRequestedSize() / VkUtils.FLOAT_SIZE));
         VkExtent2D swapChainExtent = vkCtx.getSwapChain().getSwapChainExtent();
         dataBuff.put(0, swapChainExtent.width());
         dataBuff.put(1, swapChainExtent.height());
@@ -910,7 +910,6 @@ import java.nio.LongBuffer;
 import java.util.Arrays;
 
 import static org.lwjgl.vulkan.KHRSwapchain.VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
-import static org.lwjgl.vulkan.KHRSynchronization2.VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL_KHR;
 import static org.lwjgl.vulkan.VK13.*;
 
 public class SwapChainRender {
@@ -935,7 +934,7 @@ public class SwapChainRender {
         renderInfo = createRenderInfo(vkCtx, colorAttachmentsInfo);
 
         var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
-                VK_BORDER_COLOR_INT_OPAQUE_BLACK, TextureCache.MAX_MIP_LEVELS, true);
+                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, true);
         textureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
 
         var layoutInfo = new DescSetLayout.LayoutInfo(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
@@ -967,7 +966,7 @@ public class SwapChainRender {
             attachments.get(0)
                     .sType$Default()
                     .imageView(swapChain.getImageView(i).getVkImageView())
-                    .imageLayout(VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL_KHR)
+                    .imageLayout(VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
                     .loadOp(VK_ATTACHMENT_LOAD_OP_CLEAR)
                     .storeOp(VK_ATTACHMENT_STORE_OP_STORE)
                     .clearValue(clearValue);
