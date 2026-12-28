@@ -795,7 +795,7 @@ The next figure shows the resulting triangle with texture coordinates in red and
 within clip space coordinates ([-1,1], [1, -1]). As you can see by drawing a triangle we get a quad within clip space that we will use to
 generate the post-processing image.
 
-[quad](./rc11-quad.svg)
+![quad](./rc11-quad.svg)
 
 The fragment shader is defined like this:
 
@@ -1197,7 +1197,7 @@ public class Render {
 ```
 
 As you can see, since we are not rendering now to swap chain images, we can record the render commands for the `ScnRender` and `PostRender`
-classes prior to  acquiring the current swap chain image.
+classes prior to acquiring the current swap chain image.
 
 There is also a key change that we need to perform. When setting the surface format, previously we tended to use `VK_FORMAT_B8G8R8A8_SRGB`
 which performed automatic gamma correction. Now, we will be doing gamma correction manually in the post-processing stage (this will prevent
