@@ -50,9 +50,9 @@ public class VkBuffer {
     }
 
     public void cleanup(VkCtx vkCtx) {
-        MemoryUtil.memFree(pb);
         unMap(vkCtx);
         vmaDestroyBuffer(vkCtx.getMemAlloc().getVmaAlloc(), buffer, allocation);
+        MemoryUtil.memFree(pb);
     }
 
     public void flush(VkCtx vkCtx) {

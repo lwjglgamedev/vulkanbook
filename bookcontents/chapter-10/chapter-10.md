@@ -187,9 +187,9 @@ allocated memory. The rest of the methods of the `VkBuffer` class that also need
 public class VkBuffer {
     ...
     public void cleanup(VkCtx vkCtx) {
-        MemoryUtil.memFree(pb);
         unMap(vkCtx);
         vmaDestroyBuffer(vkCtx.getMemAlloc().getVmaAlloc(), buffer, allocation);
+        MemoryUtil.memFree(pb);
     }
 
     public void flush(VkCtx vkCtx) {
@@ -219,7 +219,7 @@ public class VkBuffer {
 We need to modify the way the buffer resources are freed. Since the buffer and the associated memory are created in a single call, we can
 now free them by just calling the `vmaDestroyBuffer` function. Map and unmap operations also need to call VMA functions, `vmaMapMemory` for
 mapping the memory and `vmaUnmapMemory` for unmapping. The allocator may give us host-visible memory that is not coherent, so after writing
-we must `flush` the range to make the writes visible to the GPU. The `unMap` methods does it for us. On coherent memory the call does
+we must `flush` the range to make the CPU writes visible to the GPU. The unMap method does it for us. On coherent memory the call does
 nothing, so it is safe to always call it.
 
 The next class to be modified is the `Texture` one. This class creates a buffer to store the texture image contents. Since the `VkBuffer`
@@ -301,7 +301,7 @@ We also need to update the `VkUtils` class, which has two utility methods to cre
 public class VkUtils {
     ...
     public static VkBuffer createHostVisibleBuff(VkCtx vkCtx, long buffSize, int usage, String id, DescSetLayout layout) {
-        var buff = new VkBuffer(vkCtx, buffSize, usage, VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+        var buff = new VkBuffer(vkCtx, buffSize, usage, VMA_MEMORY_USAGE_AUTO,
                 VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
         Device device = vkCtx.getDevice();
         DescSet descSet = vkCtx.getDescAllocator().addDescSet(device, id, layout);
@@ -318,7 +318,7 @@ public class VkUtils {
         descAllocator.addDescSets(device, id, numBuffs, layout);
         DescSetLayout.LayoutInfo layoutInfo = layout.getLayoutInfo();
         for (int i = 0; i < numBuffs; i++) {
-            result[i] = new VkBuffer(vkCtx, buffSize, usage, VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+            result[i] = new VkBuffer(vkCtx, buffSize, usage, VMA_MEMORY_USAGE_AUTO,
                     VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
             DescSet descSet = descAllocator.getDescSet(id, i);
             descSet.setBuffer(device, result[i], result[i].getRequestedSize(), layoutInfo.binding(), layoutInfo.descType());
@@ -371,11 +371,11 @@ public class Image {
                     .tiling(VK_IMAGE_TILING_OPTIMAL)
                     .usage(imageData.usage);
 
-            var allocCreateInfo = VmaAllocationCreateInfo.calloc(1, stack)
-                    .get(0)
+            var allocCreateInfo = VmaAllocationCreateInfo.calloc(stack)
                     .usage(VMA_MEMORY_USAGE_AUTO)
                     .flags(imageData.memUsage)
                     .priority(1.0f);
+
 
             PointerBuffer pAllocation = stack.callocPointer(1);
             LongBuffer lp = stack.mallocLong(1);

@@ -30,7 +30,7 @@ public class VkUtils {
     }
 
     public static VkBuffer createHostVisibleBuff(VkCtx vkCtx, long buffSize, int usage, String id, DescSetLayout layout) {
-        var buff = new VkBuffer(vkCtx, buffSize, usage, VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+        var buff = new VkBuffer(vkCtx, buffSize, usage, VMA_MEMORY_USAGE_AUTO,
                 VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
         Device device = vkCtx.getDevice();
         DescSet descSet = vkCtx.getDescAllocator().addDescSet(device, id, layout);
@@ -47,7 +47,7 @@ public class VkUtils {
         descAllocator.addDescSets(device, id, numBuffs, layout);
         DescSetLayout.LayoutInfo layoutInfo = layout.getLayoutInfo();
         for (int i = 0; i < numBuffs; i++) {
-            result[i] = new VkBuffer(vkCtx, buffSize, usage, VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
+            result[i] = new VkBuffer(vkCtx, buffSize, usage, VMA_MEMORY_USAGE_AUTO,
                     VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
             DescSet descSet = descAllocator.getDescSet(id, i);
             descSet.setBuffer(device, result[i], result[i].getRequestedSize(), layoutInfo.binding(), layoutInfo.descType());

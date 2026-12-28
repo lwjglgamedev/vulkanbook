@@ -44,11 +44,11 @@ public class Image {
                     .tiling(VK_IMAGE_TILING_OPTIMAL)
                     .usage(imageData.usage);
 
-            var allocCreateInfo = VmaAllocationCreateInfo.calloc(1, stack)
-                    .get(0)
+            var allocCreateInfo = VmaAllocationCreateInfo.calloc(stack)
                     .usage(VMA_MEMORY_USAGE_AUTO)
                     .flags(imageData.memUsage)
                     .priority(1.0f);
+
 
             PointerBuffer pAllocation = stack.callocPointer(1);
             LongBuffer lp = stack.mallocLong(1);
