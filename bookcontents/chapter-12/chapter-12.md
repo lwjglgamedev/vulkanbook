@@ -541,9 +541,6 @@ public class GuiRender {
             dstIdxBuffer.put(imguiIndicesBuffer);
         }
 
-        vtxBuffer.flush(vkCtx);
-        indicesBuffer.flush(vkCtx);
-
         vtxBuffer.unMap(vkCtx);
         indicesBuffer.unMap(vkCtx);
     }
@@ -556,10 +553,10 @@ buffers as frames in flight. We first check if `imDrawData.ptr` is zero, which m
 retrieve the total number of vertices and indices to be drawn. If there are no vertices or no indices, we just return. If the buffers have
 not been created yet or the number of vertices and indices they hold are less than the already allocated (this means that the GUI elements
 have changed and we need more space), we create new Vulkan buffers. The buffers need to be accessed from both the GPU and the application.
-After that, we just copy the vertices and indices data to those buffers. Once the data has been copied, we call a new method in the
-`VkBuffer` class named `flush`. The rationale for that is that we have not used the `VK_MEMORY_PROPERTY_HOST_COHERENT_BIT` flag when
-creating the Vulkan buffers. Therefore, we need to ensure that the buffer data is available to the GPU by calling the `flush`
- method in the `VkBuffer` class.
+After that, we just copy the vertices and indices data to those buffers. Once the data has been copied, we unmap the buffers. The
+`VkBuffer.unMap()` method flushes the mapped range before unmapping, which is required because we did not use the
+`VK_MEMORY_PROPERTY_HOST_COHERENT_BIT` flag when creating the Vulkan buffers and we need to ensure that the buffer data is available to the
+GPU.
 
 The `GuiRender` class also defines a `resize` method that should be invoked when the render area changes its size. In this method, we just
 update the ImGui display size:

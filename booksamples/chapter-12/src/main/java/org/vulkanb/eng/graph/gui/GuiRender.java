@@ -316,9 +316,6 @@ public class GuiRender {
             dstIdxBuffer.put(imguiIndicesBuffer);
         }
 
-        vtxBuffer.flush(vkCtx);
-        indicesBuffer.flush(vkCtx);
-
         vtxBuffer.unMap(vkCtx);
         indicesBuffer.unMap(vkCtx);
     }
