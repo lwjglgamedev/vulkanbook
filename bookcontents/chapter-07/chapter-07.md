@@ -851,7 +851,8 @@ public class Render {
         recordingStart(cmdPool, cmdBuffer);
 
         int imageIndex;
-        if (resize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame])) < 0) {
+        boolean needsResize = resize || engCtx.window().isResized();
+        if (needsResize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame])) < 0) {
             recordingStop(cmdBuffer);
             resize(engCtx);
             return;
@@ -869,10 +870,11 @@ public class Render {
 
     private void resize(EngCtx engCtx) {
         Window window = engCtx.window();
-        if (window.getWidth() == 0 && window.getHeight() == 0) {
+        if (window.getWidth() == 0 || window.getHeight() == 0) {
             return;
         }
         resize = false;
+        window.resetResized();
         vkCtx.getDevice().waitIdle();
 
         vkCtx.resize(window);
@@ -894,14 +896,17 @@ public class Render {
 }
 ```
 
-In the `render` method, prior to acquiring the swap chain image we check if the `resize` flag has been set to true. This can happen if
-`presentImage` reports that the swap chain is out of date. If it is not true, we try to acquire the image. If this fails, or `resize` is
-`true` this will mean that we need to handle window resizing and call the `resize` method. You may also notice that the `ScnRender` class
-now receives an instance of `EngCtx` also.
+In the `render` method, prior to acquiring the swap chain image we check if a resize is needed. This can happen for two reasons: the
+`Window` class has detected a framebuffer size change (through the GLFW callback we set in chapter 1), or `presentImage` has reported
+that the swap chain is out of date. If no resize is pending, we try to acquire the image. If acquisition fails, or a resize is needed,
+we handle the window resize and call the `resize` method. We check the window flag in addition to Vulkan out-of-date/suboptimal results
+because some platforms or drivers do not report `VK_ERROR_OUT_OF_DATE_KHR` on window resize (for example, they may return
+`VK_SUBOPTIMAL_KHR`, which is common on Wayland). You may also notice that the `ScnRender` class now receives an instance of `EngCtx`.
 
-The new `resize` method first checks if the window size is equal to zero. This will mean that the window is minimized and makes no sense
-in continuing. After that, it resets the `resize` flag and  waits for the device to be idle, calls resize over `VkCtx` instance
-and cleans up the synchronization semaphores and creates new ones. It also calls the `resize` method over `ScnRender` class.
+The new `resize` method first checks if either window dimension is zero. This will mean that the window is minimized and makes no sense
+in continuing. In that case we keep the window `resized` flag set, so the resize will be performed when the window is restored. After
+that, it resets the `resize` flag, clears the window resized flag and waits for the device to be idle, calls resize over the `VkCtx`
+instance and cleans up the synchronization semaphores and creates new ones. It also calls the `resize` method over `ScnRender` class.
 
 Let's view the changes in the `VkCtx` class:
 

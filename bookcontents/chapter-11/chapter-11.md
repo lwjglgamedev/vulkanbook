@@ -1172,7 +1172,8 @@ public class Render {
         postRender.render(vkCtx, cmdBuffer, scnRender.getAttColor());
 
         int imageIndex;
-        if (resize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame])) < 0) {
+        boolean needsResize = resize || engCtx.window().isResized();
+        if (needsResize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame])) < 0) {
             recordingStop(cmdBuffer);
             resize(engCtx);
             return;

@@ -160,7 +160,7 @@ public class Render {
 
     private void resize(EngCtx engCtx) {
         Window window = engCtx.window();
-        if (window.getWidth() == 0 && window.getHeight() == 0) {
+        if (window.getWidth() == 0 || window.getHeight() == 0) {
             return;
         }
         resize = false;
