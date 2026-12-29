@@ -6,7 +6,8 @@ light-weight GUI library render-agnostic and can be used with OpenGL, DirectX or
 to user input, and get their output as vertex buffers which we can render in our application like any other shape. The purpose of this
 chapter is not to explain ImGui deeply, but to show how it can be integrated with our Vulkan-based render pipeline.
 
-You can find the complete source code for this chapter [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-12).
+You can find the complete source code for this chapter
+[here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-12).
 
 ## ImGui-java dependencies
 

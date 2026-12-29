@@ -38,11 +38,16 @@ public class SoundManager {
     }
 
     public void addSoundBuffer(String name, SoundBuffer soundBuffer) {
-        this.soundBufferMap.put(name, soundBuffer);
+        if (soundBufferMap.putIfAbsent(name, soundBuffer) != null) {
+            throw new IllegalArgumentException("Duplicate sound buffer: " + name);
+        }
     }
 
     public void addSoundSource(String name, SoundSource soundSource) {
-        this.soundSourceMap.put(name, soundSource);
+        SoundSource previous = soundSourceMap.put(name, soundSource);
+        if (previous != null && previous != soundSource) {
+            previous.cleanup();
+        }
     }
 
     public void cleanup() {
@@ -51,6 +56,7 @@ public class SoundManager {
         soundBufferMap.values().forEach(SoundBuffer::cleanup);
         soundBufferMap.clear();
         if (context != NULL) {
+            alcMakeContextCurrent(NULL);
             alcDestroyContext(context);
         }
         if (device != NULL) {
@@ -94,7 +100,10 @@ public class SoundManager {
     }
 
     public void removeSoundSource(String name) {
-        this.soundSourceMap.remove(name);
+        SoundSource source = soundSourceMap.remove(name);
+        if (source != null) {
+            source.cleanup();
+        }
     }
 
     public void setAttenuationModel(int model) {
