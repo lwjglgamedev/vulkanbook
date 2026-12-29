@@ -97,9 +97,9 @@ public class ScnRender {
         return VkRenderingAttachmentInfo.calloc()
                 .sType$Default()
                 .imageView(mrtAttachments.getDepthAttachment().getImageView().getVkImageView())
-                .imageLayout(VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)
+                .imageLayout(VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL)
                 .loadOp(VK_ATTACHMENT_LOAD_OP_CLEAR)
-                .storeOp(VK_ATTACHMENT_STORE_OP_DONT_CARE)
+                .storeOp(VK_ATTACHMENT_STORE_OP_STORE)
                 .clearValue(clearValue);
     }
 
