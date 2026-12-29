@@ -24,10 +24,10 @@ public class Render {
     private final Fence[] fences;
     private final Queue.GraphicsQueue graphQueue;
     private final GuiRender guiRender;
-    private final Semaphore[] presCompleteSemphs;
     private final MaterialsCache materialsCache;
     private final ModelsCache modelsCache;
     private final PostRender postRender;
+    private final Semaphore[] presCompleteSemphs;
     private final Queue.PresentQueue presentQueue;
     private final Semaphore[] renderCompleteSemphs;
     private final ScnRender scnRender;
@@ -141,7 +141,8 @@ public class Render {
         guiRender.render(vkCtx, cmdBuffer, currentFrame, postRender.getAttachment());
 
         int imageIndex;
-        if (resize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame])) < 0) {
+        boolean needsResize = resize || engCtx.window().isResized();
+        if (needsResize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame])) < 0) {
             recordingStop(cmdBuffer);
             resize(engCtx);
             return;
@@ -163,6 +164,7 @@ public class Render {
             return;
         }
         resize = false;
+        window.resetResized();
         vkCtx.getDevice().waitIdle();
 
         vkCtx.resize(window);

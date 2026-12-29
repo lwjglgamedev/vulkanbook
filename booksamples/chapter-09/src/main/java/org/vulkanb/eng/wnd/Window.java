@@ -13,6 +13,7 @@ public class Window {
     private final KeyboardInput keyboardInput;
     private final MouseInput mouseInput;
     private int height;
+    private boolean resized;
     private int width;
 
     public Window(String title) {
@@ -43,6 +44,7 @@ public class Window {
         keyboardInput = new KeyboardInput(handle);
 
         glfwSetFramebufferSizeCallback(handle, (window, w, h) -> {
+            resized = true;
             width = w;
             height = h;
         });
@@ -76,6 +78,10 @@ public class Window {
         return width;
     }
 
+    public boolean isResized() {
+        return resized;
+    }
+
     public void pollEvents() {
         keyboardInput.input();
         mouseInput.input();
@@ -83,6 +89,10 @@ public class Window {
 
     public void resetInput() {
         keyboardInput.resetInput();
+    }
+
+    public void resetResized() {
+        resized = false;
     }
 
     public void setShouldClose() {

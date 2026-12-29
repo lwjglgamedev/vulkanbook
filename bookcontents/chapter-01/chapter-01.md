@@ -19,7 +19,8 @@ The base requirements to run the samples of this book are:
   Personally, I'm using [IntelliJ IDEA](https://www.jetbrains.com/idea/).
   If you're using an IDE, you may let it compile and run it for you.
 
-You can find the complete source code for this chapter [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-01).
+You can find the complete source code for this chapter
+[here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-01).
 
 When posting source code, we will use `...` to state that there is code above or below the fragment code in a class or in a method.
 
@@ -291,6 +292,7 @@ public class Window {
     private final KeyboardInput keyboardInput;
     private final MouseInput mouseInput;
     private int height;
+    private boolean resized;
     private int width;
 
     public Window(String title) {
@@ -321,6 +323,7 @@ public class Window {
         keyboardInput = new KeyboardInput(handle);
 
         glfwSetFramebufferSizeCallback(handle, (window, w, h) -> {
+            resized = true;
             width = w;
             height = h;
         });
@@ -333,7 +336,8 @@ public class Window {
 
 The code is self-explanatory: we basically initialize GLFW, set up the window size to the primary monitor dimensions, create the window,
 register a framebuffer size callback and create the keyboard and mouse input handlers (which register their own GLFW callbacks).
-But at the very beginning, there's a little fragment which checks if Vulkan is supported:
+The framebuffer size callback also sets a `resized` flag, which will be used later on to recreate Vulkan resources when the window size
+changes. At the very beginning, there's a little fragment which checks if Vulkan is supported:
 
 ```java
         if (!glfwVulkanSupported()) {
@@ -344,7 +348,7 @@ But at the very beginning, there's a little fragment which checks if Vulkan is s
 The code above will test if the minimal requirements to use Vulkan are available (the Vulkan loader and a minimal functional ICD).
 This does not imply that Vulkan will work properly, but it is a minimum.
 Without this, there is no sense in going on.
-The rest of the methods are basic ones to free resources, get input handlers, etc.
+The rest of the methods are basic ones to free resources, get input handlers, and to query/reset the `resized` flag.
 
 ```java
 public class Window {
@@ -375,6 +379,10 @@ public class Window {
         return width;
     }
 
+    public boolean isResized() {
+        return resized;
+    }
+
     public void pollEvents() {
         keyboardInput.input();
         mouseInput.input();
@@ -382,6 +390,10 @@ public class Window {
 
     public void resetInput() {
         keyboardInput.resetInput();
+    }
+
+    public void resetResized() {
+        resized = false;
     }
 
     public void setShouldClose() {
