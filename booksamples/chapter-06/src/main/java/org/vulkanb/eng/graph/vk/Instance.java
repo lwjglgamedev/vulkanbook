@@ -28,7 +28,7 @@ public class Instance {
     private VkDebugUtilsMessengerCreateInfoEXT debugUtils;
     private long vkDebugHandle;
 
-    public Instance(boolean validate) {
+    public Instance(boolean validate, boolean syncValidate) {
         Logger.debug("Creating Vulkan instance");
         try (var stack = MemoryStack.stackPush()) {
             // Create application information
@@ -50,6 +50,12 @@ public class Instance {
                 Logger.warn("Requested validation but no supported validation layers found. Falling back to no validation");
             }
             Logger.debug("Validation: {}", supportsValidation);
+            boolean supportsSyncValidation = syncValidate && supportsValidation;
+            if (supportsSyncValidation) {
+                Logger.debug("Synchronization validation enabled");
+            } else if (syncValidate) {
+                Logger.warn("Requested synchronization validation but validation is not enabled. Falling back to no synchronization validation");
+            }
 
             // Set required layers
             PointerBuffer requiredLayers = null;
@@ -73,6 +79,9 @@ public class Instance {
             var additionalExtensions = new ArrayList<ByteBuffer>();
             if (supportsValidation) {
                 additionalExtensions.add(stack.UTF8(EXTDebugUtils.VK_EXT_DEBUG_UTILS_EXTENSION_NAME));
+                if (supportsSyncValidation) {
+                    additionalExtensions.add(stack.UTF8(EXTValidationFeatures.VK_EXT_VALIDATION_FEATURES_EXTENSION_NAME));
+                }
             }
             if (usePortability) {
                 additionalExtensions.add(stack.UTF8(PORTABILITY_EXTENSION));
@@ -90,6 +99,13 @@ public class Instance {
             if (supportsValidation) {
                 debugUtils = createDebugCallBack();
                 extension = debugUtils.address();
+                if (supportsSyncValidation) {
+                    var validationFeatures = VkValidationFeaturesEXT.calloc(stack)
+                            .sType$Default()
+                            .pNext(extension)
+                            .pEnabledValidationFeatures(stack.ints(EXTValidationFeatures.VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT));
+                    extension = validationFeatures.address();
+                }
             }
 
             // Create instance info
