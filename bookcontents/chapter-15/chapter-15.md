@@ -1,12 +1,12 @@
 # Chapter 15 - Deferred Rendering (II)
 
-In this chapter we will complete deferred shading example by adding support for lights and PBR (Physically based rendering) to improve the visuals.
+In this chapter we will complete the deferred shading example by adding support for lights and PBR (Physically Based Rendering) to improve the visuals.
 
 You can find the complete source code for this chapter [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-15).
 
 ## PBR
 
-PBR tries to bring a more realistic way of handling lights, compared with simpler models such as Phong or Blinn-Phon models, but still keeping it simple enough so it can be applied in real time. Instead of trying to summarize here what PBR consists of I will link to the best tutorial I've found about this: [https://learnopengl.com/PBR/Theory](https://learnopengl.com/PBR/Theory). In that link you will be able to read about theory and to see how it can be implemented. In fact, most of the PBR computation functions lighting fragment shader source code are a copy of the ones defined in that page (developed by [Joey de Vries](https://twitter.com/JoeyDeVriez) and licensed under the terms of the [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/legalcode)).
+PBR tries to bring a more realistic way of handling lights, compared with simpler models such as Phong or Blinn-Phong models, but still keeping it simple enough so it can be applied in real time. Instead of trying to summarize here what PBR consists of, I will link to the best tutorial I've found about this: [https://learnopengl.com/PBR/Theory](https://learnopengl.com/PBR/Theory). In that link you will be able to read about the theory and see how it can be implemented. In fact, most of the PBR computation functions in the lighting fragment shader source code are copies of the ones on that page (developed by [Joey de Vries](https://twitter.com/JoeyDeVriez) and licensed under the terms of the [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/legalcode)).
 
 ## Material changes
 
@@ -45,11 +45,11 @@ public class ModelGenerator {
 }
 ```
 
-We try to get normals map texture and PBR metallic roughness using existing `processTexture` method using `aiTextureType_NORMALS` and
-`AI_MATKEY_GLTF_PBRMETALLICROUGHNESS_METALLICROUGHNESS_TEXTURE` texture types. We try to get metallic and roughness factors from material properties, in case, they do not
-define a texture map by calling the `aiGetMaterialFloatArray` assimp function setting the flag `AI_MATKEY_METALLIC_FACTOR` for the metallic factor and
-`AI_MATKEY_ROUGHNESS_FACTOR` for the roughness factor one. With all the information we can create the `MaterialData` instance, which now receives new parameters for the
-normals map path, the metallic roughness texture and the metallic and roughness factors. These are the changes in the `MaterialData` class:
+We try to get the normal map texture and PBR metallic-roughness texture using the existing `processTexture` method with `aiTextureType_NORMALS` and
+`AI_MATKEY_GLTF_PBRMETALLICROUGHNESS_METALLICROUGHNESS_TEXTURE` texture types. We try to get metallic and roughness factors from material properties in case they do not
+define a texture map by calling the `aiGetMaterialFloatArray` Assimp function setting the flag `AI_MATKEY_METALLIC_FACTOR` for the metallic factor and
+`AI_MATKEY_ROUGHNESS_FACTOR` for the roughness factor. With all the information we can create the `MaterialData` instance, which now receives new parameters for the
+normal map path, the metallic-roughness texture and the metallic and roughness factors. These are the changes in the `MaterialData` class:
 
 ```java
 package org.vulkanb.eng.model;
@@ -61,7 +61,7 @@ public record MaterialData(String id, String texturePath, String normalMapPath, 
 }
 ```
 
-Going back to the `ModelGenerator` class, we need to get also the normals of the model and the tangent and bitangent data (normals maps are defined in the so called tangent space. The tangent space is a coordinate system that is local to each triangle of the model. In that coordinate space the `z` axis always points out of the surface. This is the reason why a normal map is usually bluish, even for complex models with opposing faces). In order to work with that coordinate system we need the normals, tangent and bitangent. You can check a great tutorial on this aspect [here](https://learnopengl.com/Advanced-Lighting/Normal-Mapping).
+Going back to the `ModelGenerator` class, we also need to get the normals of the model and the tangent and bitangent data (normal maps are defined in the so-called tangent space. The tangent space is a coordinate system that is local to each triangle of the model. In that coordinate space the `z` axis always points out of the surface. This is the reason why a normal map is usually bluish, even for complex models with opposing faces). In order to work with that coordinate system we need the normals, tangent and bitangent. You can check a great tutorial on this aspect [here](https://learnopengl.com/Advanced-Lighting/Normal-Mapping).
 
 Therefore, we will modify the `processMesh` method:
 
@@ -100,7 +100,7 @@ public class ModelGenerator {
 }
 ```
 
-We have defined new methods to get the normals, tangents and bitangents and use that data to write it in the binary output file which contains vertex information. The new methods are quite straight forward:
+We have defined new methods to get the normals, tangents and bitangents and use that data to write it in the binary output file which contains vertex information. The new methods are quite straightforward:
 
 ```java
 public class ModelGenerator {
@@ -155,8 +155,8 @@ public class ModelGenerator {
 }
 ```
 
-In order to get that data, we just call the `mNormals`, `mTangents` and `mBitangents` methods over an `AIMesh` instance to get those coordinates. Keep in mind that when we are loading that model using Assimp, we are using the `aiProcess_CalcTangentSpace` so the tangents and bitangents are automatically calculated even if they are not present in the model. The `ModelsCache` does not need to be modified since we just load the binary file which contains vertex information and dump it into a buffer. We will need to 
-modify, however, `VtxBuffStruct` class to be able to include the normals, tangents and bitangents as new input attributes sop they can accessed in shaders:
+In order to get that data, we just call the `mNormals`, `mTangents` and `mBitangents` methods over an `AIMesh` instance to get those coordinates. Keep in mind that when we are loading that model using Assimp, we are using the `aiProcess_CalcTangentSpace` so the tangents and bitangents are automatically calculated even if they are not present in the model. The `ModelsCache` does not need to be modified since we just load the binary file which contains vertex information and dump it into a buffer. We will need to
+modify, however, the `VtxBuffStruct` class to be able to include the normals, tangents and bitangents as new input attributes so they can be accessed in shaders:
 
 ```java
 public class VtxBuffStruct {
@@ -202,19 +202,34 @@ public class VtxBuffStruct {
 }
 ```
 
-We need to modify the `MaterialsCache` class to to hold the associated information for normal map and metallic-roughness textures and metallic and roughness factors.
+We need to modify the `MaterialsCache` class to hold the associated information for normal map and metallic-roughness textures and metallic and roughness factors.
 
 ```java
 public class MaterialsCache {
 
-    private static final int MATERIAL_SIZE = VkUtils.VEC4_SIZE + VkUtils.INT_SIZE * 4;
+    private static final int MATERIAL_SIZE = VkUtils.VEC4_SIZE * 3;
     ...
     public void loadMaterials(VkCtx vkCtx, List<MaterialData> materials, TextureCache textureCache, CmdPool cmdPool,
                               Queue queue) {
         ...
         for (int i = 0; i < numMaterials; i++) {
+            var material = materials.get(i);
+            Float4 diffuse = material.diffuseColor() != null ? material.diffuseColor() : new Float4(1, 1, 1, 1);
+
+            boolean hasTexture = false;
+            int textureIdx = 0;
+            String texturePath = material.texturePath();
+            if (texturePath != null && !texturePath.isEmpty()) {
+                Texture texture = textureCache.addTexture(vkCtx, texturePath, texturePath, VK_FORMAT_R8G8B8A8_SRGB);
+                if (texture != null) {
+                    hasTexture = true;
+                    textureIdx = textureCache.getPosition(texturePath);
+                } else {
+                    Logger.warn("Material [{}] will use its diffuse color, texture [{}] could not be loaded",
+                            material.id(), texturePath);
+                }
+            }
             ...
-            Float4 diffuse = material.diffuseColor();
             data.putFloat(offset, diffuse.x());
             data.putFloat(offset + Float.BYTES, diffuse.y());
             data.putFloat(offset + Float.BYTES * 2, diffuse.z());
@@ -222,27 +237,41 @@ public class MaterialsCache {
             offset += VkUtils.VEC4_SIZE;
             data.putInt(offset, hasTexture ? 1 : 0);
             offset += VkUtils.INT_SIZE;
-            data.putInt(offset, textureCache.getPosition(texturePath));
+            data.putInt(offset, textureIdx);
             offset += VkUtils.INT_SIZE;
 
             String normalMapPath = material.normalMapPath();
-            boolean hasNormalMap = normalMapPath != null && !normalMapPath.isEmpty();
-            if (hasNormalMap) {
-                textureCache.addTexture(vkCtx, normalMapPath, normalMapPath, VK_FORMAT_R8G8B8A8_UNORM);
+            boolean hasNormalMap = false;
+            int normalMapIdx = 0;
+            if (normalMapPath != null && !normalMapPath.isEmpty()) {
+                Texture normalMap = textureCache.addTexture(vkCtx, normalMapPath, normalMapPath, VK_FORMAT_R8G8B8A8_UNORM);
+                if (normalMap != null) {
+                    hasNormalMap = true;
+                    normalMapIdx = textureCache.getPosition(normalMapPath);
+                } else {
+                    Logger.warn("Material [{}] normal map [{}] could not be loaded", material.id(), normalMapPath);
+                }
             }
             data.putInt(offset, hasNormalMap ? 1 : 0);
             offset += VkUtils.INT_SIZE;
-            data.putInt(offset, textureCache.getPosition(normalMapPath));
+            data.putInt(offset, normalMapIdx);
             offset += VkUtils.INT_SIZE;
 
             String roughMapPath = material.metalRoughMap();
-            boolean hasRoughMap = roughMapPath != null && !roughMapPath.isEmpty();
-            if (hasRoughMap) {
-                textureCache.addTexture(vkCtx, roughMapPath, roughMapPath, VK_FORMAT_R8G8B8A8_UNORM);
+            boolean hasRoughMap = false;
+            int roughMapIdx = 0;
+            if (roughMapPath != null && !roughMapPath.isEmpty()) {
+                Texture roughMap = textureCache.addTexture(vkCtx, roughMapPath, roughMapPath, VK_FORMAT_R8G8B8A8_UNORM);
+                if (roughMap != null) {
+                    hasRoughMap = true;
+                    roughMapIdx = textureCache.getPosition(roughMapPath);
+                } else {
+                    Logger.warn("Material [{}] metal-rough map [{}] could not be loaded", material.id(), roughMapPath);
+                }
             }
             data.putInt(offset, hasRoughMap ? 1 : 0);
             offset += VkUtils.INT_SIZE;
-            data.putInt(offset, textureCache.getPosition(roughMapPath));
+            data.putInt(offset, roughMapIdx);
             offset += VkUtils.INT_SIZE;
 
             data.putFloat(offset, material.roughnessFactor());
@@ -258,7 +287,7 @@ public class MaterialsCache {
 
 ## Lights
 
-In order to apply lighting we need to add support for lights. Therefore, the first thing we should do is create new class named `Light` which models a light:
+In order to apply lighting we need to add support for lights. Therefore, the first thing we should do is create a new class named `Light` which models a light:
 
 ```java
 package org.vulkanb.eng.scene;
@@ -297,13 +326,17 @@ public class Light {
     public void setIntensity(float intensity) {
         this.intensity = intensity;
     }
+
+    public void setPosition(Float3 position) {
+        this.position = position;
+    }
 }
 
 ```
-We will support directional and point lights. A light is defined by a position (in the case of a point light) or a directional (in the case of a directional light, for example the sun light). When using directional lights, the `position` attribute 
+We will support directional and point lights. A light is defined by a position (in the case of a point light) or a direction (in the case of a directional light, for example the sun light). When using directional lights, the `position` attribute
 will be the direction from the light source to the scene. Lights will also have a color and an intensity.
 
-We will need also to add support for ambient light (a color that will be added to all the fragments independently of their position and normals). We will need a color for that light and an intensity. We will add this in the `Scene` class along with the list of lights.
+We will also need to add support for ambient light (a color that will be added to all the fragments independently of their position and normals). We will need a color for that light and an intensity. We will add this in the `Scene` class along with the list of lights.
 
 ```java
 public class Scene {
@@ -343,8 +376,8 @@ public class Scene {
 
     public void setLights(Light[] lights) {
         int numLights = lights != null ? lights.length : 0;
-        if (numLights > GraphConstants.MAX_LIGHTS) {
-            throw new RuntimeException("Maximum number of lights set to: " + GraphConstants.MAX_LIGHTS);
+        if (numLights > MAX_LIGHTS) {
+            throw new RuntimeException("Maximum number of lights set to: " + MAX_LIGHTS);
         }
         this.lights = lights;
     }
@@ -397,14 +430,14 @@ public class MrtAttachments {
 ```
 
 We will be using the following output attachments:
-- Position attachment, where we will write world position of each of the fragments (we will need this for lighting). You can save this attachment by reconstructing
-world position in the lighting stage from existing information playing with inverse projection matrices. In our case, we will use it for simplicity. However,
-it is always a good idea to reduce the size of the attachments used in deferred render.
-- Albedo attachment: the same attachment used in previous chapter where we just dump albedo color.
-- Normals attachment which will hold normals data. Although they can be packed in a more efficient format, we will use the `VK_FORMAT_R16G16B16A16_SFLOAT` flag to store them. 
-- The PBR attachment will hold information used for PBR shading (more on this later on). That is it will store information about the roughness and metal factors of the materials.
+- Position attachment, where we will write the world position of each of the fragments (we will need this for lighting). You can avoid this attachment by reconstructing
+the world position in the lighting stage from existing information using inverse projection matrices. In our case, we will use it for simplicity. However,
+it is always a good idea to reduce the size of the attachments used in deferred rendering.
+- Albedo attachment: the same attachment used in the previous chapter where we just dump albedo color.
+- Normals attachment, which will hold normal data. Although it can be packed in a more efficient format, we will use the `VK_FORMAT_R16G16B16A16_SFLOAT` format to store it.
+- The PBR attachment will hold information used for PBR shading (more on this later on). That is, it will store information about the roughness and metallic factors of the materials.
 
-We also have modified the format of the depth format to use `VK_FORMAT_D32_SFLOAT` since it provides better precision.
+We also modified the depth format to use `VK_FORMAT_D32_SFLOAT` since it provides better precision.
 
 We see now that we have multiple attachments, each of them with different formats. We need to take this into consideration while defining the pipeline, starting with the
 `PipelineBuildInfo` class:
@@ -427,7 +460,7 @@ public class PipelineBuildInfo {
 }
 ```
 
-We now store an array of `int`s to store the different format of the color attachments (attachments that do not store depth information). In the `Pipeline` class we need
+We now store an array of `int`s holding the different formats of the color attachments (attachments that do not store depth information). In the `Pipeline` class we need
 to consider that we may have more than one color attachment:
 
 ```java
@@ -470,7 +503,7 @@ public class Pipeline {
 }
 ```
 
-It is turn now to examine the shaders. The `scn_vtx.glsl` vertex shader is defined like this:
+It is our turn now to examine the shaders. The `scn_vtx.glsl` vertex shader is defined like this:
 
 ```glsl
 #version 450
@@ -600,28 +633,28 @@ void main()
 }
 ```
 
-This shader defines three new output attachments, one for the world position, the normals and the other one for the PBR data (ambient occlusion, roughness factor and metallic factor). The `Material` structure has also been modified to hold the new attributes. The `calcNormal` function is used to transform the normals if a normal map has been defined. If the material has defined a normals map, we sample from it using the texture coordinates and transform it to the range [-1, 1] (Texture values are defined in the range [0, 1]). After that, we multiply the normal by the TBN matrix. What is the reason for this? Normal maps are usually built so the normal coordinates point in the positive z direction (that is why the usually have that blueish color). They are expressed in tangent space. We need to transform them to world coordinates space, this is why we multiply them by the TBN (Tangent Bitangent Normal) matrix. You can find an excellent explanation about the calculations [Normal mapping](https://learnopengl.com/Advanced-Lighting/Normal-Mapping). 
+This shader defines three new output attachments, one for the world position, the normals and the other one for the PBR data (ambient occlusion, roughness factor and metallic factor). The `Material` structure has also been modified to hold the new attributes. The `calcNormal` function is used to transform the normals if a normal map has been defined. If the material has a normal map defined, we sample from it using the texture coordinates and transform it to the range [-1, 1] (texture values are defined in the range [0, 1]). After that, we multiply the normal by the TBN matrix. What is the reason for this? Normal maps are usually built so the normal coordinates point in the positive z direction (that is why they usually have that bluish color). They are expressed in tangent space. We need to transform them to world coordinate space; this is why we multiply them by the TBN (Tangent Bitangent Normal) matrix. You can find an excellent explanation about the calculations in [Normal mapping](https://learnopengl.com/Advanced-Lighting/Normal-Mapping).
 
-The main block gets the albedo color as in the previous chapter, but, after that, we discard fragments with an alpha value below a certain threshold. This is a trick to avoid apply lighting to transparent fragments. But, why do we do that? We are already rendering first non transparent objects. The reason for that, is that we are outputting not
-only color information but normals and PBR data, which will be used in the lighting stage to calculate final color. And by doing so, we are blending, not only color
-information (which would work ok just by rendering non transparent objects first), but all this additional information (normals, etc.). We would be getting normals that are
-a mix of the non transparent fragment with the transparent ones. You can see in next figure the effect of applying and not applying this fix, when examining some transparent
+The main block gets the albedo color as in the previous chapter, but, after that, we discard fragments with an alpha value below a certain threshold. This is a trick to avoid applying lighting to transparent fragments. But, why do we do that? We are already rendering the non-transparent objects first. The reason for that is that we are outputting not
+only color information but normals and PBR data, which will be used in the lighting stage to calculate the final color. And by doing so, we are blending, not only color
+information (which would work ok just by rendering non-transparent objects first), but all this additional information (normals, etc.). We would be getting normals that are
+a mix of the non-transparent fragments with the transparent ones. You can see in the next figure the effect of applying and not applying this fix, when examining some transparent
 objects:
 
 <img src="rc15-artifacts.png" title="" alt="Transparent artifacts" data-align="center">
 
-So, why not just simply apply blending to just the albedo attachment? If we would do that, we would have another problem, which normal information we would get? We would
+So, why not simply apply blending to the albedo attachment? If we did that, we would have another problem: which normal information would we get? We would
 be viewing albedo information which is a mix of the different fragments with the normal information of the less distant one, which may be the transparent one. The
-solution we apply, although is not ideal, it is good enough. The fact is that deferred rendering does not deal very well with transparencies. In fact, the recommended
+solution we apply, although it is not ideal, is good enough. The fact is that deferred rendering does not deal very well with transparencies. In fact, the recommended
 approach is to render transparent objects in a separate render stage with a "forward" render approach.
 
-The following picture shows how the output attachments look like (excluding depth attachment) when the scene render finishes.
+The following picture shows what the output attachments look like (excluding the depth attachment) when the scene render finishes.
 
 <img src="rc15-attachments.png" title="" alt="Attachments" data-align="center">
 
 ## Light stage modifications
 
-In order to use lights in the shaders we need modify the `LightRender` class:
+In order to use lights in the shaders we need to modify the `LightRender` class:
 
 ```java
 public class LightRender {
@@ -672,8 +705,8 @@ public class LightRender {
 ```
 
 We will use two new descriptor sets, one to store light information and the other one to store general scene information (ambient light,
-total number of active lights, and the camera position which will be used in light computation). Lights information will be exposed to the shader as an storage buffer (it will be basically an array of lights) while scene information will be a uniform. For both descriptor sets we will use buffers. Since the information stored in them may change in each frame we will
-use an array of buffers with as many instances as frames in flight. We need to update also the `createPipeline` method since now we expect an array of color formats and the `cleanup` method to free the new resources.
+total number of active lights, and the camera position which will be used in light computation). Light information will be exposed to the shader as a storage buffer (it will be basically an array of lights) while scene information will be a uniform. For both descriptor sets we will use buffers. Since the information stored in them may change in each frame we will
+use an array of buffers with as many instances as frames in flight. We also need to update the `createPipeline` method since now we expect an array of color formats and the `cleanup` method to free the new resources.
 
 We need to add a new constant to the `VkUtils` class:
 
@@ -735,8 +768,8 @@ public class LightRender {
 }
 ```
 
-We just dump camera position, ambient light values and the number of lights that are active (remember that we have a maximum number of lights, but we can just have
-just one or two active). The `updateLights` just iterates over the lights array and dump its data to the buffer associated to current frame:
+We just dump the camera position, ambient light values and the number of lights that are active (remember that we have a maximum number of lights, but we can have
+just one or two active). The `updateLights` method just iterates over the lights array and dumps its data to the buffer associated with the current frame:
 
 ```java
 public class LightRender {
@@ -807,12 +840,12 @@ layout(scalar, set = 2, binding = 0) uniform SceneInfo {
 ...
 ```
 
-We first define some constants and then the structure to hold lights information (a position and  color). The fragment shader still only receives the texture coordinates and generates an output color. It uses four input attachments that will be sampled as textures. These are the outputs generated in the scne render stage. After that it defines
-an storage buffer which sores an array of lights information. Finally there is a uniform that stores camera  position, the ambient color and the number of lights. You may have
+We first define some constants and then the structure to hold lights information (a position and color). The fragment shader still only receives the texture coordinates and generates an output color. It uses four input attachments that will be sampled as textures. These are the outputs generated in the scene render stage. After that it defines
+a storage buffer which stores an array of lights information. Finally there is a uniform that stores the camera position, the ambient color and the number of lights. You may have
 noticed that we are using a new layout format in the uniform, the `scalar` one. This layout allows us to use a more flexible layout of data, without having to fulfill
 `std140` constraints. Basically it will remove the need to use padding data. In order to use it in the shaders, we will need to enable the `GL_EXT_scalar_block_layout` GLSL
-extension to use it, this is why we include the line `#extension GL_EXT_scalar_block_layout: require`. In addition to that, we will need to use a specific Vulkan feature
-to support this layout (we will see later on)
+extension; this is why we include the line `#extension GL_EXT_scalar_block_layout: require`. In addition to that, we will need to use a specific Vulkan feature
+to support this layout (we will see later on).
 
 The next functions apply the PBR techniques to modify the fragment color associated to each light. As it has been said before, you can find a great explanation here: [PBR](https://learnopengl.com/PBR/Theory) (It makes no sense to repeat that here):
 
@@ -944,9 +977,9 @@ void main() {
 
 We first sample the albedo, normal map, world position and the PBR attachment according to current fragment coordinates. With all that information we can perform lighting
 calculation. We have two types of light, directional (which are defined by a direction) and point lights (which are defined by a position). In the case of directional lights,
-there will be no attenuation and will use its direction as the position. In the case of point lights we calculate the attenuation based on the distance with the fragment position. We calculate how much each light contributes to the final color, which is composed by an ambient factor and the sum of all light contributions.
+there will be no attenuation and the negated `light.position` will be used as the direction to the light. In the case of point lights we calculate the attenuation based on the distance to the fragment position. We calculate how much each light contributes to the final color, which is composed of an ambient factor and the sum of all light contributions.
 
-We have said, that we need to modify some code to support `scalar` layouts. The code that needs to be modified is the `Device` class since we need to activate the scalar
+We have said that we need to modify some code to support `scalar` layouts. The code that needs to be modified is the `Device` class since we need to activate the `scalarBlockLayout`
 feature:
 
 ```java
@@ -967,7 +1000,7 @@ public class Device {
 }
 ```
 
-Scalar feature is available in the `VkPhysicalDeviceVulkan12Features` class, so we need to chain that class in the `features13` instance. All the glory details about
+The `scalarBlockLayout` feature is available in the `VkPhysicalDeviceVulkan12Features` class, so we need to chain that class to the `features13` instance. All the gory details about
 shader memory layouts can be found [here](https://docs.vulkan.org/guide/latest/shader_memory_layout.html).
 
 ## Other modifications
@@ -986,9 +1019,23 @@ public class Render {
 }
 ```
 
-We need to update some other `*Render` classes due to the change in the `PipelineBuildInfo` class:
+We need to update some other `*Render` classes due to the change in the `PipelineBuildInfo` constructor. The `ScnRender` class now passes the four MRT color formats as an array and sets the depth format:
 
-The change in the `PipelineBuildInfo` will affect several classes, such as the `ScnRender` class which needs to be updated:
+```java
+public class ScnRender {
+    ...
+    private static Pipeline createPipeline(VkCtx vkCtx, ShaderModule[] shaderModules, DescSetLayout[] descSetLayouts) {
+        var vtxBuffStruct = new VtxBuffStruct();
+        var buildInfo = new PipelineBuildInfo(shaderModules, vtxBuffStruct.getVi(), new int[]{
+                MrtAttachments.POSITION_FORMAT, MrtAttachments.ALBEDO_FORMAT, MrtAttachments.NORMAL_FORMAT, MrtAttachments.PBR_FORMAT})
+                .setDepthFormat(MrtAttachments.DEPTH_FORMAT)
+        ...
+    }
+    ...
+}
+```
+
+The `GuiRender`, `PostRender` and `SwapChainRender` classes are updated in a similar way, passing their single color format wrapped in an `int[]` array:
 
 ```java
 public class GuiRender {
@@ -996,7 +1043,7 @@ public class GuiRender {
     private static Pipeline createPipeline(VkCtx vkCtx, ShaderModule[] shaderModules, DescSetLayout[] descSetLayouts) {
         var vtxBuffStruct = new GuiVtxBuffStruct();
         var buildInfo = new PipelineBuildInfo(shaderModules, vtxBuffStruct.getVi(),
-                PostRender.COLOR_FORMAT)
+                new int[]{PostRender.COLOR_FORMAT})
         ...
     }
     ...
@@ -1008,7 +1055,7 @@ public class PostRender {
     ...
     private static Pipeline createPipeline(VkCtx vkCtx, ShaderModule[] shaderModules, DescSetLayout[] descSetLayouts) {
         var vtxBuffStruct = new EmptyVtxBuffStruct();
-        var buildInfo = new PipelineBuildInfo(shaderModules, vtxBuffStruct.getVi(), COLOR_FORMAT)
+        var buildInfo = new PipelineBuildInfo(shaderModules, vtxBuffStruct.getVi(), new int[]{COLOR_FORMAT})
         ...
     }
     ...
@@ -1021,7 +1068,7 @@ public class SwapChainRender {
     private static Pipeline createPipeline(VkCtx vkCtx, ShaderModule[] shaderModules, DescSetLayout[] descSetLayouts) {
         var vtxBuffStruct = new EmptyVtxBuffStruct();
         var buildInfo = new PipelineBuildInfo(shaderModules, vtxBuffStruct.getVi(),
-                vkCtx.getSurface().getSurfaceFormat().imageFormat())
+                new int[]{vkCtx.getSurface().getSurfaceFormat().imageFormat()})
         ...
     }
     ...
@@ -1030,7 +1077,7 @@ public class SwapChainRender {
 
 ## Setting up some lights
 
-The last step is to setup some lights in our scene. We will define the ambient light color, a directional light (we can change the direction of that light with left and  right arrows) and one green point light (we can change its position with `1` to `4` keys):
+The last step is to set up some lights in our scene. We will define the ambient light color, a directional light (we can change the direction of that light with the left and right arrows) and one green point light (we can change its position with keys `1` to `4`):
 
 ```java
 public class Main implements IGameLogic {
@@ -1073,13 +1120,12 @@ public class Main implements IGameLogic {
         ...
     }
 
-   @Override
     private void movePointLight(float x, float y, float z) {
         pointLight.setPosition(pointLight.getPosition().add(x, y, z));
     }
 
     @Override
-        public void input(EngCtx engCtx, long diffTimeMillis) {
+    public void input(EngCtx engCtx, long diffTimeMillis) {
         Scene scene = engCtx.scene();
         Window window = engCtx.window();
 
