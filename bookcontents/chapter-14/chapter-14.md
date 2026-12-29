@@ -545,8 +545,9 @@ public class LightRender {
             }
             VkUtils.imageBarrier(stack, cmdHandle, mrtAttachments.getDepthAttachment().getImage().getVkImage(),
                     VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                    VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-                    VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_2_SHADER_READ_BIT,
+                    VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
+                    VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                    VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_ACCESS_2_SHADER_READ_BIT,
                     VK_IMAGE_ASPECT_DEPTH_BIT);
                     
             vkCmdBeginRendering(cmdHandle, renderInfo);
@@ -586,8 +587,10 @@ public class LightRender {
 ```
 
 We just set the barriers associated with the output attachments used while rendering the scene. We need all the previous commands to have
-finished writing to those images. After that we just set up the viewport and the scissor and just draw a full-screen triangle like in the
-post-processing stage.
+finished writing to those images. Notice that, for the depth attachment, the source stage mask uses early and late fragment tests and the
+source access mask uses depth-stencil attachment writes, since those are the stages and accesses that write depth (unlike color attachments,
+which use color attachment output and color attachment writes). After that we just set up the viewport and the scissor and just draw a
+full-screen triangle like in the post-processing stage.
 
 We also define a resize method:
 
