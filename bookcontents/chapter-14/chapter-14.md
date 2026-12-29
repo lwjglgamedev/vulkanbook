@@ -399,8 +399,8 @@ public class LightRender {
 
         ShaderModule[] shaderModules = createShaderModules(vkCtx);
 
-        var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
-                VK_BORDER_COLOR_INT_OPAQUE_BLACK, TextureCache.MAX_MIP_LEVELS, true);
+        var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, false);
         textureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
         int numAttachments = attachments.size();
         DescSetLayout.LayoutInfo[] descSetLayouts = new DescSetLayout.LayoutInfo[numAttachments];
@@ -419,8 +419,11 @@ public class LightRender {
 ```
 
 The constructor is similar to the one used in the `PostRender` class. We will be rendering to an image just dumping color. We will use a
-single triangle to cover to cover the whole clip area and sample from the output attachments used while rendering the scene. This is why we
-create one descriptor set layout with one binding per attachment. The helper methods are:
+single triangle to cover the whole clip area and sample from the output attachments used while rendering the scene. This is why we
+create one descriptor set layout with one binding per attachment. For the texture sampler we use `VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE`
+so that texture coordinates slightly outside the `[0, 1]` range at the screen edges do not wrap around to the opposite side of the screen.
+Since the attachments we sample only have a single mip level and we are doing a 1:1 screen-space pass, we pass `1` as the mip level limit and
+disable anisotropic filtering by passing `false`. The helper methods are:
 
 ```java
 public class LightRender {

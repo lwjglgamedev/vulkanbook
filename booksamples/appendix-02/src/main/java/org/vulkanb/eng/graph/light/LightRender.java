@@ -17,7 +17,6 @@ import static org.lwjgl.vulkan.VK13.*;
 
 public class LightRender {
 
-    public static final int MAX_MIP_LEVELS = 16;
     private static final int COLOR_FORMAT = VK_FORMAT_R32G32B32A32_SFLOAT;
     private static final String DESC_ID_ATT = "LIGHT_DESC_ID_ATT";
     private static final String DESC_ID_LIGHTS = "LIGHT_DESC_ID_LIGHTS";
@@ -52,8 +51,8 @@ public class LightRender {
         lightSpecConsts = new LightSpecConsts();
         ShaderModule[] shaderModules = createShaderModules(vkCtx, lightSpecConsts);
 
-        var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
-                VK_BORDER_COLOR_INT_OPAQUE_BLACK, MAX_MIP_LEVELS, true);
+        var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
+                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, false);
         textureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
         int numAttachments = attachments.size();
         DescSetLayout.LayoutInfo[] descSetLayouts = new DescSetLayout.LayoutInfo[numAttachments + 1];
