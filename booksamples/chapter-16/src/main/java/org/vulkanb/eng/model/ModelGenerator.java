@@ -196,7 +196,8 @@ public class ModelGenerator {
             IntBuffer pMax = stack.mallocInt(1).put(1).flip();
             result = aiGetMaterialFloatArray(aiMaterial, AI_MATKEY_METALLIC_FACTOR, aiTextureType_NONE, 0, metallicArr, pMax);
             if (result != aiReturn_SUCCESS) {
-                metallicArr.put(0, 0.0f);
+                boolean hasMetRoughMap = metallicRoughTexture != null && !metallicRoughTexture.isEmpty();
+                metallicArr.put(0, hasMetRoughMap ? 1.0f : 0.0f);
             }
 
             FloatBuffer roughnessArr = stack.mallocFloat(1);

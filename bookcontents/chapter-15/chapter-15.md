@@ -35,7 +35,8 @@ public class ModelGenerator {
             IntBuffer pMax = stack.mallocInt(1).put(1).flip();
             result = aiGetMaterialFloatArray(aiMaterial, AI_MATKEY_METALLIC_FACTOR, aiTextureType_NONE, 0, metallicArr, pMax);
             if (result != aiReturn_SUCCESS) {
-                metallicArr.put(0, 0.0f);
+                boolean hasMetRoughMap = metallicRoughTexture != null && !metallicRoughTexture.isEmpty();
+                metallicArr.put(0, hasMetRoughMap ? 1.0f : 0.0f);
             }
 
             FloatBuffer roughnessArr = stack.mallocFloat(1);
@@ -53,11 +54,12 @@ public class ModelGenerator {
 ```
 
 We try to get the normal map texture and PBR metallic-roughness texture using the existing `processTexture` method with
-`aiTextureType_NORMALS` and `AI_MATKEY_GLTF_PBRMETALLICROUGHNESS_METALLICROUGHNESS_TEXTURE` texture types. We try to get metallic and
-roughness factors from material properties in case they do not define a texture map by calling the `aiGetMaterialFloatArray` Assimp function
-setting the key `AI_MATKEY_METALLIC_FACTOR` for the metallic factor and `AI_MATKEY_ROUGHNESS_FACTOR` for the roughness factor. With all the
-information we can create the `MaterialData` instance, which now receives new parameters for the normal map path, the metallic-roughness
-texture and the metallic and roughness factors. These are the changes in the `MaterialData` class:
+`aiTextureType_NORMALS` and `AI_MATKEY_GLTF_PBRMETALLICROUGHNESS_METALLICROUGHNESS_TEXTURE` texture types. We also get the metallic and
+roughness factors from the material properties. They multiply the texture values when there is a texture map, and are used directly when
+there isn't by calling the `aiGetMaterialFloatArray` Assimp function setting the key `AI_MATKEY_METALLIC_FACTOR` for the metallic factor and
+`AI_MATKEY_ROUGHNESS_FACTOR` for the roughness factor. With all the information we can create the `MaterialData` instance, which now
+receives new parameters for the normal map path, the metallic-roughness texture and the metallic and roughness factors. These are the
+changes in the `MaterialData` class:
 
 ```java
 package org.vulkanb.eng.model;
@@ -650,8 +652,8 @@ void main()
     float metallicFactor = 0.0f;
     if (material.hasRoughMap > 0) {
         vec4 metRoughValue = texture(textSampler[material.roughMapIdx], inTextCoords);
-        roughnessFactor = metRoughValue.g;
-        metallicFactor = metRoughValue.b;
+        roughnessFactor = metRoughValue.g * material.roughnessFactor;
+        metallicFactor = metRoughValue.b * material.metallicFactor;
     } else {
         roughnessFactor = material.roughnessFactor;
         metallicFactor = material.metallicFactor;
@@ -673,10 +675,9 @@ explanation about the calculations in [Normal mapping](https://learnopengl.com/A
 The main block gets the albedo color as in the previous chapter, but, after that, we discard fragments with an alpha value below a certain
 threshold. This is a trick to avoid applying lighting to transparent fragments. But, why do we do that? We are already rendering the
 non-transparent objects first. The reason for that is that we are outputting not only color information but normals and PBR data, which will
-be used in the lighting stage to calculate the final color. And by doing so, we are blending not only color information (which would work
-ok just by rendering non-transparent objects first), but all this additional information (normals, etc.). We would be getting normals that
-are a mix of the non-transparent fragments with the transparent ones. You can see in the next figure the effect of applying and not applying
-this fix, when examining some transparent objects:
+be used in the lighting stage to calculate the final color. Only albedo would be blended. Position, normals and PBR data have an alpha of
+1.0, so an almost invisible fragment would completely replace the data of the surface behind it. You can see in the next figure the effect
+of applying and not applying this fix, when examining some transparent objects:
 
 <img src="rc15-artifacts.png" title="" alt="Transparent artifacts" data-align="center">
 
