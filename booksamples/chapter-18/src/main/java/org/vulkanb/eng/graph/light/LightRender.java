@@ -20,7 +20,7 @@ public class LightRender {
     private static final int COLOR_FORMAT = VK_FORMAT_R32G32B32A32_SFLOAT;
     private static final String DESC_ID_ATT = "LIGHT_DESC_ID_ATT";
     private static final String DESC_ID_LIGHTS = "LIGHT_DESC_ID_LIGHTS";
-    private static final String DESC_ID_SCENE = "LIGHT_DESC_ID_SCENE ";
+    private static final String DESC_ID_SCENE = "LIGHT_DESC_ID_SCENE";
     private static final String DESC_ID_SHADOW_MATRICES = "LIGHT_DESC_ID_SHADOW_MATRICES";
     private static final String FRAGMENT_SHADER_FILE_GLSL = "resources/shaders/light_frg.glsl";
     private static final String FRAGMENT_SHADER_FILE_SPV = FRAGMENT_SHADER_FILE_GLSL + ".spv";

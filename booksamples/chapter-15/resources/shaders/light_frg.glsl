@@ -2,7 +2,7 @@
 #extension GL_EXT_scalar_block_layout: require
 
 // CREDITS: Most of the functions here have been obtained from this link: https://github.com/SaschaWillems/Vulkan
-// developed by Sascha Willems, https://twitter.com/JoeyDeVriez, and licensed under the terms of the MIT License (MIT)
+// developed by Sascha Willems and licensed under the terms of the MIT License (MIT)
 
 const int MAX_LIGHTS = 10;
 const float PI = 3.14159265359;
@@ -71,15 +71,14 @@ vec3 fresnelSchlick(float cosTheta, vec3 F0) {
 
 vec3 calculatePointLight(Light light, vec3 worldPos, vec3 V, vec3 N, vec3 F0, vec3 albedo, float metallic, float roughness) {
     vec3 tmpSub = light.position - worldPos;
-    vec3 L = normalize(tmpSub - worldPos);
+    vec3 L = normalize(tmpSub);
     vec3 H = normalize(V + L);
 
     // Calculate distance and attenuation
     float distance = length(tmpSub);
     float attenuation = 1.0 / (distance * distance);
-    float intensity = 10.0f;
     vec3 radiance = light.color * light.intensity * attenuation;
-
+    
     // Cook-Torrance BRDF
     float NDF = distributionGGX(N, H, roughness);
     float G = geometrySmith(N, V, L, roughness);
