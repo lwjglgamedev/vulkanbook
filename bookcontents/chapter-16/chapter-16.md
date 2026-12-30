@@ -13,11 +13,18 @@ You can find the complete source code for this chapter
 
 In order to render shadows, we just need to render the scene from the light point of view creating a depth map. Later on, when rendering the
 scene, we transform the coordinates of the fragment being rendered to the light view space and check its depth. If its depth is lower than
-the depth stored in the depth map for those coordinates, it will mean that the fragment is not in shadows. In our case, we will be calculating shadows for a single directional light, so when rendering the depth map we will be using an orthographic projection (you can think about a directional light as a source which casts parallel rays from infinity. Those rays do not converge at a focal point.)
+the depth stored in the depth map for those coordinates, it will mean that the fragment is not in shadows. In our case, we will be
+calculating shadows for a single directional light, so when rendering the depth map we will be using an orthographic projection (you can
+think about a directional light as a source which casts parallel rays from infinity. Those rays do not converge at a focal point.)
 
 <img src="rc16-light-projection.svg" title="" alt="Light projection" data-align="center">
 
-The problem with shadow depth maps is their resolution: we need to cover a wide area, and in order to get high quality visuals we would need huge images to store that information. One possible solution for that is cascade shadow maps. It is based on the fact that shadows of objects that are closer to the camera need to have a higher quality than shadows for distant objects. The approach that Cascaded Shadow Maps (CSMs) use is to divide the view frustum into several splits. Splits closer to the camera cover a smaller amount of space whilst distant regions cover much wider regions. CSMs use one depth map per split. For each of these splits, the depth map is rendered, adjusting the light view and projection matrices to cover each split.
+The problem with shadow depth maps is their resolution: we need to cover a wide area, and in order to get high quality visuals we would
+need huge images to store that information. One possible solution for that is cascade shadow maps. It is based on the fact that shadows of
+objects that are closer to the camera need to have a higher quality than shadows for distant objects. The approach that Cascaded Shadow Maps
+(CSMs) use is to divide the view frustum into several splits. Splits closer to the camera cover a smaller amount of space whilst distant
+regions cover much wider regions. CSMs use one depth map per split. For each of these splits, the depth map is rendered, adjusting the light
+view and projection matrices to cover each split.
 
 Specifically, we will use the Variance Shadow Mapping (VSM) technique to generate and calculate shadows. In previous versions,
 we just computed the depth for the different shadow map cascades. This caused several artifacts which were difficult to mitigate,
@@ -30,7 +37,11 @@ edges and smooth transitions.
 
 ## Rendering the depth map
 
-We will start by creating a new package, `org.vulkanb.eng.graph.shadow`, that will hold all the code related to calculating and rendering the shadow maps. The first class in this package will be responsible for calculating the matrices required to render the shadow maps from the light's perspective. The class is named `CascadeData` and will store the projection view matrix (from the light's perspective) for a specific cascade shadow split (`projViewMatrix` attribute) and the far plane distance for its ortho-projection matrix (`splitDistance` attribute):
+We will start by creating a new package, `org.vulkanb.eng.graph.shadow`, that will hold all the code related to calculating and rendering
+the shadow maps. The first class in this package will be responsible for calculating the matrices required to render the shadow maps from
+the light's perspective. The class is named `CascadeData` and will store the projection view matrix (from the light's perspective) for a
+specific cascade shadow split (`projViewMatrix` attribute) and the far plane distance for its ortho-projection matrix (`splitDistance`
+attribute):
 
 ```java
 package org.vulkanb.eng.graph.shadow;
@@ -152,7 +163,9 @@ public class ShadowUtils {
 }
 ```
 
-We start by retrieving the matrices that we will need to calculate the splits data, the view and projection matrices, the light position and the near and far clip planes of the perspective projection we are using to render the scene. With that information we can calculate the split distances for each of the shadow cascades:
+We start by retrieving the matrices that we will need to calculate the splits data, the view and projection matrices, the light position and
+the near and far clip planes of the perspective projection we are using to render the scene. With that information we can calculate the
+split distances for each of the shadow cascades:
 
 ```java
 public class ShadowUtils {
@@ -177,9 +190,18 @@ public class ShadowUtils {
 }
 ```
 
-The algorithm used to calculate the split positions uses a logarithmic scheme to better distribute the distances. We could also use other approaches, such as splitting the cascades evenly, or according to a pre-set proportion. The advantage of the logarithmic scheme is that it uses less space for near view splits, achieving a higher resolution for the elements closer to the camera. You can check the [NVIDIA article](https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch10.html) for the math details. The `cascadeSplits` array will have a set of values in the range [0, 1] which we will use later on to perform the required calculations to get the split distances and the projection matrices for each cascade.
+The algorithm used to calculate the split positions uses a logarithmic scheme to better distribute the distances. We could also use other
+approaches, such as splitting the cascades evenly, or according to a pre-set proportion. The advantage of the logarithmic scheme is that it
+uses less space for near view splits, achieving a higher resolution for the elements closer to the camera. You can check the
+[NVIDIA article](https://developer.nvidia.com/gpugems/GPUGems3/gpugems3_ch10.html) for the math details. The `cascadeSplits` array will
+have a set of values in the range [0, 1] which we will use later on to perform the required calculations to get the split distances and the
+projection matrices for each cascade.
 
-Now we define a loop to calculate all the data for the cascade splits. In that loop, we first create the frustum corners in NDC (Normalized Device Coordinates) space. After that, we project those coordinates into world space by using the inverse of the view and perspective matrices. Since we are using directional lights, we will use orthographic projection matrices for rendering the shadow maps; this is the reason why we set, as the NDC coordinates, just the limits of the cube that contains the visible volume (distant objects will not be rendered smaller, as in the perspective projection).
+Now we define a loop to calculate all the data for the cascade splits. In that loop, we first create the frustum corners in NDC (Normalized
+Device Coordinates) space. After that, we project those coordinates into world space by using the inverse of the view and perspective
+matrices. Since we are using directional lights, we will use orthographic projection matrices for rendering the shadow maps; this is the
+reason why we set, as the NDC coordinates, just the limits of the cube that contains the visible volume (distant objects will not be
+rendered smaller, as in the perspective projection).
 
 ```java
 public class ShadowUtils {
@@ -215,7 +237,9 @@ public class ShadowUtils {
 }
 ```
 
-At this point, `frustumCorners` variable has the coordinates of a cube which contains the visible space, but we need the world coordinates for this specific cascade split. Therefore, the next step is to put the cascade distances calculated at the beginning of the method into work. We adjust the coordinates of near and far planes for this specific split according to the pre-calculated distances:
+At this point, `frustumCorners` variable has the coordinates of a cube which contains the visible space, but we need the world coordinates
+for this specific cascade split. Therefore, the next step is to put the cascade distances calculated at the beginning of the method into
+work. We adjust the coordinates of near and far planes for this specific split according to the pre-calculated distances:
 
 ```java
 public class ShadowUtils {
@@ -268,7 +292,8 @@ public class ShadowUtils {
 }
 ```
 
-With that information, we can now calculate the view matrix, from the light point of view and the orthographic projection matrix as well as the split distance (in camera view coordinates):
+With that information, we can now calculate the view matrix, from the light point of view and the orthographic projection matrix as well as
+the split distance (in camera view coordinates):
 
 ```java
 public class ShadowUtils {
@@ -315,7 +340,17 @@ public class ShadowUtils {
 }
 ```
 
-The next step is to create a new class that will control the rendering of the shadow maps. The class will be named `ShadowRender` and will render the scene from the light point of view for each shadow split. That information will be stored as a depth map, which in our case, will be a multi-layered image. One approach to achieve this is to render the scene, from the light point of view for each of the cascades individually. We would be rendering the scene as many times as cascade splits we have, storing the depth information for each split in a layer. We can do this much better: we could achieve the same results just by submitting the drawing commands for the scene elements once, by using a geometry shader. Geometry shaders are executed between vertex and fragment shaders, allowing us to transform the primitives. In this specific case, we will use them to generate new primitives, one for each of the cascade splits taking as an input the original primitives which are generated in the vertex shader while rendering the scene. That is, taking a single triangle we will be generating three triangles, one per cascade split. We will see the details when examining the shaders, however, keep in mind that in this case we will be using a set of vertex-geometry-fragment shaders, instead of the usual vertex-fragment shaders pair that we have been employing in previous chapters.
+The next step is to create a new class that will control the rendering of the shadow maps. The class will be named `ShadowRender` and will
+render the scene from the light point of view for each shadow split. That information will be stored as a depth map, which in our
+case, will be a multi-layered image. One approach to achieve this is to render the scene, from the light point of view for each of the
+cascades individually. We would be rendering the scene as many times as cascade splits we have, storing the depth information for each
+split in a layer. We can do this much better: we could achieve the same results just by submitting the drawing commands for the scene
+elements once, by using a geometry shader. Geometry shaders are executed between vertex and fragment shaders, allowing us to transform the
+primitives. In this specific case, we will use them to generate new primitives, one for each of the cascade splits taking as an input the
+original primitives which are generated in the vertex shader while rendering the scene. That is, taking a single triangle we will be
+generating three triangles, one per cascade split. We will see the details when examining the shaders, however, keep in mind that in this
+case we will be using a set of vertex-geometry-fragment shaders, instead of the usual vertex-fragment shaders pair that we have been
+employing in previous chapters.
 
 The `ShadowRender` class starts like this:
 
@@ -423,7 +458,8 @@ if fragments are in shadow. We will handle this as a color attachment using the 
 refer to this attachment as the VSM attachment.
 
 The rest of the code is quite similar to the other render classes defined before: we create the attachments, shaders,
-descriptor sets associated to the uniforms / buffers used in the shader and the pipeline. We need to define a constant in the `Scene` class to set up the maximum number of cascade shadow maps:
+descriptor sets associated to the uniforms / buffers used in the shader and the pipeline. We need to define a constant in the `Scene` class
+to set up the maximum number of cascade shadow maps:
 
 ```java
 public class Scene {
@@ -527,7 +563,8 @@ about layers and size apply. The rest of the methods to create attachment inform
 are quite similar. In this case, we are using three shader modules for vertex, geometry and fragment shading. We
 need to store the VSM color attachment, this is why we use `VK_ATTACHMENT_STORE_OP_STORE`, because we will sample it while applying lights.
 
-The `ShadowRender` class also defines a `cleanup` method to free the resources and some getters to retrieve the shadow (VSM) attachment and the cascade shadows.
+The `ShadowRender` class also defines a `cleanup` method to free the resources and some getters to retrieve the shadow (VSM) attachment and
+the cascade shadows.
 
 ```java
 public class ShadowRender {
@@ -560,8 +597,9 @@ public class ShadowRender {
 }
 ```
 
-We will also provide a method to load material information, that is, to create associated descriptor sets to be able to access the materials buffer. We need this in order
-to prevent rendering depth information for transparent objects. This will be done in the `loadMaterials` method:
+We will also provide a method to load material information, that is, to create associated descriptor sets to be able to access the materials
+buffer. We need this in order to prevent rendering depth information for transparent objects. This will be done in the `loadMaterials`
+method:
 
 ```java
 public class ShadowRender {
@@ -676,7 +714,8 @@ public class ShadowRender {
 The method is quite similar to the one used in the `ScnRender` class, with the following differences:
 
 - We update cascade shadow maps information.
-- We do not need to render opaque elements first since we will not be using blending, we will just discard fragments below a certain transparent threshold.
+- We do not need to render opaque elements first since we will not be using blending, we will just discard fragments below a certain
+transparent threshold.
 - We need to set up an image barrier over the VSM attachment image. We need to wait for any previous command in the output
 color stage to finish, and we need to ensure that the image is in the `VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL` layout.
 We do not need to set up a barrier for the depth attachment since its contents will not be stored; we just use it
@@ -711,7 +750,8 @@ public class ShadowRender {
 
 Since the image used to update shadow maps does not depend on the screen size, we do not need to provide a `resize` method.
 
-The vertex shader (`shadow_vtx.glsl`) is quite simple, we just apply the model matrix, passed as a push constant, to transform the input coordinates. We also need to pass the texture coordinates to the next shader (geometry).
+The vertex shader (`shadow_vtx.glsl`) is quite simple, we just apply the model matrix, passed as a push constant, to transform the input
+coordinates. We also need to pass the texture coordinates to the next shader (geometry).
 
 ```glsl
 #version 450
@@ -775,11 +815,25 @@ void main()
 }
 ```
 
-First of all, unfortunately, we cannot pass the number of cascade splits as a specialization constant or as a uniform. The geometry shader will be instanced (please do not mix this with instanced rendering, which is a different concept), that is we will be generating multiple primitives (triangles) for a single input primitive. That is, the geometry shader will be executed, instanced, many times for each input triangle. This is controlled by the `invocations` parameter in the layout qualifier. This parameter requires a literal integer, therefore, we cannot use uniforms or specialization constants to pass the number of splits. Please keep this in mind if you want to modify that number, you will need to update the geometry shader manually. Taking all of this into consideration, the main method contains a loop that will generate as many vertices as the input primitive has, multiplied by the number of invocations. For each of them, we will apply the projection view matrix associated to one of the cascade splits, storing that information in a specific layer of the VSM attachment. The geometry shader will be executed three times for each input primitive, therefore, a single triangle will generate three triangles.
+First of all, unfortunately, we cannot pass the number of cascade splits as a specialization constant or as a uniform. The geometry shader
+will be instanced (please do not mix this with instanced rendering, which is a different concept), that is we will be generating multiple
+primitives (triangles) for a single input primitive. That is, the geometry shader will be executed, instanced, many times for each input
+triangle. This is controlled by the `invocations` parameter in the layout qualifier. This parameter requires a literal integer, therefore,
+we cannot use uniforms or specialization constants to pass the number of splits. Please keep this in mind if you want to modify that
+number, you will need to update the geometry shader manually. Taking all of this into consideration, the main method contains a loop that
+will generate as many vertices as the input primitive has, multiplied by the number of invocations. For each of them, we will apply the
+projection view matrix associated to one of the cascade splits, storing that information in a specific layer of the VSM attachment. The
+geometry shader will be executed three times for each input primitive, therefore, a single triangle will generate three triangles.
 
-If we do not want to use geometry shaders, we could get the same results without them. In this case, however, we would need to record the commands to draw the scene items as many times as cascade splits we have. In this approach we would also need dedicated image views (one per split) to dump the results to a specific layer of the output attachment. In a fragment shader we cannot specify the layer where we should dump the results. In the geometry shader, we are setting this by using the `gl_Layer` pre-built variable, which is assigned to the iteration of the geometry shader (from `0` to `invocations - 1`).
+If we do not want to use geometry shaders, we could get the same results without them. In this case, however, we would need to record the
+commands to draw the scene items as many times as cascade splits we have. In this approach we would also need dedicated image views (one
+per split) to dump the results to a specific layer of the output attachment. In a fragment shader we cannot specify the layer where we
+should dump the results. In the geometry shader, we are setting this by using the `gl_Layer` pre-built variable, which is assigned to the
+iteration of the geometry shader (from `0` to `invocations - 1`).
 
-Another important aspect is that we receive the texture coordinates in the `inTextCoords` input variable. This is declared as an array, which is mandatory for input variables in geometry shaders. We use that input variable to pass it to the fragment shader stage using the `outTextCoords` variable.
+Another important aspect is that we receive the texture coordinates in the `inTextCoords` input variable. This is declared as an
+array, which is mandatory for input variables in geometry shaders. We use that input variable to pass it to the fragment shader stage using
+the `outTextCoords` variable.
 
 The fragment shader, `shadow_frg.glsl`, is defined like this:
 ```glsl
@@ -836,7 +890,9 @@ void main()
 }
 ```
 
-As you can see, we use the texture coordinates to check the level of transparency of the fragment and discard the ones below `0.5`. By doing so, we will control that transparent fragments will not cast any shadow. Keep in mind that if you do not need to support transparent elements, you can remove this check. In the shader, we dump the depth and depth squared values as a result. We adjust depth squared a
+As you can see, we use the texture coordinates to check the level of transparency of the fragment and discard the ones below `0.5`. By doing
+so, we will control that transparent fragments will not cast any shadow. Keep in mind that if you do not need to support transparent
+elements, you can remove this check. In the shader, we dump the depth and depth squared values as a result. We adjust depth squared a
 little bit to avoid light bleeding effects. These effects may occur if the attachment is blurred or downsampled. Light bleeding
 occurs when Chebyshev's inequality, used in the light phase, overestimates the visibility probability due to incorrect variance
 from filtering. If we add a term proportional to the local depth variation, we compensate interpolation errors. The `dFdx` and `dFdy`
@@ -868,7 +924,9 @@ public class Attachment {
 
 ## Changes in light stage
 
-Prior to reviewing the changes in the `LightRender` class, we will examine the changes in the shaders so we can better understand the modifications required in that class. The vertex shader (`light_vtx.glsl`) does not need to be modified at all, the changes will affect the fragment shader (`light_frg.glsl`). Let's dissect the changes. First, we will define a set of specialization constants:
+Prior to reviewing the changes in the `LightRender` class, we will examine the changes in the shaders so we can better understand the
+modifications required in that class. The vertex shader (`light_vtx.glsl`) does not need to be modified at all, the changes will affect the
+fragment shader (`light_frg.glsl`). Let's dissect the changes. First, we will define a set of specialization constants:
 
 ```glsl
 ...
@@ -880,7 +938,8 @@ layout (constant_id = 1) const int DEBUG_SHADOWS = 0;
 Description of the constants:
 
 - `SHADOW_MAP_CASCADE_COUNT`: It will hold the number of splits we are going to have.
-- `DEBUG_SHADOWS`: This will control if we apply a color to the fragments to identify the cascade split to which they will be assigned (it will need to have the value `1` to activate this).
+- `DEBUG_SHADOWS`: This will control if we apply a color to the fragments to identify the cascade split to which they will be assigned (it
+will need to have the value `1` to activate this).
 
 We will also need to pass cascade shadows information along with the view matrix to determine how shadows affect the final fragment color:
 
@@ -905,7 +964,9 @@ layout(scalar, set = 3, binding = 0) uniform SceneInfo {
 } sceneInfo;
 ```
 
-We will create a new function, named `calcVisibility`, which given a world position and a cascade split index, will return a shadow factor that will be applied to the final fragment color. If the fragment is not affected by a shadow, the result will be `1`, if it is, it will be `0`. This function will use Chebyshev's inequality, defined in the `chebyshevUpperBound` function.
+We will create a new function, named `calcVisibility`, which given a world position and a cascade split index, will return a shadow factor
+that will be applied to the final fragment color. If the fragment is not affected by a shadow, the result will be `1`, if it is, it will be
+`0`. This function will use Chebyshev's inequality, defined in the `chebyshevUpperBound` function.
 
 ```glsl
 float chebyshevUpperBound(vec2 moments, float t) {
@@ -939,7 +1000,10 @@ float calcVisibility(vec4 worldPosition, uint cascadeIndex) {
 }
 ```
 
-This function transforms from world space to the NDC space of the directional light, for a specific cascade split, using its orthographic projection. That is, we multiply world space by the projection view matrix of the specified cascade split. After that, we need to transform those coordinates to texture coordinates (that are in the range [0, 1], starting at the top left corner). With that information, we check if it is affected by shadow or not by calling the `chebyshevUpperBound` function.
+This function transforms from world space to the NDC space of the directional light, for a specific cascade split, using its orthographic
+projection. That is, we multiply world space by the projection view matrix of the specified cascade split. After that, we need to transform
+those coordinates to texture coordinates (that are in the range [0, 1], starting at the top left corner). With that information, we check if
+it is affected by shadow or not by calling the `chebyshevUpperBound` function.
 
 The `main` function is defined like this:
 
@@ -1005,10 +1069,12 @@ void main() {
 }
 ```
 
-Basically, we iterate over the cascade shadow splits to select the one that matches the view distance and use that index. With that information we invoke the `calcVisibility` function.
-Finally, if the debug mode is activated we apply a color to that fragment to identify the cascades we are using.
+Basically, we iterate over the cascade shadow splits to select the one that matches the view distance and use that index. With that
+information we invoke the `calcVisibility` function. Finally, if the debug mode is activated we apply a color to that fragment to identify
+the cascades we are using.
 
-Before examining the changes in the `LightRender` class we will create a new class named `LightSpecConsts` which will create the required structures that will hold specialization constants information. The class is defined like this:
+Before examining the changes in the `LightRender` class we will create a new class named `LightSpecConsts` which will create the required
+structures that will hold specialization constants information. The class is defined like this:
 
 ```java
 package org.vulkanb.eng.graph.light;
@@ -1069,11 +1135,13 @@ public class LightSpecConsts {
 ```
 
 First, we create a buffer that will hold the specialization constants data, which will be the number of cascade shadows and the
-debug flag. We need to create one `VkSpecializationMapEntry` for each specialization constant. The `VkSpecializationMapEntry` defines the numerical identifier used by the constant, the size of the data and the offset in the buffer that holds the data for all the constants. With all that information, we create the `VkSpecializationInfo` structure.
+debug flag. We need to create one `VkSpecializationMapEntry` for each specialization constant. The `VkSpecializationMapEntry` defines the
+numerical identifier used by the constant, the size of the data and the offset in the buffer that holds the data for all the constants. With
+all that information, we create the `VkSpecializationInfo` structure.
 
-Now we can examine the changes in the `LightRender` class. First, we will create new attributes for the specialization constants and the cascade shadows data (we will
-need one buffer per frame in flight in this case to be able to update it in each frame). This will require new descriptor sets. We will also need more space for
-scene information:
+Now we can examine the changes in the `LightRender` class. First, we will create new attributes for the specialization constants and the
+cascade shadows data (we will need one buffer per frame in flight in this case to be able to update it in each frame). This will require new
+descriptor sets. We will also need more space for scene information:
 
 ```java
 public class LightRender {
@@ -1153,7 +1221,8 @@ public class LightRender {
 }
 ```
 
-We will be sampling the shadow (VSM) attachment, so we need an extra descriptor set layout for that. The `render` method also needs to be updated:
+We will be sampling the shadow (VSM) attachment, so we need an extra descriptor set layout for that. The `render` method also needs to be
+updated:
 
 ```java
 public class LightRender {
@@ -1183,9 +1252,10 @@ public class LightRender {
 }
 ```
 
-We now need to receive as a parameter the shadow (VSM) attachment. We will also need to set up an image barrier to be sure that the shadow stage has finished. We need to
-ensure that there are no tasks writing to it in the `VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT` when we reach that stage to read from it. We also need
-to bind the new descriptor set for the cascade shadow map data. We need to create a new method to write cascade shadow map data into a buffer:
+We now need to receive as a parameter the shadow (VSM) attachment. We will also need to set up an image barrier to be sure that the shadow
+stage has finished. We need to ensure that there are no tasks writing to it in the `VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT` when we
+reach that stage to read from it. We also need to bind the new descriptor set for the cascade shadow map data. We need to create a new
+method to write cascade shadow map data into a buffer:
 
 ```java
 public class LightRender {
@@ -1352,8 +1422,8 @@ public class Render {
 }
 ```
 
-The `LightRender` class now needs the shadow (VSM) attachment to sample it during shadow calculations, therefore we need to take this into consideration while instantiating it
-or when resizing.
+The `LightRender` class now needs the shadow (VSM) attachment to sample it during shadow calculations, therefore we need to take this into
+consideration while instantiating it or when resizing.
 
 The `EngCfg` class also needs to be updated to read the additional properties that control depth map generation:
 
@@ -1381,7 +1451,8 @@ public class EngCfg {
 }
 ```
 
-In the `Main` class we will make some changes to add another model, for a tree, remove the point light and the associated keyboard controls. We will also modify camera position:
+In the `Main` class we will make some changes to add another model, for a tree, remove the point light and the associated keyboard controls.
+We will also modify camera position:
 
 ```java
 public class Main implements IGameLogic {
@@ -1430,7 +1501,9 @@ public class Main implements IGameLogic {
 }
 ```
 
-Finally, to complete all the changes, we have to enable depth clamp to avoid near plane clipping and also enable support for geometry shaders:
+Finally, to complete all the changes, we have to enable depth clamp to avoid near plane clipping and also enable support for geometry
+shaders:
+
 ```java
 public class Device {
     ...
@@ -1504,11 +1577,13 @@ public class Pipeline {
 }
 ```
 
-We are now done with the changes, you should now be able to see the scene with shadows applied, as in the following screenshot (you can also move the light direction with left and right arrows):
+We are now done with the changes, you should now be able to see the scene with shadows applied, as in the following screenshot (you can also
+move the light direction with left and right arrows):
 
 <img src="rc16-screen-shot.png" title="" alt="Screen Shot" data-align="center">
 
-As a bonus, you can try to activate the cascade shadow debug to show the cascade splits (parameters have been tweaked to better show the splits):
+As a bonus, you can try to activate the cascade shadow debug to show the cascade splits (parameters have been tweaked to better show the
+splits):
 
 <img src="rc16-screen-shot-debug.png" title="" alt="Screen Shot (Debug)" data-align="center">
 
