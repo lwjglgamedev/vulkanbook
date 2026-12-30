@@ -49,6 +49,7 @@ public class Main implements IGameLogic {
         models.add(treeModel);
         Entity treeEntity = new Entity("treeEntity", treeModel.id(), new Float3(0.0f, 0.0f, 0.0f));
         treeEntity.setScale(0.005f);
+        treeEntity.updateModelMatrix();
         scene.addEntity(treeEntity);
         materials.addAll(ModelLoader.loadMaterials("resources/models/tree/tree_mat.json"));
 
