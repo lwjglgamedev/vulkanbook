@@ -559,19 +559,20 @@ void main()
 {
     vec4 worldPos = push_constants.modelMatrix * vec4(inPos, 1);
     gl_Position   = projUniform.matrix * viewUniform.matrix * worldPos;
-    mat3 mNormal  = transpose(inverse(mat3(push_constants.modelMatrix)));
+    mat3 mModel   = mat3(push_constants.modelMatrix);
+    mat3 mNormal  = transpose(inverse(mModel));
     outPos        = worldPos;
-    outNormal     = mNormal * normalize(inNormal);
-    outTangent    = mNormal * normalize(inTangent);
-    outBitangent  = mNormal * normalize(inBitangent);
+    outNormal     = normalize(mNormal * inNormal);
+    outTangent    = normalize(mModel * inTangent);
+    outBitangent  = normalize(mModel * inBitangent);
     outTextCoords = inTextCoords;
 }
 ```
 
 As you can see, since we have modified the vertex buffer structure, we need to define the new input attributes for the normal, tangent and
 bitangent coordinates. We will transform these values in this shader and pass them to the fragment shader (to dump them in the output
-attachments). As you can see the normals, tangents and bitangents are transformed transposing and inverting the model matrix since they are
-directional vectors and we need to preserve their orthogonality.
+attachments). As you can see, normals are transformed with the inverse transpose of the model matrix, so they stay perpendicular to the
+surface even with non-uniform scaling. Tangents and bitangents lie along the surface, so they are transformed with the model matrix itself.
 
 The `scn_frg.glsl` fragment shader is defined like this:
 
