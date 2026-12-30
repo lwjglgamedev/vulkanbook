@@ -122,7 +122,7 @@ public class ShadowUtils {
         // Utility class
     }
 
-    // Function are derived from Vulkan examples from Sascha Willems, and licensed under the MIT License:
+    // Functions are derived from Vulkan examples from Sascha Willems, and licensed under the MIT License:
     // https://github.com/SaschaWillems/Vulkan/tree/master/examples/shadowmappingcascade, which are based on
     // https://johanmedestrom.wordpress.com/2016/03/18/opengl-cascaded-shadow-maps/
     // combined with this source: https://github.com/TheRealMJP/Shadows
@@ -273,9 +273,9 @@ public class ShadowUtils {
             // Get frustum center
             var frustumCenter = new Float3(0.0f);
             for (int j = 0; j < 8; j++) {
-                frustumCenter.add(frustumCorners[j]);
+                frustumCenter = frustumCenter.add(frustumCorners[j]);
             }
-            frustumCenter.div(8.0f);
+            frustumCenter = frustumCenter.div(8.0f);
 
             var up = UP;
             float sphereRadius = 0.0f;
@@ -320,9 +320,9 @@ public class ShadowUtils {
 
             // Stabilize shadow
             int shadowMapSize = EngCfg.getInstance().getShadowMapSize();
-            Float4 shadowOrigin = new Float4(0.0f, 0.0f, 0.0f, 1.0f);
-            Float4 roundOffset = lightViewMatrix.mul(new Float4(0.0f, 0.0f, 0.0f, 1.0f))
+            Float4 shadowOrigin = lightViewMatrix.mul(new Float4(0.0f, 0.0f, 0.0f, 1.0f))
                     .mul(shadowMapSize / 2.0f);
+            Float4 roundOffset = shadowOrigin.round().sub(shadowOrigin).mul(2.0f / shadowMapSize);
             lightOrthoMatrix = lightOrthoMatrix
                     .withM03(lightOrthoMatrix.m03() + roundOffset.x())
                     .withM13(lightOrthoMatrix.m13() + roundOffset.y());
@@ -714,8 +714,8 @@ public class ShadowRender {
 The method is quite similar to the one used in the `ScnRender` class, with the following differences:
 
 - We update cascade shadow maps information.
-- We do not need to render opaque elements first since we will not be using blending, we will just discard fragments below a certain
-transparent threshold.
+- We do not need to render opaque elements before transparent ones since we will not be using blending, we will just discard fragments below
+a certain transparent threshold.
 - We need to set up an image barrier over the VSM attachment image. We need to wait for any previous command in the output
 color stage to finish, and we need to ensure that the image is in the `VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL` layout.
 We do not need to set up a barrier for the depth attachment since its contents will not be stored; we just use it

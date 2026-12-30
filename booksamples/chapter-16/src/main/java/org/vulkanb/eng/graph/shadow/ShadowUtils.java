@@ -16,7 +16,7 @@ public class ShadowUtils {
         // Utility class
     }
 
-    // Function are derived from Vulkan examples from Sascha Willems, and licensed under the MIT License:
+    // Functions are derived from Vulkan examples from Sascha Willems, and licensed under the MIT License:
     // https://github.com/SaschaWillems/Vulkan/tree/master/examples/shadowmappingcascade, which are based on
     // https://johanmedestrom.wordpress.com/2016/03/18/opengl-cascaded-shadow-maps/
     // combined with this source: https://github.com/TheRealMJP/Shadows
@@ -94,9 +94,9 @@ public class ShadowUtils {
             // Get frustum center
             var frustumCenter = new Float3(0.0f);
             for (int j = 0; j < 8; j++) {
-                frustumCenter.add(frustumCorners[j]);
+                frustumCenter = frustumCenter.add(frustumCorners[j]);
             }
-            frustumCenter.div(8.0f);
+            frustumCenter = frustumCenter.div(8.0f);
 
             var up = UP;
             float sphereRadius = 0.0f;
@@ -109,11 +109,10 @@ public class ShadowUtils {
             var maxExtents = new Float3(sphereRadius, sphereRadius, sphereRadius);
             var minExtents = maxExtents.mul(-1.0f);
 
-            var lightDir = new Float3(lightPos.x(), lightPos.y(), lightPos.z());
             // Get position of the shadow camera
             var shadowCameraPos = frustumCenter.add(lightPos.mul(minExtents.z()));
 
-            float dot = java.lang.Math.abs(new Float3(lightPos.x(), lightPos.y(), lightPos.z()).dot(up));
+            float dot = java.lang.Math.abs(lightPos.dot(up));
             if (dot == 1.0f) {
                 up = UP_ALT;
             }
@@ -124,9 +123,9 @@ public class ShadowUtils {
 
             // Stabilize shadow
             int shadowMapSize = EngCfg.getInstance().getShadowMapSize();
-            Float4 shadowOrigin = new Float4(0.0f, 0.0f, 0.0f, 1.0f);
-            Float4 roundOffset = lightViewMatrix.mul(new Float4(0.0f, 0.0f, 0.0f, 1.0f))
+            Float4 shadowOrigin = lightViewMatrix.mul(new Float4(0.0f, 0.0f, 0.0f, 1.0f))
                     .mul(shadowMapSize / 2.0f);
+            Float4 roundOffset = shadowOrigin.round().sub(shadowOrigin).mul(2.0f / shadowMapSize);
             lightOrthoMatrix = lightOrthoMatrix
                     .withM03(lightOrthoMatrix.m03() + roundOffset.x())
                     .withM13(lightOrthoMatrix.m13() + roundOffset.y());
