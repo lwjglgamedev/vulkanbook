@@ -128,6 +128,10 @@ void main() {
     float roughness = pbr.g;
     float metallic  = pbr.b;
 
+    if (dot(normal, normal) == 0.0) {
+        outFragColor = vec4(albedo, 1.0);
+        return;
+    }
     vec3 N = normalize(normal);
     vec3 V = normalize(sceneInfo.camPos - worldPos);
 
