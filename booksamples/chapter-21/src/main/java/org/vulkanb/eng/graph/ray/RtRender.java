@@ -318,7 +318,7 @@ public class RtRender {
                 int numMeshes = meshList.size();
                 for (int j = 0; j < numMeshes; j++) {
                     VulkanMesh mesh = meshList.get(j);
-                    int materialIdx = materialsCache.getPosition(mesh.materialdId());
+                    int materialIdx = materialsCache.getPosition(mesh.materialId());
                     var vtxBuffAddress = VkUtils.getBufferAddressConst(stack, vkCtx, mesh.verticesBuffer().getBuffer());
                     var idxBuffAddress = VkUtils.getBufferAddressConst(stack, vkCtx, mesh.indicesBuffer().getBuffer());
                     meshInfoList.add(new MeshInfo(materialIdx, vtxBuffAddress.deviceAddress(), idxBuffAddress.deviceAddress()));

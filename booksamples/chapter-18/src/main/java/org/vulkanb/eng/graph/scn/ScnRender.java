@@ -256,7 +256,7 @@ public class ScnRender {
             int numMeshes = vulkanMeshList.size();
             for (int j = 0; j < numMeshes; j++) {
                 var vulkanMesh = vulkanMeshList.get(j);
-                String materialId = vulkanMesh.materialdId();
+                String materialId = vulkanMesh.materialId();
                 int materialIdx = materialsCache.getPosition(materialId);
                 VulkanMaterial vulkanMaterial = materialsCache.getMaterial(materialId);
                 if (vulkanMaterial == null) {

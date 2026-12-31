@@ -180,7 +180,7 @@ void main() {
     F0 = mix(F0, albedo, metallic);
 
     uint cascadeIndex = 0;
-    vec4 viewPos = sceneInfo.viewMatrix * worldPosW;
+    vec4 viewPos = sceneInfo.viewMatrix * vec4(worldPos, 1.0);
     for (uint i = 0; i < SHADOW_MAP_CASCADE_COUNT - 1; ++i) {
         if (viewPos.z < shadows.cascadeshadows[i].splitDistance.x) {
             cascadeIndex = i + 1;
@@ -192,13 +192,13 @@ void main() {
     for (uint i = 0; i < sceneInfo.numLights; i++) {
         Light light = lights.lights[i];
         if (light.directional == 1) {
-            Lo += calculateDirectionalLight(light, V, N, F0, albedo, metallic, roughness);
+            Lo += shadow * calculateDirectionalLight(light, V, N, F0, albedo, metallic, roughness);
         } else {
             Lo += calculatePointLight(light, worldPos, V, N, F0, albedo, metallic, roughness);
         }
     }
     vec3 ambient = sceneInfo.ambientLightColor * albedo * sceneInfo.ambientLightIntensity;
-    outFragColor = vec4(Lo * shadow + ambient, 1.0f);
+    outFragColor = vec4(Lo + ambient, 1.0f);
 
     if (DEBUG_SHADOWS == 1) {
         switch (cascadeIndex) {

@@ -124,7 +124,8 @@ public class ShadowUtils {
 
             // Stabilize shadow
             int shadowMapSize = EngCfg.getInstance().getShadowMapSize();
-            Float4 shadowOrigin = lightViewMatrix.mul(new Float4(0.0f, 0.0f, 0.0f, 1.0f))
+            Float4 shadowOrigin = lightOrthoMatrix.mul(lightViewMatrix)
+                    .mul(new Float4(0.0f, 0.0f, 0.0f, 1.0f))
                     .mul(shadowMapSize / 2.0f);
             Float4 roundOffset = shadowOrigin.round().sub(shadowOrigin).mul(2.0f / shadowMapSize);
             lightOrthoMatrix = lightOrthoMatrix

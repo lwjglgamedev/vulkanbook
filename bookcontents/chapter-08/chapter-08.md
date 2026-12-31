@@ -993,7 +993,7 @@ package org.vulkanb.eng.graph;
 import org.vulkanb.eng.graph.vk.*;
 
 public record VulkanMesh(String id, VkBuffer verticesBuffer, VkBuffer indicesBuffer, int numIndices,
-                         String materialdId) {
+                         String materialId) {
     public void cleanup(VkCtx vkCtx) {
         verticesBuffer.cleanup(vkCtx);
         indicesBuffer.cleanup(vkCtx);
@@ -2365,7 +2365,7 @@ public class ScnRender {
                 int numMeshes = vulkanMeshList.size();
                 for (int j = 0; j < numMeshes; j++) {
                     var vulkanMesh = vulkanMeshList.get(j);
-                    String materialId = vulkanMesh.materialdId();
+                    String materialId = vulkanMesh.materialId();
                     int materialIdx = materialsCache.getPosition(materialId);
                     VulkanMaterial vulkanMaterial = materialsCache.getMaterial(materialId);
                     if (vulkanMaterial == null) {

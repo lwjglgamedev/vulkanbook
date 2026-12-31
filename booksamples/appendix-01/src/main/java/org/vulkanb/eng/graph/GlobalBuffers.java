@@ -181,7 +181,7 @@ public class GlobalBuffers {
                     instanceData.putInt(offset, entityIdx);
                     offset += VkUtils.INT_SIZE;
                     var vulkanMesh = vulkanMeshList.get(i);
-                    instanceData.putInt(offset, materialsCache.getPosition(vulkanMesh.materialdId()));
+                    instanceData.putInt(offset, materialsCache.getPosition(vulkanMesh.materialId()));
                     offset += VkUtils.INT_SIZE;
                     if (animatedModel) {
                         vtxBufferAddress = animationsCache.getBuffer(entity.getId(), vulkanMesh.id()).getAddress();

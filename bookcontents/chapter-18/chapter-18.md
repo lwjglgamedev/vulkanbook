@@ -258,7 +258,7 @@ public class ScnRender {
             int numMeshes = vulkanMeshList.size();
             for (int j = 0; j < numMeshes; j++) {
                 var vulkanMesh = vulkanMeshList.get(j);
-                String materialId = vulkanMesh.materialdId();
+                String materialId = vulkanMesh.materialId();
                 int materialIdx = materialsCache.getPosition(materialId);
                 VulkanMaterial vulkanMaterial = materialsCache.getMaterial(materialId);
                 if (vulkanMaterial == null) {
@@ -386,8 +386,9 @@ public class ShadowRender {
 
             VkUtils.imageBarrier(stack, cmdHandle, colorAttachment.getImage().getVkImage(),
                     VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                    VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                    VK_ACCESS_NONE, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                    VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                    VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                    VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
                     VK_IMAGE_ASPECT_COLOR_BIT);
 
             vkCmdBeginRendering(cmdHandle, renderingInfo);
@@ -429,7 +430,7 @@ public class ShadowRender {
                 int numMeshes = vulkanMeshList.size();
                 for (int j = 0; j < numMeshes; j++) {
                     var vulkanMesh = vulkanMeshList.get(j);
-                    String materialId = vulkanMesh.materialdId();
+                    String materialId = vulkanMesh.materialId();
                     int materialIdx = materialsCache.getPosition(materialId);
                     VulkanMaterial vulkanMaterial = materialsCache.getMaterial(materialId);
                     if (vulkanMaterial == null) {

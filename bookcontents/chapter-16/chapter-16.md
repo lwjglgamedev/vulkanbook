@@ -319,7 +319,8 @@ public class ShadowUtils {
 
             // Stabilize shadow
             int shadowMapSize = EngCfg.getInstance().getShadowMapSize();
-            Float4 shadowOrigin = lightViewMatrix.mul(new Float4(0.0f, 0.0f, 0.0f, 1.0f))
+            Float4 shadowOrigin = lightOrthoMatrix.mul(lightViewMatrix)
+                    .mul(new Float4(0.0f, 0.0f, 0.0f, 1.0f))
                     .mul(shadowMapSize / 2.0f);
             Float4 roundOffset = shadowOrigin.round().sub(shadowOrigin).mul(2.0f / shadowMapSize);
             lightOrthoMatrix = lightOrthoMatrix
@@ -405,7 +406,7 @@ public class ShadowRender {
 
     public ShadowRender(VkCtx vkCtx) {
         clrValueDepth = VkClearValue.calloc();
-        clrValueDepth.color(c -> c.float32(0, 1.0f));
+        clrValueDepth.depthStencil(d -> d.depth(1.0f));
 
         clrValueColor = VkClearValue.calloc();
         clrValueColor.color(c -> c.float32(0, 1.0f).float32(1, 1.0f));
@@ -642,8 +643,9 @@ public class ShadowRender {
 
             VkUtils.imageBarrier(stack, cmdHandle, colorAttachment.getImage().getVkImage(),
                     VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL,
-                    VK_PIPELINE_STAGE_2_TOP_OF_PIPE_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
-                    VK_ACCESS_NONE, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
+                    VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT | VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                    VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
+                    VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
                     VK_IMAGE_ASPECT_COLOR_BIT);
             VkUtils.imageBarrier(stack, cmdHandle, depthAttachment.getImage().getVkImage(),
                     VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
@@ -694,7 +696,7 @@ public class ShadowRender {
                 int numMeshes = vulkanMeshList.size();
                 for (int j = 0; j < numMeshes; j++) {
                     var vulkanMesh = vulkanMeshList.get(j);
-                    String materialId = vulkanMesh.materialdId();
+                    String materialId = vulkanMesh.materialId();
                     int materialIdx = materialsCache.getPosition(materialId);
                     VulkanMaterial vulkanMaterial = materialsCache.getMaterial(materialId);
                     if (vulkanMaterial == null) {
@@ -1022,7 +1024,7 @@ void main() {
     F0 = mix(F0, albedo, metallic);
 
     uint cascadeIndex = 0;
-    vec4 viewPos = sceneInfo.viewMatrix * worldPosW;
+    vec4 viewPos = sceneInfo.viewMatrix * vec4(worldPos, 1.0);
     for (uint i = 0; i < SHADOW_MAP_CASCADE_COUNT - 1; ++i) {
         if (viewPos.z < shadows.cascadeshadows[i].splitDistance.x) {
             cascadeIndex = i + 1;
@@ -1034,13 +1036,13 @@ void main() {
     for (uint i = 0; i < sceneInfo.numLights; i++) {
         Light light = lights.lights[i];
         if (light.directional == 1) {
-            Lo += calculateDirectionalLight(light, V, N, F0, albedo, metallic, roughness);
+            Lo += shadow * calculateDirectionalLight(light, V, N, F0, albedo, metallic, roughness);
         } else {
             Lo += calculatePointLight(light, worldPos, V, N, F0, albedo, metallic, roughness);
         }
     }
     vec3 ambient = sceneInfo.ambientLightColor * albedo * sceneInfo.ambientLightIntensity;
-    outFragColor = vec4(Lo * shadow + ambient, 1.0f);
+    outFragColor = vec4(Lo + ambient, 1.0f);
 
     if (DEBUG_SHADOWS == 1) {
         switch (cascadeIndex) {

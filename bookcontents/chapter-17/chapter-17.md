@@ -585,7 +585,7 @@ package org.vulkanb.eng.graph;
 import org.vulkanb.eng.graph.vk.*;
 
 public record VulkanMesh(String id, VkBuffer verticesBuffer, VkBuffer indicesBuffer, VkBuffer weightsBuffer,
-                         int numIndices, String materialdId) {
+                         int numIndices, String materialId) {
     public void cleanup(VkCtx vkCtx) {
         verticesBuffer.cleanup(vkCtx);
         indicesBuffer.cleanup(vkCtx);
