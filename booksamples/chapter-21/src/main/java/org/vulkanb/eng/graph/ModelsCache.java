@@ -58,7 +58,7 @@ public class ModelsCache {
                 VMA_MEMORY_USAGE_AUTO, VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT, 0);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, meshData.vtxSize() / VkUtils.FLOAT_SIZE);
+        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, bufferSize / VkUtils.FLOAT_SIZE);
 
         int valuesToRead = meshData.vtxSize() / VkUtils.FLOAT_SIZE;
         while (valuesToRead > 0) {

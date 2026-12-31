@@ -596,11 +596,11 @@ public class Render {
 We have added a new configuration variable to control if validation should be used or not:
 
 ```java
-private EngineProperties() {
+private EngCfg() {
 ...
     private boolean validate;
 
-    private EngineProperties() {
+    private EngCfg() {
         ...
             validate = Boolean.parseBoolean(props.getOrDefault("vkValidate", false).toString());
         ...

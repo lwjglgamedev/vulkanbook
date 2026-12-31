@@ -396,7 +396,7 @@ public class ModelGenerator {
         if (numPositions > 0) {
             aiVecKey = positionKeys.get(Math.min(numPositions - 1, frame));
             vec = aiVecKey.mValue();
-            nodeTransform.translate(vec.x(), vec.y(), vec.z());
+            nodeTransform = nodeTransform.translate(vec.x(), vec.y(), vec.z());
         }
         int numRotations = aiNodeAnim.mNumRotationKeys();
         if (numRotations > 0) {
@@ -462,7 +462,7 @@ public class EngCfg {
     ...
     private int maxJointsMatricesLists;
     ...
-    private EngineProperties() {
+    private EngCfg() {
         ...
             maxJointsMatricesLists = Integer.parseInt(props.getOrDefault("maxJointsMatricesLists", 100).toString());
         ...
@@ -734,7 +734,7 @@ public class ModelsCache {
                 VMA_MEMORY_USAGE_AUTO, 0, 0);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, meshData.vtxSize() / VkUtils.FLOAT_SIZE);
+        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, bufferSize / VkUtils.FLOAT_SIZE);
 
         int rows = weights.length / 4;
         for (int row = 0; row < rows; row++) {
@@ -1033,7 +1033,7 @@ Memory barriers are defined by two parameters, `srcAccessMask` and `dstAccessMas
 
 We will create a new method in the `VkUtil` class named `memoryBarrier` to set up memory barriers:
 ```java
-public class VkUtil {
+public class VkUtils {
     ...
     public static void memoryBarrier(CmdBuffer cmdBuffer, int srcStageMask, int dstStageMask, int srcAccessMask,
                                      int dstAccessMask, int dependencyFlags) {

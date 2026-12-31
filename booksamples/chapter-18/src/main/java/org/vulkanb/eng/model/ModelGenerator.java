@@ -70,7 +70,7 @@ public class ModelGenerator {
         if (numPositions > 0) {
             aiVecKey = positionKeys.get(Math.min(numPositions - 1, frame));
             vec = aiVecKey.mValue();
-            nodeTransform.translate(vec.x(), vec.y(), vec.z());
+            nodeTransform = nodeTransform.translate(vec.x(), vec.y(), vec.z());
         }
         int numRotations = aiNodeAnim.mNumRotationKeys();
         if (numRotations > 0) {
