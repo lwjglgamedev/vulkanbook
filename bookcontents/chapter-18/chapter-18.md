@@ -8,13 +8,17 @@ You can find the complete source code for this chapter [here](https://github.com
 
 ## Enable BDA
 
-First we need to enable Buffer Device Address (BDA) feature in the `Device` class. Since we will be passing pointers to the shaders, which are 8 bytes long, we need also to enable `int64` feature:
+First we need to enable Buffer Device Address (BDA) feature in the `Device` class. Since we will be passing pointers to the shaders, which are 8 bytes long, we need also to enable `int64` feature. We also enable `multiview` (from the Vulkan 1.1 feature chain) for the shadow cascade rendering introduced in Chapter 16:
 
 ```java
 public class Device {
     ...
     public Device(PhysDevice physDevice) {
         ...
+            var features11 = VkPhysicalDeviceVulkan11Features.calloc(stack)
+                    .sType$Default()
+                    .multiview(true);
+
             var features12 = VkPhysicalDeviceVulkan12Features.calloc(stack)
                     .sType$Default()
                     .bufferDeviceAddress(true)
@@ -22,6 +26,9 @@ public class Device {
             ...
             features.shaderInt64(true);
             ...
+            features2.pNext(features11.address());
+            features11.pNext(features12.address());
+            features12.pNext(features13.address());
         ...
     }
     ...
@@ -293,10 +300,14 @@ public class ScnRender {
 
 ## Shadow render changes
 
-Changes in the shadow render stage are quite similar. We need to update the vertex shader (`shadow_vtx.glsl`) to use buffer references:
+Changes in the shadow render stage are quite similar. We need to update the vertex shader (`shadow_vtx.glsl`) to use buffer references, while keeping the multiview projection set up in Chapter 16:
 
 ```glsl
 #version 450
+#extension GL_EXT_multiview : enable
+
+layout (constant_id = 0) const int SHADOW_MAP_CASCADE_COUNT = 3;
+
 #extension GL_EXT_buffer_reference: require
 #extension GL_EXT_buffer_reference2: enable
 #extension GL_EXT_scalar_block_layout: require
@@ -333,6 +344,10 @@ layout(push_constant) uniform pc {
 layout (location = 0) out vec2 outTextCoords;
 layout (location = 1) out flat uint outMaterialIdx;
 
+layout(set = 0, binding = 0) readonly buffer ProjUniforms {
+    mat4 projViewMatrices[];
+} projUniforms;
+
 void main()
 {
     uint index = push_constants.indexBuffer.indices[gl_VertexIndex];
@@ -343,7 +358,8 @@ void main()
     outTextCoords  = vertex.inTextCoords;
     outMaterialIdx = push_constants.materialIdx;
 
-    gl_Position = push_constants.modelMatrix * vec4(vertex.inPos, 1.0f);
+    vec4 worldPos = push_constants.modelMatrix * vec4(vertex.inPos, 1.0f);
+    gl_Position = projUniforms.projViewMatrices[gl_ViewIndex] * worldPos;
 }
 ```
 

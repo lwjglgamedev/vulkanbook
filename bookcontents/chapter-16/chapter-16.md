@@ -305,11 +305,10 @@ public class ShadowUtils {
             var maxExtents = new Float3(sphereRadius, sphereRadius, sphereRadius);
             var minExtents = maxExtents.mul(-1.0f);
 
-            var lightDir = new Float3(lightPos.x(), lightPos.y(), lightPos.z());
             // Get position of the shadow camera
             var shadowCameraPos = frustumCenter.add(lightPos.mul(minExtents.z()));
 
-            float dot = java.lang.Math.abs(new Float3(lightPos.x(), lightPos.y(), lightPos.z()).dot(up));
+            float dot = java.lang.Math.abs(lightPos.dot(up));
             if (dot == 1.0f) {
                 up = UP_ALT;
             }
@@ -344,13 +343,13 @@ The next step is to create a new class that will control the rendering of the sh
 render the scene from the light point of view for each shadow split. That information will be stored as a depth map, which in our
 case, will be a multi-layered image. One approach to achieve this is to render the scene, from the light point of view for each of the
 cascades individually. We would be rendering the scene as many times as cascade splits we have, storing the depth information for each
-split in a layer. We can do this much better: we could achieve the same results just by submitting the drawing commands for the scene
-elements once, by using a geometry shader. Geometry shaders are executed between vertex and fragment shaders, allowing us to transform the
-primitives. In this specific case, we will use them to generate new primitives, one for each of the cascade splits taking as an input the
-original primitives which are generated in the vertex shader while rendering the scene. That is, taking a single triangle we will be
-generating three triangles, one per cascade split. We will see the details when examining the shaders, however, keep in mind that in this
-case we will be using a set of vertex-geometry-fragment shaders, instead of the usual vertex-fragment shaders pair that we have been
-employing in previous chapters.
+split in a layer. We can do this much better: by using Vulkan's *multiview* feature, we can submit the drawing commands for the scene
+elements once and render into all the cascade layers using a single render call. Multiview is enabled at device creation time through
+`VkPhysicalDeviceVulkan11Features.multiview`, and activated by setting a `viewMask` on both the graphics pipeline
+(`VkPipelineRenderingCreateInfo`) and the dynamic rendering info (`VkRenderingInfo`). The mask has one bit per view, so for three cascade
+splits we use `0x7` (binary `111`); each set bit corresponds to one layer of the layered attachments. In the vertex shader, the built-in
+`gl_ViewIndex` indicates which view is being rendered, allowing us to select the projection-view matrix for that cascade. Therefore, we do
+not need a geometry shader or to duplicate the draw commands: we keep using the usual vertex-fragment shader pair as in previous chapters.
 
 The `ShadowRender` class starts like this:
 
@@ -383,10 +382,9 @@ public class ShadowRender {
     private static final String FRAGMENT_SHADER_FILE_GLSL = "resources/shaders/shadow_frg.glsl";
     private static final String FRAGMENT_SHADER_FILE_SPV = FRAGMENT_SHADER_FILE_GLSL + ".spv";
     private static final int PUSH_CONSTANTS_SIZE = VkUtils.MAT4X4_SIZE + VkUtils.INT_SIZE;
-    private static final String SHADOW_GEOMETRY_SHADER_FILE_GLSL = "resources/shaders/shadow_geom.glsl";
-    private static final String SHADOW_GEOMETRY_SHADER_FILE_SPV = SHADOW_GEOMETRY_SHADER_FILE_GLSL + ".spv";
     private static final String VERTEX_SHADER_FILE_GLSL = "resources/shaders/shadow_vtx.glsl";
     private static final String VERTEX_SHADER_FILE_SPV = VERTEX_SHADER_FILE_GLSL + ".spv";
+    private static final int VIEW_MASK = (int) ((1L << Scene.SHADOW_MAP_CASCADE_COUNT) - 1);
 
     private final CascadeShadows[] cascadeShadows;
     private final VkClearValue clrValueColor;
@@ -398,11 +396,12 @@ public class ShadowRender {
     private final DescSetLayout descLayoutFrgStorage;
     private final Pipeline pipeline;
     private final VkBuffer[] prjBuffers;
+    private final DescSetLayout prjDescSetLayout;
     private final ByteBuffer pushConstBuff;
     private final VkRenderingInfo renderingInfo;
+    private final ShadowRenderSpecConsts shadowSpecConsts;
     private final DescSetLayout textDescSetLayout;
     private final TextureSampler textureSampler;
-    private final DescSetLayout uniformGeomDescSetLayout;
 
     public ShadowRender(VkCtx vkCtx) {
         clrValueDepth = VkClearValue.calloc();
@@ -419,14 +418,17 @@ public class ShadowRender {
 
         pushConstBuff = MemoryUtil.memAlloc(PUSH_CONSTANTS_SIZE);
 
-        renderingInfo = createRenderInfo(colorAttachmentInfo, depthAttachmentInfo);
-        ShaderModule[] shaderModules = createShaderModules(vkCtx);
+        shadowSpecConsts = new ShadowRenderSpecConsts();
 
-        uniformGeomDescSetLayout = new DescSetLayout(vkCtx, new DescSetLayout.LayoutInfo(VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-                0, 1, VK_SHADER_STAGE_GEOMETRY_BIT));
+        renderingInfo = createRenderInfo(colorAttachmentInfo, depthAttachmentInfo);
+        ShaderModule[] shaderModules = createShaderModules(vkCtx, shadowSpecConsts);
+
+        prjDescSetLayout = new DescSetLayout(vkCtx, new DescSetLayout.LayoutInfo(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 0, 1,
+                VK_SHADER_STAGE_VERTEX_BIT));
+
         long buffSize = (long) VkUtils.MAT4X4_SIZE * Scene.SHADOW_MAP_CASCADE_COUNT;
         prjBuffers = VkUtils.createHostVisibleBuffs(vkCtx, buffSize, VkUtils.MAX_IN_FLIGHT,
-                VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, DESC_ID_PRJ, uniformGeomDescSetLayout);
+                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, DESC_ID_PRJ, prjDescSetLayout);
 
         descLayoutFrgStorage = new DescSetLayout(vkCtx, new DescSetLayout.LayoutInfo(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
                 0, 1, VK_SHADER_STAGE_FRAGMENT_BIT));
@@ -437,7 +439,7 @@ public class ShadowRender {
         textDescSetLayout = new DescSetLayout(vkCtx, new DescSetLayout.LayoutInfo(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                 0, TextureCache.MAX_TEXTURES, VK_SHADER_STAGE_FRAGMENT_BIT));
 
-        pipeline = createPipeline(vkCtx, shaderModules, new DescSetLayout[]{uniformGeomDescSetLayout, textDescSetLayout,
+        pipeline = createPipeline(vkCtx, shaderModules, new DescSetLayout[]{prjDescSetLayout, textDescSetLayout,
                 descLayoutFrgStorage});
         Arrays.asList(shaderModules).forEach(s -> s.cleanup(vkCtx));
 
@@ -515,8 +517,8 @@ public class ShadowRender {
                                 new PushConstRange(VK_SHADER_STAGE_VERTEX_BIT, 0, PUSH_CONSTANTS_SIZE)
                         })
                 .setDescSetLayouts(descSetLayouts)
-                .setDescSetLayouts(descSetLayouts)
-                .setDepthClamp(vkCtx.getDevice().getDepthClamp());
+                .setDepthClamp(vkCtx.getDevice().getDepthClamp())
+                .setViewMask(VIEW_MASK);
         var pipeline = new Pipeline(vkCtx, buildInfo);
         vtxBuffStruct.cleanup();
         return pipeline;
@@ -532,22 +534,21 @@ public class ShadowRender {
             extent.height(shadowMapSize);
             var renderArea = VkRect2D.calloc(stack).extent(extent);
             result.renderArea(renderArea)
-                    .layerCount(Scene.SHADOW_MAP_CASCADE_COUNT)
+                    .layerCount(1)
                     .pColorAttachments(colorAttachmentInfo)
-                    .pDepthAttachment(depthAttachments);
+                    .pDepthAttachment(depthAttachments)
+                    .viewMask(VIEW_MASK);
         }
         return result;
     }
 
-    private static ShaderModule[] createShaderModules(VkCtx vkCtx) {
+    private static ShaderModule[] createShaderModules(VkCtx vkCtx, ShadowRenderSpecConsts shadowSpecConsts) {
         if (EngCfg.getInstance().isShaderRecompilation()) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
-            ShaderCompiler.compileShaderIfChanged(SHADOW_GEOMETRY_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_geometry_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }
         return new ShaderModule[]{
-                new ShaderModule(vkCtx, VK_SHADER_STAGE_VERTEX_BIT, VERTEX_SHADER_FILE_SPV, null),
-                new ShaderModule(vkCtx, VK_SHADER_STAGE_GEOMETRY_BIT, SHADOW_GEOMETRY_SHADER_FILE_SPV, null),
+                new ShaderModule(vkCtx, VK_SHADER_STAGE_VERTEX_BIT, VERTEX_SHADER_FILE_SPV, shadowSpecConsts.getSpecInfo()),
                 new ShaderModule(vkCtx, VK_SHADER_STAGE_FRAGMENT_BIT, FRAGMENT_SHADER_FILE_SPV, null),
         };
     }
@@ -560,8 +561,12 @@ it will be a single image with as many layers as there are shadow cascades. The 
 on the screen size, it will be a configurable value. We will later on see how this affects the attachment creation.
 The depth attachment used for depth testing is created in the method `createDepthAttachment`, where the same considerations
 about layers and size apply. The rest of the methods to create attachment information, render information, and the shaders and pipeline
-are quite similar. In this case, we are using three shader modules for vertex, geometry and fragment shading. We
-need to store the VSM color attachment, this is why we use `VK_ATTACHMENT_STORE_OP_STORE`, because we will sample it while applying lights.
+are quite similar. In this case, we are using two shader modules for vertex and fragment shading. Both the pipeline
+(`createPipeline`, through `PipelineBuildInfo.setViewMask`) and the rendering info (`createRenderInfo`) must use the
+same `VIEW_MASK` so that multiview rendering is activated and views `0` to `2` map to the three layers of the
+attachments. Note that when `viewMask` is non-zero, `layerCount` in `VkRenderingInfo` is ignored; it is the number
+of layers in the attachment image views (created by `Attachment`) that must cover the highest set bit in the mask.
+We need to store the VSM color attachment, this is why we use `VK_ATTACHMENT_STORE_OP_STORE`, because we will sample it while applying lights.
 
 The `ShadowRender` class also defines a `cleanup` method to free the resources and some getters to retrieve the shadow (VSM) attachment and
 the cascade shadows.
@@ -571,11 +576,12 @@ public class ShadowRender {
     ...
     public void cleanup(VkCtx vkCtx) {
         pipeline.cleanup(vkCtx);
-        uniformGeomDescSetLayout.cleanup(vkCtx);
+        prjDescSetLayout.cleanup(vkCtx);
         descLayoutFrgStorage.cleanup(vkCtx);
         textDescSetLayout.cleanup(vkCtx);
         textureSampler.cleanup(vkCtx);
         Arrays.asList(prjBuffers).forEach(b -> b.cleanup(vkCtx));
+        shadowSpecConsts.cleanup();
         renderingInfo.free();
         depthAttachmentInfo.free();
         depthAttachment.cleanup(vkCtx);
@@ -750,11 +756,16 @@ public class ShadowRender {
 
 Since the image used to update shadow maps does not depend on the screen size, we do not need to provide a `resize` method.
 
-The vertex shader (`shadow_vtx.glsl`) is quite simple, we just apply the model matrix, passed as a push constant, to transform the input
-coordinates. We also need to pass the texture coordinates to the next shader (geometry).
+The vertex shader (`shadow_vtx.glsl`) applies the model matrix, passed as a push constant, to transform the input coordinates. It also
+forwards the texture coordinates and the material index to the fragment shader. Since we render with multiview, we enable the
+`GL_EXT_multiview` extension and use the built-in `gl_ViewIndex` to select the projection-view matrix of the current cascade from a
+storage buffer. The cascade count is passed as a specialization constant so that it stays in sync with `Scene.SHADOW_MAP_CASCADE_COUNT`:
 
 ```glsl
 #version 450
+#extension GL_EXT_multiview : enable
+
+layout (constant_id = 0) const int SHADOW_MAP_CASCADE_COUNT = 3;
 
 layout(location = 0) in vec3 entityPos;
 layout(location = 1) in vec3 entityNormal;
@@ -770,70 +781,51 @@ layout(push_constant) uniform matrices {
 layout (location = 0) out vec2 outTextCoord;
 layout (location = 1) out flat uint outMaterialIdx;
 
+layout(set = 0, binding = 0) readonly buffer ProjUniforms {
+    mat4 projViewMatrices[];
+} projUniforms;
+
 void main()
 {
     outTextCoord   = entityTextCoords;
     outMaterialIdx = push_constants.materialIdx;
 
-    gl_Position = push_constants.modelMatrix * vec4(entityPos, 1.0f);
+    vec4 worldPos = push_constants.modelMatrix * vec4(entityPos, 1.0f);
+    gl_Position = projUniforms.projViewMatrices[gl_ViewIndex] * worldPos;
 }
 ```
 
-The interesting part comes in the geometry shader (`shadow_geom.glsl`):
+The specialization constant is supplied by the `ShadowRenderSpecConsts` helper, which writes `Scene.SHADOW_MAP_CASCADE_COUNT` to constant
+ID `0` when creating the vertex shader module:
 
-```glsl
-#version 450
+```java
+public class ShadowRenderSpecConsts {
+    ...
+    public ShadowRenderSpecConsts() {
+        data = MemoryUtil.memAlloc(VkUtils.INT_SIZE);
+        data.putInt(Scene.SHADOW_MAP_CASCADE_COUNT);
+        data.flip();
 
-// You should change this manually if GraphConstants.SHADOW_MAP_CASCADE_COUNT changes
-#define SHADOW_MAP_CASCADE_COUNT 3
+        specEntryMap = VkSpecializationMapEntry.calloc(1);
+        specEntryMap.get(0)
+                .constantID(0)
+                .size(VkUtils.INT_SIZE)
+                .offset(0);
 
-layout (triangles, invocations = SHADOW_MAP_CASCADE_COUNT) in;
-layout (triangle_strip, max_vertices = 3) out;
-
-layout (location = 0) in vec2 inTextCoords[];
-layout (location = 1) in flat uint inMaterialIdx[];
-
-layout (location = 0) out vec2 outTextCoords;
-layout (location = 1) out flat uint outMaterialIdx;
-
-layout(set = 0, binding = 0) uniform ProjUniforms {
-    mat4 projViewMatrices[SHADOW_MAP_CASCADE_COUNT];
-} projUniforms;
-
-
-void main()
-{
-    for (int i = 0; i < 3; i++)
-    {
-        outTextCoords = inTextCoords[i];
-        outMaterialIdx = inMaterialIdx[i];
-        gl_Layer = gl_InvocationID;
-        gl_Position = projUniforms.projViewMatrices[gl_InvocationID] * gl_in[i].gl_Position;
-        EmitVertex();
+        specInfo = VkSpecializationInfo.calloc();
+        specInfo.pData(data)
+                .pMapEntries(specEntryMap);
     }
-    EndPrimitive();
+    ...
 }
 ```
 
-First of all, unfortunately, we cannot pass the number of cascade splits as a specialization constant or as a uniform. The geometry shader
-will be instanced (please do not mix this with instanced rendering, which is a different concept), that is we will be generating multiple
-primitives (triangles) for a single input primitive. That is, the geometry shader will be executed, instanced, many times for each input
-triangle. This is controlled by the `invocations` parameter in the layout qualifier. This parameter requires a literal integer, therefore,
-we cannot use uniforms or specialization constants to pass the number of splits. Please keep this in mind if you want to modify that
-number, you will need to update the geometry shader manually. Taking all of this into consideration, the main method contains a loop that
-will generate as many vertices as the input primitive has, multiplied by the number of invocations. For each of them, we will apply the
-projection view matrix associated to one of the cascade splits, storing that information in a specific layer of the VSM attachment. The
-geometry shader will be executed three times for each input primitive, therefore, a single triangle will generate three triangles.
-
-If we do not want to use geometry shaders, we could get the same results without them. In this case, however, we would need to record the
-commands to draw the scene items as many times as cascade splits we have. In this approach we would also need dedicated image views (one
-per split) to dump the results to a specific layer of the output attachment. In a fragment shader we cannot specify the layer where we
-should dump the results. In the geometry shader, we are setting this by using the `gl_Layer` pre-built variable, which is assigned to the
-iteration of the geometry shader (from `0` to `invocations - 1`).
-
-Another important aspect is that we receive the texture coordinates in the `inTextCoords` input variable. This is declared as an
-array, which is mandatory for input variables in geometry shaders. We use that input variable to pass it to the fragment shader stage using
-the `outTextCoords` variable.
+In `ShadowRender`, the `VIEW_MASK` is computed as `(1L << Scene.SHADOW_MAP_CASCADE_COUNT) - 1`. For three cascades, this yields `0x7`
+(bits 0, 1 and 2 set), so a single draw call writes into layers 0, 1 and 2 of the layered VSM and depth attachments. For each active bit,
+the GPU executes the vertex shader with `gl_ViewIndex` set to that view index (from `0` to `SHADOW_MAP_CASCADE_COUNT - 1`), letting us pick
+the right projection-view matrix from the storage buffer filled by `updateProjBuffer`. No geometry shader is needed, and we do not have to
+record the draw commands once per cascade: the `viewMask` drives the whole process. If you change `Scene.SHADOW_MAP_CASCADE_COUNT`, the
+`VIEW_MASK`, the specialization constant and the attachments all adapt accordingly.
 
 The fragment shader, `shadow_frg.glsl`, is defined like this:
 ```glsl
@@ -845,7 +837,7 @@ const int MAX_TEXTURES = 100;
 layout (location = 0) in vec2 inTextCoords;
 layout (location = 1) in flat uint inMaterialIdx;
 
-layout(location = 0) out vec2 outFragColor;
+layout (location = 0) out vec2 outFragColor;
 
 struct Material {
     vec4 diffuseColor;
@@ -859,8 +851,8 @@ struct Material {
     float metallicFactor;
 };
 
-layout(set = 1, binding = 0) uniform sampler2D textSampler[MAX_TEXTURES];
-layout(set = 2, binding = 0) readonly buffer MaterialUniform {
+layout (set = 1, binding = 0) uniform sampler2D textSampler[MAX_TEXTURES];
+layout (set = 2, binding = 0) readonly buffer MaterialUniform {
     Material materials[];
 } matUniform;
 
@@ -1210,7 +1202,7 @@ public class LightRender {
         return buffers;
     }
 
-    public void cleanup() {
+    public void cleanup(VkCtx vkCtx) {
         ...
         Arrays.asList(shadowMatrices).forEach(b -> b.cleanup(vkCtx));
         ...
@@ -1501,8 +1493,9 @@ public class Main implements IGameLogic {
 }
 ```
 
-Finally, to complete all the changes, we have to enable depth clamp to avoid near plane clipping and also enable support for geometry
-shaders:
+Finally, to complete all the changes, we have to enable depth clamp to avoid near plane clipping and also enable the `multiview` feature
+(part of Vulkan 1.1, exposed through `VkPhysicalDeviceVulkan11Features`). Without enabling `multiview`, Vulkan requires `viewMask` to be
+`0`, so the validation layers will report an error when beginning rendering with our cascade mask:
 
 ```java
 public class Device {
@@ -1511,6 +1504,20 @@ public class Device {
     ...
     public Device(PhysDevice physDevice) {
         ...
+            // Set up required features
+            var features11 = VkPhysicalDeviceVulkan11Features.calloc(stack)
+                    .sType$Default()
+                    .multiview(true);
+
+            var features12 = VkPhysicalDeviceVulkan12Features.calloc(stack)
+                    .sType$Default()
+                    .scalarBlockLayout(true);
+
+            var features13 = VkPhysicalDeviceVulkan13Features.calloc(stack)
+                    .sType$Default()
+                    .dynamicRendering(true)
+                    .synchronization2(true);
+
             var features2 = VkPhysicalDeviceFeatures2.calloc(stack).sType$Default();
             var features = features2.features();
 
@@ -1519,10 +1526,11 @@ public class Device {
             if (samplerAnisotropy) {
                 features.samplerAnisotropy(true);
             }
-            features.geometryShader(true);
             depthClamp = supportedFeatures.depthClamp();
             features.depthClamp(depthClamp);
-            features2.pNext(features12.address());
+
+            features2.pNext(features11.address());
+            features11.pNext(features12.address());
             features12.pNext(features13.address());
         ...
     }
@@ -1534,16 +1542,18 @@ public class Device {
 }
 ```
 
-We will modify `Pipeline` and `PipelineBuildInfo` classes to enable / disable depth clamp:
+We will modify `Pipeline` and `PipelineBuildInfo` classes to enable / disable depth clamp and to pass the view mask to the pipeline:
 
 ```java
 public class PipelineBuildInfo {
     ...
     private boolean depthClamp;
+    private int viewMask;
     ...
     public PipelineBuildInfo(ShaderModule[] shaderModules, VkPipelineVertexInputStateCreateInfo vi, int[] colorFormats) {
         ...
         depthClamp = false;
+        viewMask = 0;
     }
     ...
     public boolean isDepthClamp() {
@@ -1555,7 +1565,14 @@ public class PipelineBuildInfo {
         return this;
     }
     ...
-
+    public int getViewMask() {
+        return viewMask;
+    }
+    ...
+    public PipelineBuildInfo setViewMask(int viewMask) {
+        this.viewMask = viewMask;
+        return this;
+    }
 }
 ```
 
@@ -1563,6 +1580,12 @@ public class PipelineBuildInfo {
 public class Pipeline {
     ...
     public Pipeline(VkCtx vkCtx, PipelineBuildInfo buildInfo) {
+        ...
+            var rendCreateInfo = VkPipelineRenderingCreateInfo.calloc(stack)
+                    .sType$Default()
+                    .colorAttachmentCount(numColors)
+                    .pColorAttachmentFormats(colorFormatsBuff)
+                    .viewMask(buildInfo.getViewMask());
         ...
             var vkPipelineRasterizationStateCreateInfo = VkPipelineRasterizationStateCreateInfo.calloc(stack)
                     .sType$Default()
@@ -1576,6 +1599,9 @@ public class Pipeline {
     ...
 }
 ```
+
+The `viewMask` on `VkPipelineRenderingCreateInfo` must match the one used later in `vkCmdBeginRendering`, which is why `ShadowRender`
+passes `VIEW_MASK` to `PipelineBuildInfo.setViewMask`.
 
 We are now done with the changes, you should now be able to see the scene with shadows applied, as in the following screenshot (you can also
 move the light direction with left and right arrows):

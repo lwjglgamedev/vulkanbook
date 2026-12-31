@@ -14,6 +14,7 @@ public class PipelineBuildInfo {
     private DescSetLayout[] descSetLayouts;
     private PushConstRange[] pushConstRanges;
     private boolean useBlend;
+    private int viewMask;
 
     public PipelineBuildInfo(ShaderModule[] shaderModules, VkPipelineVertexInputStateCreateInfo vi, int[] colorFormats) {
         this.shaderModules = shaderModules;
@@ -22,6 +23,7 @@ public class PipelineBuildInfo {
         depthFormat = VK_FORMAT_UNDEFINED;
         useBlend = false;
         depthClamp = false;
+        viewMask = 0;
     }
 
     public int[] getColorFormats() {
@@ -46,6 +48,10 @@ public class PipelineBuildInfo {
 
     public VkPipelineVertexInputStateCreateInfo getVi() {
         return vi;
+    }
+
+    public int getViewMask() {
+        return viewMask;
     }
 
     public boolean isDepthClamp() {
@@ -78,6 +84,11 @@ public class PipelineBuildInfo {
 
     public PipelineBuildInfo setUseBlend(boolean useBlend) {
         this.useBlend = useBlend;
+        return this;
+    }
+
+    public PipelineBuildInfo setViewMask(int viewMask) {
+        this.viewMask = viewMask;
         return this;
     }
 }

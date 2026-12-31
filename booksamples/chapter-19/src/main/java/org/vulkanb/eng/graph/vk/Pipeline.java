@@ -104,7 +104,8 @@ public class Pipeline {
             var rendCreateInfo = VkPipelineRenderingCreateInfo.calloc(stack)
                     .sType$Default()
                     .colorAttachmentCount(numColors)
-                    .pColorAttachmentFormats(colorFormatsBuff);
+                    .pColorAttachmentFormats(colorFormatsBuff)
+                    .viewMask(buildInfo.getViewMask());
             if (ds != null) {
                 rendCreateInfo.depthAttachmentFormat(buildInfo.getDepthFormat());
             }

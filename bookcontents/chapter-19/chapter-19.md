@@ -58,17 +58,25 @@ We need to enable two features in the `Device` class:
 - `drawIndirectFirstInstance`: When using draw indirect, we need to set up a proper instance ID for each of the involved draw call. We will do it through the `firstInstance``
 attribute of the `VkDrawIndirectCommand` structure. We need to enable this for this to work.
 
-Changes in the `Device` class are like this:
+Changes in the `Device` class are like this (note that `multiview` is enabled through the Vulkan 1.1 features structure, not directly on `VkPhysicalDeviceFeatures`):
 
 ```java
 public class Device {
     ...
     public Device(PhysDevice physDevice) {
         ...
+            var features11 = VkPhysicalDeviceVulkan11Features.calloc(stack)
+                    .sType$Default()
+                    .multiview(true);
+            ...
             features.depthClamp(depthClamp);
             features.multiDrawIndirect(true);
             features.shaderInt64(true);
             features.drawIndirectFirstInstance(true);
+            ...
+            features2.pNext(features11.address());
+            features11.pNext(features12.address());
+            features12.pNext(features13.address());
         ...
     }
     ...
@@ -656,10 +664,14 @@ The `setPushConstants` method needs to be simplified to pass just the two addres
 ## Shadow render changes
 
 Changes in the shadow render stage are quite similar to the ones applied in the scene render one. We need to update the vertex shader (`shadow_vtx.glsl`) to use the same
-structures:
+structures, keeping the multiview projection from Chapter 16:
 
 ```glsl
 #version 450
+#extension GL_EXT_multiview : enable
+
+layout (constant_id = 0) const int SHADOW_MAP_CASCADE_COUNT = 3;
+
 #extension GL_EXT_buffer_reference: require
 #extension GL_EXT_buffer_reference2: enable
 #extension GL_EXT_scalar_block_layout: require
@@ -703,6 +715,10 @@ layout(push_constant) uniform pc {
 layout (location = 0) out vec2 outTextCoords;
 layout (location = 1) out flat uint outMaterialIdx;
 
+layout(set = 0, binding = 0) readonly buffer ProjUniforms {
+    mat4 projViewMatrices[];
+} projUniforms;
+
 void main()
 {
     uint entityId = gl_InstanceIndex;
@@ -724,7 +740,7 @@ void main()
     outTextCoords  = vertex.inTextCoords;
     outMaterialIdx = instanceData.materialIdx;
 
-    gl_Position    = worldPos;
+    gl_Position    = projUniforms.projViewMatrices[gl_ViewIndex] * worldPos;
 }
 ```
 

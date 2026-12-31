@@ -25,10 +25,9 @@ public class ShadowRender {
     private static final String FRAGMENT_SHADER_FILE_GLSL = "resources/shaders/shadow_frg.glsl";
     private static final String FRAGMENT_SHADER_FILE_SPV = FRAGMENT_SHADER_FILE_GLSL + ".spv";
     private static final int PUSH_CONSTANTS_SIZE = VkUtils.MAT4X4_SIZE + VkUtils.PTR_SIZE * 2 + VkUtils.INT_SIZE;
-    private static final String SHADOW_GEOMETRY_SHADER_FILE_GLSL = "resources/shaders/shadow_geom.glsl";
-    private static final String SHADOW_GEOMETRY_SHADER_FILE_SPV = SHADOW_GEOMETRY_SHADER_FILE_GLSL + ".spv";
     private static final String VERTEX_SHADER_FILE_GLSL = "resources/shaders/shadow_vtx.glsl";
     private static final String VERTEX_SHADER_FILE_SPV = VERTEX_SHADER_FILE_GLSL + ".spv";
+    private static final int VIEW_MASK = (int) ((1L << Scene.SHADOW_MAP_CASCADE_COUNT) - 1);
 
     private final CascadeShadows[] cascadeShadows;
     private final VkClearValue clrValueColor;
@@ -40,11 +39,12 @@ public class ShadowRender {
     private final DescSetLayout descLayoutFrgStorage;
     private final Pipeline pipeline;
     private final VkBuffer[] prjBuffers;
+    private final DescSetLayout prjDescSetLayout;
     private final ByteBuffer pushConstBuff;
     private final VkRenderingInfo renderingInfo;
+    private final ShadowRenderSpecConsts shadowSpecConsts;
     private final DescSetLayout textDescSetLayout;
     private final TextureSampler textureSampler;
-    private final DescSetLayout uniformGeomDescSetLayout;
 
     public ShadowRender(VkCtx vkCtx) {
         clrValueDepth = VkClearValue.calloc();
@@ -61,14 +61,17 @@ public class ShadowRender {
 
         pushConstBuff = MemoryUtil.memAlloc(PUSH_CONSTANTS_SIZE);
 
-        renderingInfo = createRenderInfo(colorAttachmentInfo, depthAttachmentInfo);
-        ShaderModule[] shaderModules = createShaderModules(vkCtx);
+        shadowSpecConsts = new ShadowRenderSpecConsts();
 
-        uniformGeomDescSetLayout = new DescSetLayout(vkCtx, new DescSetLayout.LayoutInfo(VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER,
-                0, 1, VK_SHADER_STAGE_GEOMETRY_BIT));
+        renderingInfo = createRenderInfo(colorAttachmentInfo, depthAttachmentInfo);
+        ShaderModule[] shaderModules = createShaderModules(vkCtx, shadowSpecConsts);
+
+        prjDescSetLayout = new DescSetLayout(vkCtx, new DescSetLayout.LayoutInfo(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER, 0, 1,
+                VK_SHADER_STAGE_VERTEX_BIT));
+
         long buffSize = (long) VkUtils.MAT4X4_SIZE * Scene.SHADOW_MAP_CASCADE_COUNT;
         prjBuffers = VkUtils.createHostVisibleBuffs(vkCtx, buffSize, VkUtils.MAX_IN_FLIGHT,
-                VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT, DESC_ID_PRJ, uniformGeomDescSetLayout);
+                VK_BUFFER_USAGE_STORAGE_BUFFER_BIT, DESC_ID_PRJ, prjDescSetLayout);
 
         descLayoutFrgStorage = new DescSetLayout(vkCtx, new DescSetLayout.LayoutInfo(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
                 0, 1, VK_SHADER_STAGE_FRAGMENT_BIT));
@@ -79,7 +82,7 @@ public class ShadowRender {
         textDescSetLayout = new DescSetLayout(vkCtx, new DescSetLayout.LayoutInfo(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                 0, TextureCache.MAX_TEXTURES, VK_SHADER_STAGE_FRAGMENT_BIT));
 
-        pipeline = createPipeline(vkCtx, shaderModules, new DescSetLayout[]{uniformGeomDescSetLayout, textDescSetLayout,
+        pipeline = createPipeline(vkCtx, shaderModules, new DescSetLayout[]{prjDescSetLayout, textDescSetLayout,
                 descLayoutFrgStorage});
         Arrays.asList(shaderModules).forEach(s -> s.cleanup(vkCtx));
 
@@ -130,8 +133,8 @@ public class ShadowRender {
                                 new PushConstRange(VK_SHADER_STAGE_VERTEX_BIT, 0, PUSH_CONSTANTS_SIZE)
                         })
                 .setDescSetLayouts(descSetLayouts)
-                .setDescSetLayouts(descSetLayouts)
-                .setDepthClamp(vkCtx.getDevice().getDepthClamp());
+                .setDepthClamp(vkCtx.getDevice().getDepthClamp())
+                .setViewMask(VIEW_MASK);
         var pipeline = new Pipeline(vkCtx, buildInfo);
         vtxBuffStruct.cleanup();
         return pipeline;
@@ -147,33 +150,33 @@ public class ShadowRender {
             extent.height(shadowMapSize);
             var renderArea = VkRect2D.calloc(stack).extent(extent);
             result.renderArea(renderArea)
-                    .layerCount(Scene.SHADOW_MAP_CASCADE_COUNT)
+                    .layerCount(1)
                     .pColorAttachments(colorAttachmentInfo)
-                    .pDepthAttachment(depthAttachments);
+                    .pDepthAttachment(depthAttachments)
+                    .viewMask(VIEW_MASK);
         }
         return result;
     }
 
-    private static ShaderModule[] createShaderModules(VkCtx vkCtx) {
+    private static ShaderModule[] createShaderModules(VkCtx vkCtx, ShadowRenderSpecConsts shadowSpecConsts) {
         if (EngCfg.getInstance().isShaderRecompilation()) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
-            ShaderCompiler.compileShaderIfChanged(SHADOW_GEOMETRY_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_geometry_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }
         return new ShaderModule[]{
-                new ShaderModule(vkCtx, VK_SHADER_STAGE_VERTEX_BIT, VERTEX_SHADER_FILE_SPV, null),
-                new ShaderModule(vkCtx, VK_SHADER_STAGE_GEOMETRY_BIT, SHADOW_GEOMETRY_SHADER_FILE_SPV, null),
+                new ShaderModule(vkCtx, VK_SHADER_STAGE_VERTEX_BIT, VERTEX_SHADER_FILE_SPV, shadowSpecConsts.getSpecInfo()),
                 new ShaderModule(vkCtx, VK_SHADER_STAGE_FRAGMENT_BIT, FRAGMENT_SHADER_FILE_SPV, null),
         };
     }
 
     public void cleanup(VkCtx vkCtx) {
         pipeline.cleanup(vkCtx);
-        uniformGeomDescSetLayout.cleanup(vkCtx);
+        prjDescSetLayout.cleanup(vkCtx);
         descLayoutFrgStorage.cleanup(vkCtx);
         textDescSetLayout.cleanup(vkCtx);
         textureSampler.cleanup(vkCtx);
         Arrays.asList(prjBuffers).forEach(b -> b.cleanup(vkCtx));
+        shadowSpecConsts.cleanup();
         renderingInfo.free();
         depthAttachmentInfo.free();
         depthAttachment.cleanup(vkCtx);

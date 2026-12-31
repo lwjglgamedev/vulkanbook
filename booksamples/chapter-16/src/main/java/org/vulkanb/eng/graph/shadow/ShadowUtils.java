@@ -65,26 +65,26 @@ public class ShadowUtils {
         }
 
         // Calculate orthographic projection matrix for each cascade
-            float lastSplitDist = 0.0f;
-            var invCam = projMatrix.mul(viewMatrix).invert();
-            for (int i = 0; i < numCascades; i++) {
-                float splitDist = cascadeSplits[i];
+        float lastSplitDist = 0.0f;
+        var invCam = projMatrix.mul(viewMatrix).invert();
+        for (int i = 0; i < numCascades; i++) {
+            float splitDist = cascadeSplits[i];
 
-                Float3[] frustumCorners = new Float3[]{
-                        new Float3(-1.0f, 1.0f, 0.0f),
-                        new Float3(1.0f, 1.0f, 0.0f),
-                        new Float3(1.0f, -1.0f, 0.0f),
-                        new Float3(-1.0f, -1.0f, 0.0f),
-                        new Float3(-1.0f, 1.0f, 1.0f),
-                        new Float3(1.0f, 1.0f, 1.0f),
-                        new Float3(1.0f, -1.0f, 1.0f),
-                        new Float3(-1.0f, -1.0f, 1.0f),
-                };
+            Float3[] frustumCorners = new Float3[]{
+                    new Float3(-1.0f, 1.0f, 0.0f),
+                    new Float3(1.0f, 1.0f, 0.0f),
+                    new Float3(1.0f, -1.0f, 0.0f),
+                    new Float3(-1.0f, -1.0f, 0.0f),
+                    new Float3(-1.0f, 1.0f, 1.0f),
+                    new Float3(1.0f, 1.0f, 1.0f),
+                    new Float3(1.0f, -1.0f, 1.0f),
+                    new Float3(-1.0f, -1.0f, 1.0f),
+            };
 
-                // Project frustum corners into world space
-                for (int j = 0; j < 8; j++) {
-                    frustumCorners[j] = invCam.transformProject(frustumCorners[j]);
-                }
+            // Project frustum corners into world space
+            for (int j = 0; j < 8; j++) {
+                frustumCorners[j] = invCam.transformProject(frustumCorners[j]);
+            }
             for (int j = 0; j < 4; j++) {
                 Float3 dist = frustumCorners[j + 4].sub(frustumCorners[j]);
                 frustumCorners[j + 4] = frustumCorners[j].add(dist.mul(splitDist));
