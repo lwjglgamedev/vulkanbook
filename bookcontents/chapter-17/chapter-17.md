@@ -1698,7 +1698,8 @@ public class Main implements IGameLogic {
         maxFrames = bobModelData.animations().get(0).frames().size();
         bobEntity = new Entity("BobEntity", bobModelData.id(), new Float3(0.0f, 0.0f, 0.0f));
         bobEntity.setScale(0.04f);
-        bobEntity.getRotation().rotateY((float) Math.toRadians(-90.0f));
+        var rotation = bobEntity.getRotation().rotateY((float) Math.toRadians(-90.0f));
+        bobEntity.setRotation(rotation);
         bobEntity.updateModelMatrix();
         bobEntity.setEntityAnimation(new EntityAnimation(true, 0, 0));
         scene.addEntity(bobEntity);
