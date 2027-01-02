@@ -2,7 +2,7 @@
 #extension GL_EXT_scalar_block_layout: require
 
 // CREDITS: Most of the functions here have been obtained from this link: https://github.com/SaschaWillems/Vulkan
-// developed by Sascha Willems, https://twitter.com/JoeyDeVriez, and licensed under the terms of the MIT License (MIT)
+// developed by Sascha Willems and licensed under the terms of the MIT License (MIT)
 
 layout (constant_id = 0) const int SHADOW_MAP_CASCADE_COUNT = 3;
 layout (constant_id = 1) const int DEBUG_SHADOWS = 0;
@@ -111,13 +111,12 @@ vec3 fresnelSchlick(float cosTheta, vec3 F0) {
 
 vec3 calculatePointLight(Light light, vec3 worldPos, vec3 V, vec3 N, vec3 F0, vec3 albedo, float metallic, float roughness) {
     vec3 tmpSub = light.position - worldPos;
-    vec3 L = normalize(tmpSub - worldPos);
+    vec3 L = normalize(tmpSub);
     vec3 H = normalize(V + L);
 
     // Calculate distance and attenuation
     float distance = length(tmpSub);
     float attenuation = 1.0 / (distance * distance);
-    float intensity = 10.0f;
     vec3 radiance = light.color * light.intensity * attenuation;
 
     // Cook-Torrance BRDF
@@ -170,6 +169,10 @@ void main() {
     float roughness = pbr.g;
     float metallic  = pbr.b;
 
+    if (dot(normal, normal) == 0.0) {
+        outFragColor = vec4(albedo, 1.0);
+        return;
+    }
     vec3 N = normalize(normal);
     vec3 V = normalize(sceneInfo.camPos - worldPos);
 
@@ -177,7 +180,7 @@ void main() {
     F0 = mix(F0, albedo, metallic);
 
     uint cascadeIndex = 0;
-    vec4 viewPos = sceneInfo.viewMatrix * worldPosW;
+    vec4 viewPos = sceneInfo.viewMatrix * vec4(worldPos, 1.0);
     for (uint i = 0; i < SHADOW_MAP_CASCADE_COUNT - 1; ++i) {
         if (viewPos.z < shadows.cascadeshadows[i].splitDistance.x) {
             cascadeIndex = i + 1;
@@ -189,13 +192,13 @@ void main() {
     for (uint i = 0; i < sceneInfo.numLights; i++) {
         Light light = lights.lights[i];
         if (light.directional == 1) {
-            Lo += calculateDirectionalLight(light, V, N, F0, albedo, metallic, roughness);
+            Lo += shadow * calculateDirectionalLight(light, V, N, F0, albedo, metallic, roughness);
         } else {
             Lo += calculatePointLight(light, worldPos, V, N, F0, albedo, metallic, roughness);
         }
     }
     vec3 ambient = sceneInfo.ambientLightColor * albedo * sceneInfo.ambientLightIntensity;
-    outFragColor = vec4(Lo * shadow + ambient, 1.0f);
+    outFragColor = vec4(Lo + ambient, 1.0f);
 
     if (DEBUG_SHADOWS == 1) {
         switch (cascadeIndex) {

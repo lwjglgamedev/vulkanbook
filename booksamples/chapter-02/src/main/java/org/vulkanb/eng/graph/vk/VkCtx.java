@@ -8,7 +8,7 @@ public class VkCtx {
 
     public VkCtx() {
         var engCfg = EngCfg.getInstance();
-        instance = new Instance(engCfg.isVkValidate());
+        instance = new Instance(engCfg.isVkValidate(), engCfg.isSyncValidate());
     }
 
     public void cleanup() {

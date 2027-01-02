@@ -1,88 +1,97 @@
 package org.vulkanb.eng.scene;
 
-import org.joml.*;
+import org.joml2.*;
 
 public class Camera {
 
-    private final Vector3f direction;
-    private final Vector3f position;
-    private final Vector3f right;
-    private final Vector2f rotation;
-    private final Vector3f up;
-    private final Matrix4f viewMatrix;
+    private Float3 position;
+    private Float2 rotation;
+    private Float4x4 viewMatrix;
 
     public Camera() {
-        direction = new Vector3f();
-        right = new Vector3f();
-        up = new Vector3f();
-        position = new Vector3f();
-        viewMatrix = new Matrix4f();
-        rotation = new Vector2f();
+        position = new Float3();
+        viewMatrix = new Float4x4();
+        rotation = new Float2();
     }
 
     public void addRotation(float x, float y) {
-        rotation.add(x, y);
+        rotation = rotation.add(x, y);
         recalculate();
     }
 
-    public Vector3f getPosition() {
+    private Float3 forward() {
+        float pitch = rotation.x();
+        float yaw = rotation.y();
+        return new Float3((float) (java.lang.Math.cos(pitch) * java.lang.Math.sin(yaw)),
+                (float) -java.lang.Math.sin(pitch),
+                (float) (-java.lang.Math.cos(pitch) * java.lang.Math.cos(yaw)));
+    }
+
+    public Float3 getPosition() {
         return position;
     }
 
-    public Matrix4f getViewMatrix() {
+    public Float4x4 getViewMatrix() {
         return viewMatrix;
     }
 
     public void moveBackwards(float inc) {
-        viewMatrix.positiveZ(direction).negate().mul(inc);
-        position.sub(direction);
+        position = position.sub(forward().mul(inc));
         recalculate();
     }
 
     public void moveDown(float inc) {
-        viewMatrix.positiveY(up).mul(inc);
-        position.sub(up);
+        position = position.sub(up().mul(inc));
         recalculate();
     }
 
     public void moveForward(float inc) {
-        viewMatrix.positiveZ(direction).negate().mul(inc);
-        position.add(direction);
+        position = position.add(forward().mul(inc));
         recalculate();
     }
 
     public void moveLeft(float inc) {
-        viewMatrix.positiveX(right).mul(inc);
-        position.sub(right);
+        position = position.sub(right().mul(inc));
         recalculate();
     }
 
     public void moveRight(float inc) {
-        viewMatrix.positiveX(right).mul(inc);
-        position.add(right);
+        position = position.add(right().mul(inc));
         recalculate();
     }
 
     public void moveUp(float inc) {
-        viewMatrix.positiveY(up).mul(inc);
-        position.add(up);
+        position = position.add(up().mul(inc));
         recalculate();
     }
 
     private void recalculate() {
-        viewMatrix.identity()
-                .rotateX(rotation.x)
-                .rotateY(rotation.y)
-                .translate(-position.x, -position.y, -position.z);
+        viewMatrix = Float4x4.IDENTITY
+                .rotateX(rotation.x())
+                .rotateY(rotation.y())
+                .translate(-position.x(), -position.y(), -position.z());
+    }
+
+    private Float3 right() {
+        float yaw = rotation.y();
+        return new Float3((float) java.lang.Math.cos(yaw), 0.0f, (float) java.lang.Math.sin(yaw));
     }
 
     public void setPosition(float x, float y, float z) {
-        position.set(x, y, z);
+        position = new Float3(x, y, z);
         recalculate();
     }
 
     public void setRotation(float x, float y) {
-        rotation.set(x, y);
+        rotation = new Float2(x, y);
         recalculate();
+    }
+
+    private Float3 up() {
+        float pitch = rotation.x();
+        float yaw = rotation.y();
+        return new Float3((float) (java.lang.Math.sin(pitch) * java.lang.Math.sin(yaw)),
+                (float) java.lang.Math.cos(pitch),
+                (float) (-java.lang.Math.sin(pitch) * java.lang.Math.cos(yaw)));
     }
 }

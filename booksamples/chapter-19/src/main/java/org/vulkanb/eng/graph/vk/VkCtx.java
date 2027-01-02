@@ -16,7 +16,7 @@ public class VkCtx {
 
     public VkCtx(Window window) {
         var engCfg = EngCfg.getInstance();
-        instance = new Instance(engCfg.isVkValidate());
+        instance = new Instance(engCfg.isVkValidate(), engCfg.isSyncValidate());
         physDevice = PhysDevice.createPhysicalDevice(instance, engCfg.getPhysDeviceName());
         device = new Device(physDevice);
         surface = new Surface(instance, physDevice, window);
@@ -27,11 +27,11 @@ public class VkCtx {
     }
 
     public void cleanup() {
-        memAlloc.cleanUp();
         descAllocator.cleanup(device);
         pipelineCache.cleanup(device);
         swapChain.cleanup(device);
         surface.cleanup(instance);
+        memAlloc.cleanUp();
         device.cleanup();
         physDevice.cleanup();
         instance.cleanup();

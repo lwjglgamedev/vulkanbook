@@ -17,6 +17,7 @@ public class EngCfg {
     private String physDeviceName;
     private int requestedImages;
     private boolean shaderRecompilation;
+    private boolean syncValidate;
     private int ups;
     private boolean vSync;
     private boolean vkValidate;
@@ -29,6 +30,7 @@ public class EngCfg {
 
         try (InputStream stream = EngCfg.class.getResourceAsStream("/" + FILENAME)) {
             props.load(stream);
+            syncValidate = Boolean.parseBoolean(props.getOrDefault("syncValidate", false).toString());
             ups = Integer.parseInt(props.getOrDefault("ups", DEFAULT_UPS).toString());
             vkValidate = Boolean.parseBoolean(props.getOrDefault("vkValidate", false).toString());
             physDeviceName = props.getProperty("physDeviceName");
@@ -38,7 +40,7 @@ public class EngCfg {
             debugShaders = Boolean.parseBoolean(props.getOrDefault("debugShaders", false).toString());
             fov = (float) Math.toRadians(Float.parseFloat(props.getOrDefault("fov", 60.0f).toString()));
             zNear = Float.parseFloat(props.getOrDefault("zNear", 1.0f).toString());
-            zFar = Float.parseFloat(props.getOrDefault("zFar", 100.f).toString());
+            zFar = Float.parseFloat(props.getOrDefault("zFar", 100.0f).toString());
             maxDescs = Integer.parseInt(props.getOrDefault("maxDescs", 1000).toString());
             defaultTexturePath = props.getProperty("defaultTexturePath");
         } catch (IOException excp) {
@@ -71,6 +73,10 @@ public class EngCfg {
 
     public int getRequestedImages() {
         return requestedImages;
+    }
+
+    public boolean isSyncValidate() {
+        return syncValidate;
     }
 
     public int getUps() {

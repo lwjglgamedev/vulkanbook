@@ -13,7 +13,7 @@ public class Attachment {
         var imageData = new Image.ImageData().width(width).height(height).
                 usage(usage | VK_IMAGE_USAGE_SAMPLED_BIT).
                 format(format)
-                .memUsage(VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT);
+                .memFlags(VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT);
         image = new Image(vkCtx, imageData);
 
         int aspectMask = 0;

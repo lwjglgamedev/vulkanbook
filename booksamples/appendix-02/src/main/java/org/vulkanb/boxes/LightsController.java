@@ -1,6 +1,6 @@
 package org.vulkanb.boxes;
 
-import org.joml.Vector3f;
+import org.joml2.Float3;
 import org.vulkanb.eng.EngCtx;
 import org.vulkanb.eng.scene.*;
 import org.vulkanb.eng.wnd.KeyboardInput;
@@ -16,10 +16,10 @@ public class LightsController {
 
     public LightsController(EngCtx engCtx) {
         Scene scene = engCtx.scene();
-        scene.getAmbientLightColor().set(1.0f, 1.0f, 1.0f);
+        scene.setAmbientLightColor(new Float3(1.0f, 1.0f, 1.0f));
         scene.setAmbientLightIntensity(0.1f);
         List<Light> lights = new ArrayList<>();
-        directionalLight = new Light(new Vector3f(0.0f, 0.0f, 0.0f), true, 5.0f, new Vector3f(1.0f, 1.0f, 1.0f));
+        directionalLight = new Light(new Float3(0.0f, 0.0f, 0.0f), true, 5.0f, new Float3(1.0f, 1.0f, 1.0f));
         lights.add(directionalLight);
         Light[] lightArr = new Light[lights.size()];
         lightArr = lights.toArray(lightArr);
@@ -30,9 +30,9 @@ public class LightsController {
     public void input(EngCtx engCtx) {
         float angleInc = 0.0f;
         KeyboardInput ki = engCtx.window().getKeyboardInput();
-        if (ki.keyPressed(GLFW_KEY_LEFT_CONTROL)) {
+        if (ki.keyPressed(GLFW_KEY_J)) {
             angleInc -= 0.5f;
-        } else if (ki.keyPressed(GLFW_KEY_RIGHT_CONTROL)) {
+        } else if (ki.keyPressed(GLFW_KEY_K)) {
             angleInc += 0.5f;
         }
         lightAngle += angleInc;
@@ -46,11 +46,8 @@ public class LightsController {
 
     private void updateDirectionalLight() {
         float zValue = (float) Math.cos(Math.toRadians(lightAngle));
-        float yValue = (float) Math.sin(Math.toRadians(lightAngle));
-        Vector3f lightDirection = directionalLight.getPosition();
-        lightDirection.x = 0;
-        lightDirection.y = -yValue;
-        lightDirection.z = zValue;
-        lightDirection.normalize();
+        float yValue = -(float) Math.sin(Math.toRadians(lightAngle));
+        Float3 lightDirection = new Float3(0, yValue, zValue).normalize();
+        directionalLight.setPosition(lightDirection);
     }
 }

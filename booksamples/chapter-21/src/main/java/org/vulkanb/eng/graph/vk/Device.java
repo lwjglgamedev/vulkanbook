@@ -45,8 +45,8 @@ public class Device {
             if (samplerAnisotropy) {
                 features.samplerAnisotropy(true);
             }
-            features.geometryShader(true);
             depthClamp = supportedFeatures.depthClamp();
+
             features.depthClamp(depthClamp);
             features.shaderInt64(true);
 

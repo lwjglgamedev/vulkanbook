@@ -6,11 +6,11 @@ import java.util.*;
 
 import static org.lwjgl.glfw.GLFW.*;
 
-public class KeyboardInput implements GLFWKeyCallbackI {
+public class KeyboardInput implements GLFWKeyCallback {
 
     private final Map<Integer, Boolean> singlePressKeyMap;
     private final long windowHandle;
-    private final List<GLFWKeyCallbackI> callbacks;
+    private final List<GLFWKeyCallback> callbacks;
 
     public KeyboardInput(long windowHandle) {
         this.windowHandle = windowHandle;
@@ -19,7 +19,7 @@ public class KeyboardInput implements GLFWKeyCallbackI {
         callbacks = new ArrayList<>();
     }
 
-    public void addKeyCallBack(GLFWKeyCallbackI callback) {
+    public void addKeyCallBack(GLFWKeyCallback callback) {
         callbacks.add(callback);
     }
 
@@ -49,7 +49,7 @@ public class KeyboardInput implements GLFWKeyCallbackI {
         singlePressKeyMap.clear();
     }
 
-    public void setCharCallBack(GLFWCharCallbackI charCallback) {
+    public void setCharCallBack(GLFWCharCallback charCallback) {
         glfwSetCharCallback(windowHandle, charCallback);
     }
 }

@@ -1,6 +1,6 @@
 package org.vulkanb.eng.sound;
 
-import org.joml.*;
+import org.joml2.*;
 import org.lwjgl.openal.*;
 import org.tinylog.Logger;
 import org.vulkanb.eng.scene.Camera;
@@ -38,11 +38,16 @@ public class SoundManager {
     }
 
     public void addSoundBuffer(String name, SoundBuffer soundBuffer) {
-        this.soundBufferMap.put(name, soundBuffer);
+        if (soundBufferMap.putIfAbsent(name, soundBuffer) != null) {
+            throw new IllegalArgumentException("Duplicate sound buffer: " + name);
+        }
     }
 
     public void addSoundSource(String name, SoundSource soundSource) {
-        this.soundSourceMap.put(name, soundSource);
+        SoundSource previous = soundSourceMap.put(name, soundSource);
+        if (previous != null && previous != soundSource) {
+            previous.cleanup();
+        }
     }
 
     public void cleanup() {
@@ -51,6 +56,7 @@ public class SoundManager {
         soundBufferMap.values().forEach(SoundBuffer::cleanup);
         soundBufferMap.clear();
         if (context != NULL) {
+            alcMakeContextCurrent(NULL);
             alcDestroyContext(context);
         }
         if (device != NULL) {
@@ -94,7 +100,10 @@ public class SoundManager {
     }
 
     public void removeSoundSource(String name) {
-        this.soundSourceMap.remove(name);
+        SoundSource source = soundSourceMap.remove(name);
+        if (source != null) {
+            source.cleanup();
+        }
     }
 
     public void setAttenuationModel(int model) {
@@ -115,12 +124,10 @@ public class SoundManager {
     }
 
     public void updateListenerPosition(Camera camera) {
-        Matrix4f viewMatrix = camera.getViewMatrix();
+        Float4x4 viewMatrix = camera.getViewMatrix();
         listener.setPosition(camera.getPosition());
-        Vector3f at = new Vector3f();
-        viewMatrix.positiveZ(at).negate();
-        var up = new Vector3f();
-        viewMatrix.positiveY(up);
+        Float3 at = viewMatrix.positiveZ().negate();
+        Float3 up = viewMatrix.positiveY();
         listener.setOrientation(at, up);
     }
 }

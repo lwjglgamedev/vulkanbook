@@ -1,21 +1,21 @@
 package org.vulkanb.eng.scene;
 
-import org.joml.Vector3f;
+import org.joml2.Float3;
 
 public class Light {
-    private final Vector3f color;
+    private final Float3 color;
     private final boolean directional;
-    private final Vector3f position;
+    private Float3 position;
     private float intensity;
 
-    public Light(Vector3f position, boolean directional, float intensity, Vector3f color) {
+    public Light(Float3 position, boolean directional, float intensity, Float3 color) {
         this.position = position;
         this.directional = directional;
         this.intensity = intensity;
         this.color = color;
     }
 
-    public Vector3f getColor() {
+    public Float3 getColor() {
         return color;
     }
 
@@ -23,7 +23,7 @@ public class Light {
         return intensity;
     }
 
-    public Vector3f getPosition() {
+    public Float3 getPosition() {
         return position;
     }
 
@@ -33,5 +33,9 @@ public class Light {
 
     public void setIntensity(float intensity) {
         this.intensity = intensity;
+    }
+
+    public void setPosition(Float3 position) {
+        this.position = position;
     }
 }

@@ -41,9 +41,9 @@ public class GameController implements IGameLogic {
 
         List<MaterialData> materials = new ArrayList<>();
         materials.addAll(ModelLoader.loadMaterials("resources/models/player/player-model_mat.json"));
-        materials.addAll(ModelLoader.loadMaterials("resources/models/floor/floor_mat.json"));
-        materials.addAll(ModelLoader.loadMaterials("resources/models/wall/wall_mat.json"));
-        materials.addAll(ModelLoader.loadMaterials("resources/models/box/box_mat.json"));
+        materials.addAll(ModelLoader.loadMaterials("resources/models/floor/floor-model_mat.json"));
+        materials.addAll(ModelLoader.loadMaterials("resources/models/wall/wall-model_mat.json"));
+        materials.addAll(ModelLoader.loadMaterials("resources/models/box/box-model_mat.json"));
 
         gameState = new MainMenuGameState(engCtx, gameContext);
 

@@ -2,13 +2,15 @@
 
 In this chapter we will add support for loading complex 3D models which may include textures.
 
-You can find the complete source code for this chapter [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-08).
+You can find the complete source code for this chapter
+[here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-08).
 
 ## Assimp
 
-Up to now, we have been manually defining the 3D models directly in the code. In order to be able to load more complex 3D models we will use the well known Open Asset Import Library ([Assimp](https://www.assimp.org/)).
-We will also use [Jcommander](https://jcommander.org/) library to parse command line options and GSON to generate JSOn files.
-In order to use that library we need to setup a specific dependencies in  our `pom.xml` file:
+Up to now, we have been manually defining the 3D models directly in the code. In order to be able to load more complex 3D models we will use
+the well known Open Asset Import Library ([Assimp](https://www.assimp.org/)). We will also use [JCommander](https://jcommander.org/) library
+to parse command line options and GSON to generate JSON files. In order to use that library we need to set up specific dependencies in our
+`pom.xml` file:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -46,18 +48,17 @@ In order to use that library we need to setup a specific dependencies in  our `p
 </project>
 ```
 
-In order to load complex 3D models, we will develop a pre-processing stage to transform models using assimp into an
-intermediate format which will be ready to be loaded into the GPU. We will create a class that loads these models,
-process them using assimp and ump the results to a JSOn file. It is a little bit overkill for a tutorial like this,
-but it will prevent you to process models again and again and will simplify the loading process at the end.
-The class used to preprocess 3D models is named `ModelGenerator`. It starts like this:
+In order to load complex 3D models, we will develop a pre-processing stage to transform models using Assimp into an intermediate format
+which will be ready to be loaded into the GPU. We will create a class that loads these models, process them using Assimp and dump the
+results to a JSON file. It is a little bit overkill for a tutorial like this, but it will prevent you from processing models again and again
+and will simplify the loading process at the end. The class used to preprocess 3D models is named `ModelGenerator`. It starts like this:
 
 ```java
 package org.vulkanb.eng.model;
 
 import com.beust.jcommander.*;
 import com.google.gson.*;
-import org.joml.Vector4f;
+import org.joml2.Float4;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.assimp.*;
 import org.lwjgl.system.MemoryStack;
@@ -99,19 +100,22 @@ public class ModelGenerator {
 }
 ```
 
-The class provides a `main`method which expects to receives a parameter ("-m") which sets the path to the model to be transformed.
+The class provides a `main` method which expects to receive a parameter ("-m") which sets the path to the model to be transformed.
 By using JCommander we get automatic command line arguments parsing through annotations (@Parameter) and automatic help text
-generation. The `FLAGS` constant defines some processing flags that will be used by assimp:
+generation. The `FLAGS` constant defines some processing flags that will be used by Assimp:
 - `aiProcess_GenSmoothNormals`: This will try to generate smooth normals for all the vertices in the mesh.
 - `aiProcess_JoinIdenticalVertices`: This will try to identify and combine duplicated vertices.
-- `aiProcess_Triangulate`: This will transform each face of the mesh into a triangle (which is what we need when loading the data into the GPU). If a face is made up of more than three indices, it will split that face into as many triangles as needed.
+- `aiProcess_Triangulate`: This will transform each face of the mesh into a triangle (which is what we need when loading the data into the
+GPU). If a face is made up of more than three indices, it will split that face into as many triangles as needed.
 - `aiProcess_FixInfacingNormals`: This tries to identify normals that point inwards and reverse their direction.
-- `aiProcess_CalcTangentSpace`: This calculates the tangents a bitangets for each mesh. We will not use these data immediately, but we will need it when we apply light effects later on.
-- `aiProcess_PreTransformVertices`: This removes the node graph and pre-transforms all vertices with the local transformation matrices of their nodes. Keep in mind that this flag cannot be used with animations.
+- `aiProcess_CalcTangentSpace`: This calculates the tangents and bitangents for each mesh. We will not use these data immediately, but we
+will need it when we apply light effects later on.
+- `aiProcess_PreTransformVertices`: This removes the node graph and pre-transforms all vertices with the local transformation matrices of
+their nodes. Keep in mind that this flag cannot be used with animations.
 
 We also define the constant `EMBED_TEXT_ID` to detect embedded textures.
 
-Let's review the code of the  `mainProcessing` method first:
+Let's review the code of the `mainProcessing` method first:
 
 ```java
 public class ModelGenerator {
@@ -197,13 +201,13 @@ public class ModelGenerator {
     ...
     private MaterialData processMaterial(AIScene aiScene, AIMaterial aiMaterial, String modelName, String baseDir, int pos)
             throws IOException {
-        Vector4f diffuse = new Vector4f();
+        Float4 diffuse = new Float4();
         AIColor4D color = AIColor4D.create();
 
         int result = aiGetMaterialColor(aiMaterial, AI_MATKEY_COLOR_DIFFUSE, aiTextureType_NONE, 0,
                 color);
         if (result == aiReturn_SUCCESS) {
-            diffuse.set(color.r(), color.g(), color.b(), color.a());
+            diffuse = new Float4(color.r(), color.g(), color.b(), color.a());
         }
 
         String diffuseTexture = processTexture(aiScene, aiMaterial, baseDir, aiTextureType_DIFFUSE);
@@ -213,7 +217,7 @@ public class ModelGenerator {
 }
 ```
 
-This method is execute for each of the materials found in the model file.
+This method is executed for each of the materials found in the model file.
 First we retrieve the material diffuse color by calling the `aiGetMaterialColor` function. After that we try to get the texture
 associated to the material by calling the `processTexture` method:
 
@@ -235,12 +239,12 @@ public class ModelGenerator {
                     // Embedded texture
                     var aiTexture = AITexture.create(aiScene.mTextures().get(embeddedTextureIdx));
                     String baseFileName = aiTexture.mFilename().dataString() + ".png";
-                    texturePath = baseDir + File.separator + baseFileName;
+                    texturePath = baseDir + "/" + baseFileName;
                     Logger.info("Dumping texture file to [{}]", texturePath);
                     var channel = FileChannel.open(Path.of(texturePath), StandardOpenOption.CREATE, StandardOpenOption.WRITE);
                     channel.write(aiTexture.pcDataCompressed());
                 } else {
-                    texturePath = baseDir + File.separator + new File(texturePath).getName();
+                    texturePath = baseDir + "/" + new File(texturePath).getName();
                 }
             }
         }
@@ -251,21 +255,23 @@ public class ModelGenerator {
 }
 
 ```
- We first try to retrieve the texture of the material by calling the `aiGetMaterialTexture` function. This function receives as a parameter an instance of an `AIString` that will be used to return the texture path. If the path is present (if it is not null or empty) we insert the path where the textures for this model will reside. 
- We first check if the path corresponds to an embedded texture using the `EMBED_TEXT_ID` regular expression.
- Embedded textures start with '*' followed by a number. If it is an embedded texture we extract its contents to a file
- using the `pcDataCompressed` function (we assume it is in PNG format). If it is not an embedded texture, we just transform the path. 
- Many models use absolute paths, which probably won't fit with the path were you store the model. This is the reason why get just the file name, without the possible path (either absolute or relative) that could be used in the model. We assume the textures will
- be placed in the same directory as the model file.
+We first try to retrieve the texture of the material by calling the `aiGetMaterialTexture` function. This function receives as a parameter
+an instance of an `AIString` that will be used to return the texture path. If the path is present (if it is not null or empty) we insert
+the path where the textures for this model will reside.  We first check if the path corresponds to an embedded texture using the
+`EMBED_TEXT_ID` regular expression. Embedded textures start with '*' followed by a number. If it is an embedded texture we extract its
+contents to a file using the `pcDataCompressed` function (we assume it is in PNG format). If it is not an embedded texture, we just
+transform the path. Many models use absolute paths, which probably won't fit with the path where you store the model. This is the reason why
+we get just the file name, without the possible path (either absolute or relative) that could be used in the model. We assume the textures
+will be placed in the same directory as the model file.
  
- Material information is stored in an instance of the `MaterialData` class which is defined like this:
+Material information is stored in an instance of the `MaterialData` class which is defined like this:
  
  ```java
  package org.vulkanb.eng.model;
 
-import org.joml.Vector4f;
+import org.joml2.Float4;
 
-public record MaterialData(String id, String texturePath, Vector4f diffuseColor) {
+public record MaterialData(String id, String texturePath, Float4 diffuseColor) {
 }
  ```
 
@@ -407,7 +413,8 @@ public class ModelBinData {
 It just creates two binary files to store vertices and indices information while providing a `DataOutputStream` so binary
 data can be written when processing meshes. It also keeps track of the current offset in both files.
 
-Going back to the `ModelGenerator` class, the remaining methods are quite simple, we just extract the position and texture coordinates and the indices:
+Going back to the `ModelGenerator` class, the remaining methods are quite simple, we just extract the position and texture coordinates and
+the indices:
 
 ```java
 public class ModelGenerator {
@@ -463,7 +470,7 @@ public record ModelData(String id, List<MeshData> meshes, String vtxPath, String
 }
 ```
 
-Finally, we will create an utility class, to load and deserialize preprocessed models and material files:
+Finally, we will create a utility class to load and deserialize preprocessed model and material files:
 
 ```java
 package org.vulkanb.eng.model;
@@ -510,7 +517,10 @@ public class ModelLoader {
 
 ## Textures
 
-We have already created the classes that support images and image views, however, we need to be able to load texture context from image files and to properly copy its contents to a buffer setting up the adequate layout. We will create a new class named `Texture` to support this. To load image files we will use the [stb]([GitHub - nothings/stb: stb single-file public domain libraries for C/C++](https://github.com/nothings/stb)) library, so we need to setup the following dependencies to the `pom.xml` file:
+We have already created the classes that support images and image views, however, we need to be able to load texture content from image
+files and to properly copy its contents to a buffer setting up the adequate layout. We will create a new class named `Texture` to support
+this. To load image files we will use the [stb](https://github.com/nothings/stb) library, so we need to set up the following dependencies in
+the `pom.xml` file:
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -538,8 +548,8 @@ We have already created the classes that support images and image views, however
 </project>
 ```
 
-We will create a a few classes that will help us in the process of managing textures. The First one is named `ImageSrc` and
-it is just a record to hold the decoded image data (raw data), its width and height  and the number of channels.
+We will create a few classes that will help us in the process of managing textures. The first one is named `ImageSrc` and
+it is just a record to hold the decoded image data (raw data), its width and height and the number of channels.
 
 ```java
 package org.vulkanb.eng.graph.vk;
@@ -550,7 +560,7 @@ public record ImageSrc(ByteBuffer data, int width, int height, int channels) {
 }
 ```
 
-The next one is called `GraphUtils` and provides utility methods to load a texture form disk using stb library and to free resources.
+The next one is called `GraphUtils` and provides utility methods to load a texture from disk using the stb library and to free resources.
 It is defined like this:
 
 ```java
@@ -595,16 +605,19 @@ public class GraphUtils {
 }
 ```
 
-In the `loadImage` method, we use the stb function `stbi_load` function to load an image from disk. This function receives as a parameter the path of the image file, three `IntBuffer`s to return the width , the height and the  color components of the image. It also receives the desired number of color components (`4` in our case, which represents RGBA). This function returns a `ByteBuffer` with the contents of the image if it has success and fills up the `IntBuffer` used as output parameters. The `cleanImageData` is just
-to free up resources used when loading and image by just invoking `stbi_image_free`.
+In the `loadImage` method, we use the stb function `stbi_load` to load an image from disk. This function receives as a parameter the path of
+the image file, and three `IntBuffer`s to return the width, the height, and the color components of the image. It also receives the desired
+number of color components (`4` in our case, which represents RGBA). This function returns a `ByteBuffer` with the contents of the image if
+it succeeds and fills up the `IntBuffer`s used as output parameters. The `cleanImageData` method is just to free up resources used when
+loading an image by invoking `stbi_image_free`.
 
-We will review now the `Texture` class constructor is defined like this:
+The `Texture` class constructor is defined like this:
 
 ```java
 package org.vulkanb.eng.graph.vk;
 
 import org.lwjgl.system.*;
-import org.lwjgl.vulkan.*;
+import org.lwjgl.vulkan.VkBufferImageCopy;
 
 import java.nio.ByteBuffer;
 
@@ -639,18 +652,23 @@ public class Texture {
 }
 ```
 
-In the constructor, besides the context, we receive an identifier which  shall be unique for the whole application, an instance
-of `ImageSrc` which contains the image data and the Vulkan image format. The `Texture` class creates first a staging buffer 
-which is CPU accessible to copy image contents. It also defines the `recordedTransition` attribute to control if the texture has already been recorded to transition to the final layout or not (more on this later). In the constructor, we also create aVulkan Image. It is interesting to review the usage flags we are using in in this case:
+In the constructor, besides the context, we receive an identifier which shall be unique for the whole application, an instance of `ImageSrc`
+which contains the image data, and the Vulkan image format. The `Texture` class first creates a staging buffer  which is CPU accessible to
+copy image contents. It also defines the `recordedTransition` attribute to control if the texture has already been recorded to transition to
+the final layout or not (more on this later). In the constructor, we also create a Vulkan image. It is interesting to review the usage flags
+we are using in this case:
 
-- `VK_IMAGE_USAGE_TRANSFER_DST_BIT`: The image can be used as a destination of a transfer command. We need this, because in our case, we will copy from a staging buffer to the image.
-- `VK_IMAGE_USAGE_SAMPLED_BIT`: The image can be used to occupy a descriptor set (more on this later). In our case, the image needs to be used by a sampler in a fragment shader, so we need to set this flag.
+- `VK_IMAGE_USAGE_TRANSFER_DST_BIT`: The image can be used as a destination of a transfer command. We need this, because in our case, we
+will copy from a staging buffer to the image.
+- `VK_IMAGE_USAGE_SAMPLED_BIT`: The image can be used to occupy a descriptor set (more on this later). In our case, the image needs to be
+used by a sampler in a fragment shader, so we need to set this flag.
 
-At the end of the constructor we create an `ImageView` associated to the image.
+At the end of the constructor we create an `ImageView` associated with the image.
 
 The `createStgBuffer` method is defined like this:
+
 ```java
-  public class Texture {
+public class Texture {
     ...
     private void createStgBuffer(VkCtx vkCtx, ByteBuffer data) {
         int size = data.remaining();
@@ -662,14 +680,20 @@ The `createStgBuffer` method is defined like this:
         data.flip();
 
         stgBuffer.unMap(vkCtx);
-    }    ...
-  }
+    }
+    ...
+}
 ```
 
-We just create a new `VulkanBuffer` instance which will accommodate the `data` instance. The buffer will be used to transfer the image data, this is why we use the `VK_BUFFER_USAGE_TRANSFER_SRC_BIT` flag and the `VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT` (we will be loading the image from our application). We do not want to perform any flush operation while transferring the data so we also use the `VK_MEMORY_PROPERTY_HOST_COHERENT_BIT` flag. After the buffer has been created, we just map the memory associated to it and copy the image contents.
+We just create a new `VkBuffer` instance which will accommodate the `data` instance. The buffer will be used to transfer the image
+data, this is why we use the `VK_BUFFER_USAGE_TRANSFER_SRC_BIT` flag and the `VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT` (we will be loading the
+image from our application). We do not want to perform any flush operation while transferring the data so we also use the
+`VK_MEMORY_PROPERTY_HOST_COHERENT_BIT` flag. After the buffer has been created, we just map the memory associated to it and copy the image
+contents.
 
-The `Texture` class defines a `cleanup` method to free the resources and special method named `cleanupStgBuffer` to free the staging buffer when is no longer needed. It also provides some *getters* to get the path to the file used to load the texture, the
-image view and the image dimensions.
+The `Texture` class defines a `cleanup` method to free the resources and a special method named `cleanupStgBuffer` to free the staging
+buffer when it is no longer needed. It also provides some *getters* to get the id used to load the texture, the image view, and the image
+dimensions.
 
 ```java
 public class Texture {
@@ -712,7 +736,7 @@ we can copy the contents of the buffer.
 - Record a copy operation from the buffer to the image.
 - Set the image into `VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL` so it can be used in shaders.
 
-We will be done all of this operations by recording image memory barriers and copy operations inside a command buffer in a
+We will do all of these operations by recording image memory barriers and copy operations inside a command buffer in a
 method called `recordTextureTransition`, which is defined like this:
 
 ```java
@@ -740,10 +764,19 @@ public class Texture {
 }
 ```
 
-This method first checks that if the texture has already been transitioned (`stgBuffer` will be null) or the command to perform that transition have already been recorded (`recordedTransition` would be true). It is important to keep in mind that models may share the same texture for different areas, so it is important to control this to avoid executing useless commands. If this this not the case, it records the transition of the image layout to one where we can copy the staging buffer contents. That is, we transition from `VK_IMAGE_LAYOUT_UNDEFINED` to `VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL` layout by setting an image memory barrier. After that, it records the commands to copy the staging buffer contents to the image, by calling the `recordCopyBuffer`. Finally, we record the commands to transition the layout from `VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL` to `VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL` by
-setting again an image memory barrier. The texture will be used in a shader, no one will be writing to it after we have finished with the staging buffer, therefore, the `VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL` is the appropriate state.
+This method first checks if the texture has already been transitioned (`stgBuffer` will be null) or the command to perform that transition
+has already been recorded (`recordedTransition` would be true). It is important to keep in mind that models may share the same texture for
+different areas, so it is important to control this to avoid executing useless commands. If this is not the case, it records the transition
+of the image layout to one where we can copy the staging buffer contents. That is, we transition from `VK_IMAGE_LAYOUT_UNDEFINED` to
+`VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL` layout by setting an image memory barrier. After that, it records the commands to copy the staging
+buffer contents to the image, by calling the `recordCopyBuffer`. Finally, we record the commands to transition the layout from
+`VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL` to `VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL` by setting again an image memory barrier. The texture
+will be used in a shader, no one will be writing to it after we have finished with the staging buffer, therefore, the
+`VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL` is the appropriate state.
 
-An important issue to highlight is that we are recording commands that can be submitted to a queue. In this way, we can group the commands associated to several textures and submit them using a single call, instead of going one by one. This should  reduce the loading time when dealing with several textures.
+An important issue to highlight is that we are recording commands that can be submitted to a queue. In this way, we can group the commands
+associated to several textures and submit them using a single call, instead of going one by one. This should reduce the loading time when
+dealing with several textures.
 
 The only missing method in the `Texture` class is the `recordCopyBuffer`:
 
@@ -772,9 +805,14 @@ public class Texture {
 }
 ```
 
-This method invokes the `vkCmdCopyBufferToImage` to record the command which will copy the contents of the staging buffer into an image. The parameters are more or less self explanatory, in this case, we are expecting the image to be in the `VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL` layout, this is the reason we need to perform an initial layout transition. This command accepts to restrict the copy to a set of regions, in our case we will use the full extent of the image.
+This method invokes the `vkCmdCopyBufferToImage` to record the command which will copy the contents of the staging buffer into an image.
+The parameters are more or less self-explanatory. In this case, we are expecting the image to be in the
+`VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL` layout, which is why we need to perform an initial layout transition. This command accepts a
+restriction of the copy to a set of regions; in our case we will use the full extent of the image.
 
-Now that the `Texture` class is complete, we are ready to to use it. In 3D models, it is common that multiple meshes share the same texture file, we want to control that to avoid loading the same resource multiple times. We will create a new class named `TextureCache` to control this:
+Now that the `Texture` class is complete, we are ready to use it. In 3D models, it is common that multiple meshes share the same texture
+file, and we want to control that to avoid loading the same resource multiple times. We will create a new class named `TextureCache` to
+control this:
 
 ```java
 package org.vulkanb.eng.graph;
@@ -787,10 +825,11 @@ import org.vulkanb.eng.graph.vk.Queue;
 import java.io.IOException;
 import java.util.*;
 
-import static org.lwjgl.vulkan.VK10.VK_FORMAT_R8G8B8A8_SRGB;
+import static org.lwjgl.vulkan.VK13.VK_FORMAT_R8G8B8A8_SRGB;
 
 public class TextureCache {
 
+    public static final String DEFAULT_TEXTURE_ID = "DEFAULT_TEXTURE_ID";
     public static final int MAX_TEXTURES = 100;
     private final IndexedLinkedHashMap<String, Texture> textureMap;
 
@@ -801,19 +840,22 @@ public class TextureCache {
 }
 ```
 
-This class will store in a `IndexedLinkedHashMap` the textures indexed by the path to the file use to load them. The reason for this structure is to be able to recover the texture by its path (like in a `Map`) while maintaining the insertion order. Although by now, we will be accessing by path, later on we will need to get the textures by the position they were loaded. The `TextureCache` class defines a method to add a `Texture` named `addTexture`. That method will check if the texture has been already created, to avoid creating multiple textures for the same file. If it does not exists it will just instantiate a new `Texture` and store it in the map.
-We have two variants, one receiving a path to a texture and another one receiving an `ImgaSrc` instance (we will need this variant
-in the future):
+This class will store in an `IndexedLinkedHashMap` the textures indexed by the path to the file used to load them. The reason for this
+structure is to be able to recover the texture by its path (like in a `Map`) while maintaining the insertion order. Although for now we
+will be accessing by path, later on we will need to get the textures by the position they were loaded. The `TextureCache` class defines a
+method to add a `Texture` named `addTexture`. That method will check if the texture has already been created, to avoid creating multiple
+textures for the same file. If it does not exist it will just instantiate a new `Texture` and store it in the map. We have two variants, one
+receiving a path to a texture and another one receiving an `ImageSrc` instance (we will need this variant in the future):
 
 ```java
 public class TextureCache {
     ...
     public Texture addTexture(VkCtx vkCtx, String id, ImageSrc srcImage, int format) {
-        if (textureMap.size() > MAX_TEXTURES) {
-            throw new IllegalArgumentException("Texture cache is full");
-        }
         Texture texture = textureMap.get(id);
         if (texture == null) {
+            if (textureMap.size() >= MAX_TEXTURES) {
+                throw new IllegalStateException("Texture cache is full");
+            }
             texture = new Texture(vkCtx, id, srcImage, format);
             textureMap.put(id, texture);
         }
@@ -839,8 +881,8 @@ public class TextureCache {
 }
 ```
 
-We will add also the classical `cleanup` method to free the images and the a method to get the position of a texture using its
-identifier and the list itself.
+We will also add the usual `cleanup` method to free the images, a method to get the position of a texture using its
+identifier, a method to get the list itself, and a method to get the list of image views padded to `MAX_TEXTURES`.
 
 ```java
 public class TextureCache {
@@ -854,6 +896,19 @@ public class TextureCache {
         return new ArrayList<>(textureMap.values());
     }
 
+    public List<ImageView> getImageViews() {
+        List<ImageView> result = new ArrayList<>();
+        textureMap.values().forEach(t -> result.add(t.getImageView()));
+        Texture defaultTexture = textureMap.get(DEFAULT_TEXTURE_ID);
+        if (defaultTexture != null) {
+            ImageView defaultImageView = defaultTexture.getImageView();
+            while (result.size() < MAX_TEXTURES) {
+                result.add(defaultImageView);
+            }
+        }
+        return result;
+    }
+
     public int getPosition(String id) {
         int result = -1;
         if (id != null) {
@@ -865,7 +920,7 @@ public class TextureCache {
 }
 ```
 
-The only missing method is `transitionTexts` which performs layout transitions over all  the textures stored in the cache.
+The only missing method is `transitionTexts` which performs layout transitions over all the textures stored in the cache.
 It is defined like this:
 
 ```java
@@ -873,12 +928,13 @@ public class TextureCache {
     ...
     public void transitionTexts(VkCtx vkCtx, CmdPool cmdPool, Queue queue) {
         Logger.debug("Recording texture transitions");
-        int numTextures = textureMap.size();
-        if (numTextures < MAX_TEXTURES) {
-            int numPaddingTexts = MAX_TEXTURES - numTextures;
+        if (textureMap.size() < MAX_TEXTURES) {
             String defaultTexturePath = EngCfg.getInstance().getDefaultTexturePath();
-            for (int i = 0; i < numPaddingTexts; i++) {
-                addTexture(vkCtx, UUID.randomUUID().toString(), defaultTexturePath, VK_FORMAT_R8G8B8A8_SRGB);
+            if (defaultTexturePath == null || defaultTexturePath.isBlank()) {
+                throw new IllegalStateException("Property [defaultTexturePath] is not set");
+            }
+            if (addTexture(vkCtx, DEFAULT_TEXTURE_ID, defaultTexturePath, VK_FORMAT_R8G8B8A8_SRGB) == null) {
+                throw new IllegalStateException("Could not load default texture [" + defaultTexturePath + "]");
             }
         }
         var cmdBuf = new CmdBuffer(vkCtx, cmdPool, true, true);
@@ -894,12 +950,13 @@ public class TextureCache {
 }
 ```
 
-We first check if we have reached the maximum number of textures. If we do not have reached that size, we will add empty slots
-with a default texture. The reason behind this code is that we will be using arrays of textures in the shaders. When using
-those arrays, the size needs to be set upfront and it expects to have valid images (empty slots will not work). We will see later
-on how this works. After that we just create a command buffer, iterate over the textures calling `recordTextureTransition` and
-submit the work and wait it to be completed. Using arrays of textures is also the reason  why we need to keeping track of the
-position of each texture is important. This is why we use the `IndexedLinkedHashMap`class which basically keeps insertion order on a HashMap and allow us to access elements by their positions:
+We first check if we have reached the maximum number of textures. If not, we load one default texture (its path comes from the
+`defaultTexturePath` property) and store it in the cache. After that we create a command buffer, iterate over the textures calling
+`recordTextureTransition`, submit the work and wait for it to complete. The reason for loading a default texture is that we will use an
+array of textures in the shaders whose size is fixed upfront: every element must reference a valid image, so we cannot leave slots empty.
+The `getImageViews` method returns the views of all the textures and repeats the view of the default texture until it reaches
+`MAX_TEXTURES` when the descriptors are created later. Since the descriptors for the textures are indexed by position, we need to keep
+track of the position of each texture, which is why we use the `IndexedLinkedHashMap` class.
 
 ```java
 package org.vulkanb.eng.graph;
@@ -928,7 +985,7 @@ public class IndexedLinkedHashMap<K, V> extends LinkedHashMap<K, V> {
 
 ## Models and Materials
 
-The next step is to update the `VulkanMesh` material to hold a reference to the material identifier it is associated:
+The next step is to update the `VulkanMesh` record to hold a reference to the material identifier it is associated with:
 
 ```java
 package org.vulkanb.eng.graph;
@@ -936,7 +993,7 @@ package org.vulkanb.eng.graph;
 import org.vulkanb.eng.graph.vk.*;
 
 public record VulkanMesh(String id, VkBuffer verticesBuffer, VkBuffer indicesBuffer, int numIndices,
-                         String materialdId) {
+                         String materialId) {
     public void cleanup(VkCtx vkCtx) {
         verticesBuffer.cleanup(vkCtx);
         indicesBuffer.cleanup(vkCtx);
@@ -953,8 +1010,8 @@ public record VulkanMaterial(String id) {
 }
 ```
 
-Let's update now the `ModelsCache` cache to be able to load preprocessed models. Remember that prior to use any model you
-need to preprocess it by using the `ModelGenerator` class. Let's start with the `loadModels` class:
+Let's now update the `ModelsCache` class to be able to load preprocessed models. Remember that prior to using any model you
+need to preprocess it by using the `ModelGenerator` class. Let's start with the `loadModels` method:
 
 ```java
 public class ModelsCache {
@@ -1000,9 +1057,9 @@ public class ModelsCache {
 }
 ```
 
-Since we will be loading data for vertices and indices from files, we need to deal with `IOException`s, if such an event
-happens we just crash. The method is almost exactly the same as previous versions, but we load the data from the files
-referred in the model JSON files using `DataInputStream`s. This will require to modify also the `createIndicesBuffers` and
+Since we will be loading data for vertices and indices from files, we need to deal with `IOException`s; if such an event
+happens we just crash. The method is almost exactly the same as in previous versions, but we load the data from the files
+referred to in the model JSON files using `DataInputStream`s. This will also require modifying `createIndicesBuffers` and
 `createVerticesBuffers` to get the data from those input streams:
 
 ```java
@@ -1017,7 +1074,7 @@ public class ModelsCache {
                 VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_INDEX_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        IntBuffer data = MemoryUtil.memIntBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
+        IntBuffer data = MemoryUtil.memIntBuffer(mappedMemory, meshData.idxSize() / VkUtils.INT_SIZE);
 
         int valuesToRead = meshData.idxSize() / VkUtils.INT_SIZE;
         while (valuesToRead > 0) {
@@ -1039,7 +1096,7 @@ public class ModelsCache {
                 VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
+        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, meshData.vtxSize() / VkUtils.FLOAT_SIZE);
 
         int valuesToRead = meshData.vtxSize() / VkUtils.FLOAT_SIZE;
         while (valuesToRead > 0) {
@@ -1060,6 +1117,7 @@ In order to manage materials we will need to create a new class `MaterialsCache`
 ```java
 package org.vulkanb.eng.graph;
 
+import org.joml2.Float4;
 import org.lwjgl.system.MemoryUtil;
 import org.tinylog.Logger;
 import org.vulkanb.eng.graph.vk.*;
@@ -1084,6 +1142,7 @@ public class MaterialsCache {
         if (materialsBuffer != null) {
             materialsBuffer.cleanup(vkCtx);
         }
+        materialsMap.clear();
     }
 
     public VulkanMaterial getMaterial(String id) {
@@ -1095,10 +1154,8 @@ public class MaterialsCache {
     }
 
     public int getPosition(String id) {
-        int result = -1;
-        if (id != null) {
-            result = materialsMap.getIndexOf(id);
-        } else {
+        int result = id != null ? materialsMap.getIndexOf(id) : -1;
+        if (result < 0) {
             Logger.warn("Could not find material with id [{}]", id);
         }
         return result;
@@ -1107,24 +1164,30 @@ public class MaterialsCache {
 }
 ```
 
-This class, will create as single `VkBuffer` which will store all the materials information for all the models, which in our case
+This class will create a single `VkBuffer` which will store all the material information for all the models, which in our case
 will be:
-- The diffuse color (for non textured materials), stored as a vector of 4 elements.
-- If the material has a texture associated or not.
-- The texture index associated to the material.
+- The diffuse color (for non-textured materials), stored as a vector of 4 elements.
+- Whether the material has an associated texture or not.
+- The texture index associated with the material.
 
-Therefore, the `MATERIAL_SIZE` constant, will allow use to know how much a material occupies in the buffer. Combined with the index
-of the material we can access any material form a single buffer. This is why we use again a `IndexedLinkedHashMap` to store
+Therefore, the `MATERIAL_SIZE` constant will allow us to know how much space a material occupies in the buffer. Combined with the index
+of the material, we can access any material from a single buffer. This is why we again use an `IndexedLinkedHashMap` to store
 `VulkanMaterial` instances. By doing so, we will keep insertion order and can get the associated position in the buffer for 
 a specific material. 
 
-New we need a method to load the materials:
+Now we need a method to load the materials:
 
 ```java
 public class MaterialsCache {
     ...
     public void loadMaterials(VkCtx vkCtx, List<MaterialData> materials, TextureCache textureCache, CmdPool cmdPool,
                               Queue queue) {
+        if (materialsBuffer != null) {
+            throw new IllegalStateException("Materials have already been loaded");
+        }
+        if (materials.isEmpty()) {
+            materials = List.of(new MaterialData("default-mat", "", new Float4(1, 1, 1, 1)));
+        }
         int numMaterials = materials.size();
         int bufferSize = MATERIAL_SIZE * numMaterials;
 
@@ -1138,22 +1201,34 @@ public class MaterialsCache {
 
         TransferBuffer transferBuffer = new TransferBuffer(srcBuffer, materialsBuffer);
         long mappedMemory = srcBuffer.map(vkCtx);
-        ByteBuffer data = MemoryUtil.memByteBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
+        ByteBuffer data = MemoryUtil.memByteBuffer(mappedMemory, bufferSize);
 
         int offset = 0;
         for (int i = 0; i < numMaterials; i++) {
             var material = materials.get(i);
-            String texturePath = material.texturePath();
-            boolean hasTexture = texturePath != null && !texturePath.isEmpty();
-            if (hasTexture) {
-                textureCache.addTexture(vkCtx, texturePath, texturePath, VK_FORMAT_R8G8B8A8_SRGB);
-            }
-            VulkanMaterial vulkanMaterial = new VulkanMaterial(material.id());
-            materialsMap.put(vulkanMaterial.id(), vulkanMaterial);
 
-            material.diffuseColor().get(offset, data);
+            boolean hasTexture = false;
+            int textureIdx = 0;
+            String texturePath = material.texturePath();
+            if (texturePath != null && !texturePath.isEmpty()) {
+                Texture texture = textureCache.addTexture(vkCtx, texturePath, texturePath, VK_FORMAT_R8G8B8A8_SRGB);
+                if (texture != null) {
+                    hasTexture = true;
+                    textureIdx = textureCache.getPosition(texturePath);
+                } else {
+                    Logger.warn("Material [{}] will use its diffuse color, texture [{}] could not be loaded",
+                            material.id(), texturePath);
+                }
+            }
+            materialsMap.put(material.id(), new VulkanMaterial(material.id()));
+
+            Float4 diffuse = material.diffuseColor() != null ? material.diffuseColor() : new Float4(1, 1, 1, 1);
+            data.putFloat(offset, diffuse.x());
+            data.putFloat(offset + Float.BYTES, diffuse.y());
+            data.putFloat(offset + Float.BYTES * 2, diffuse.z());
+            data.putFloat(offset + Float.BYTES * 3, diffuse.w());
             data.putInt(offset + VkUtils.VEC4_SIZE, hasTexture ? 1 : 0);
-            data.putInt(offset + VkUtils.VEC4_SIZE + VkUtils.INT_SIZE, textureCache.getPosition(texturePath));
+            data.putInt(offset + VkUtils.VEC4_SIZE + VkUtils.INT_SIZE, textureIdx);
 
             // Padding
             data.putInt(offset + VkUtils.VEC4_SIZE + VkUtils.INT_SIZE * 2, 0);
@@ -1174,27 +1249,30 @@ public class MaterialsCache {
 }
 ```
 
-As in the case of the models, we create a staging buffer and a GPU only accessible buffer for the materials. We iterate over
-the materials populating the buffer. We also populate the texture cache with the textures that we find associated to the materials. 
-Keep in mind that we may use more textures than the ones strictly used by models. You will see that We need to add padding data,
-because due to the layout rules used in shaders, the minimum size of data will be multiples of `vec4`, therefore since we
-initially only need 6 bytes, we need to compensate with two more. At the end of the loop, we just record the transfer command,
-submit it to the queue, and wait for it to be finished. 
+As in the case of the models, we create a staging buffer and a GPU-only buffer for the materials. We iterate over the materials populating
+the buffer, and we register in the texture cache the textures that we find. If a texture cannot be loaded, the material falls back to its
+diffuse color instead of pointing to an invalid slot of the texture array. If there are no materials we create a default one, because a
+buffer cannot have zero size. Keep in mind that we may use more textures than the ones strictly used by models. Each material needs six
+four-byte values: four floats for the diffuse color and two integers (the has-texture flag and the texture index). We add two more integers
+of padding, so each material takes 8 × 4 = 32 bytes, a multiple of the `vec4` alignment.
 
 ## Descriptors
 
-Descriptors represent shader resources such us buffers, images or samplers. We will need to use descriptors in order to access the textures from the shaders and also for uniforms (in Vulkan uniforms are just the way to access buffers in the shaders). Descriptors are grouped in descriptor sets, whose general structure is defined through descriptor layouts. Descriptors are like handles to access resources from shaders, and they are created through a descriptor pool.
+Descriptors represent shader resources such as buffers, images, or samplers. We will need to use descriptors in order to access the textures
+from the shaders and also for uniforms (in Vulkan, uniforms are just a way to access buffers in the shaders). Descriptors are grouped in
+descriptor sets, whose general structure is defined through descriptor layouts. Descriptors are like handles to access resources from
+shaders, and they are created through a descriptor pool.
 
-Managing descriptors is often a tedious tasks, you need to define, for each pool the number of descriptor sets that it will be able
-to hold for each of the supported types. Each descriptor needs to be associated to a descriptor set layout, which are tightly
-related to how they will be used in the shaders, etc. In order to facilitate this process, we are going to use the following approach:
+Managing descriptors is often a tedious task. You need to define, for each pool, the number of descriptor sets that it will be able
+to hold for each of the supported types. Each descriptor needs to be associated with a descriptor set layout, which is tightly
+related to how it will be used in the shaders, etc. In order to facilitate this process, we are going to use the following approach:
 
-- We will create descriptor pools which will support the descriptor sets we are going to use, size to the maximum number
+- We will create descriptor pools which will support the descriptor sets we are going to use, sized to the maximum number
 of elements supported by the driver.
-- If we reach the limit in a specific descriptor pool, we will create just a new pool.
+- If we reach the limit in a specific descriptor pool, we will just create a new pool.
 - We will store descriptor sets by name, so we can easily access them by an identifier.
 
-We will centralize all of above in a class named `DescAllocator` in order to isolate other parts of the code from the complexity
+We will centralize all of the above in a class named `DescAllocator` in order to isolate other parts of the code from the complexity
 of managing descriptor sets.
 
 Let's start first by defining a new class to handle a descriptor pool. This is the constructor of the `DescPool` class:
@@ -1250,7 +1328,14 @@ public class DescPool {
 }
 ```
 
-A descriptor pool is just a place holder for descriptor set handles. When it is created, it just allocates different descriptor sets according to their types. Vulkan defines several types for the descriptor sets, uniforms, texture samplers, etc. We can specify how many descriptors we want to pre-create for each type. Therefore, the `DescriptorPool` constructor receives, besides a reference to the device, a list of `DescriptorTypeCount` which specifies how many descriptor sets should be allocated for each type. With that information we will fill up a buffer of `VkDescriptorPoolSize` structures which will be used in `VkDescriptorPoolCreateInfo` structure that requires the `vkCreateDescriptorPool`. One important topic to highlight is that in the `VkDescriptorPoolCreateInfo` we have set the flag `VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT`. This flag will allow us to return descriptor sets to the pool when they are no longer used. They can be returned by calling the `freeDescriptorSet` method:
+A descriptor pool is just a placeholder for descriptor set handles. When it is created, it just allocates different descriptor sets
+according to their types. Vulkan defines several types for descriptor sets, such as uniforms and texture samplers. We can specify how many
+descriptors we want to pre-create for each type. Therefore, the `DescPool` constructor receives, besides a reference to the device, a list
+of `DescTypeCount` which specifies how many descriptor sets should be allocated for each type. With that information we will fill up a
+buffer of `VkDescriptorPoolSize` structures which will be used in the `VkDescriptorPoolCreateInfo` structure that is required by
+`vkCreateDescriptorPool`. One important topic to highlight is that in the `VkDescriptorPoolCreateInfo` we have set the flag
+`VK_DESCRIPTOR_POOL_CREATE_FREE_DESCRIPTOR_SET_BIT`. This flag will allow us to return descriptor sets to the pool when they are no longer
+used. They can be returned by calling the `freeDescriptorSet` method:
 
 ```java
 public class DescPool {
@@ -1268,7 +1353,7 @@ public class DescPool {
 }
 ```
 
-The rest of the methods of this class are the classical cleanup and getter to obtain the descriptor pool handle and the descriptor
+The rest of the methods of this class are the usual cleanup and getters to obtain the descriptor pool handle and the descriptor
 type counts:
 
 ```java
@@ -1290,7 +1375,7 @@ public class DescPool {
 }
 ```
 
-Prior to continue with more code, let us clarify some concepts. Imagine we have, in GLSL, a definition of the following descriptor
+Before continuing with more code, let us clarify some concepts. Imagine we have, in GLSL, a definition of the following descriptor
 sets:
 ```glsl
 layout(set = 0, binding = 0) uniform A {
@@ -1304,10 +1389,10 @@ layout(set = 1, binding = 0) uniform C {
 } c;
 ```
 
-In the fragment above we have two descriptor sets. The first one is composed by two uniforms (`a` and `b`), each of them located
-in a different binding point `0` and `1`. The second descriptor set just defines a single uniform (`c`) located at binding `0`.
+In the fragment above we have two descriptor sets. The first one is composed of two uniforms (`a` and `b`), each of them located
+at a different binding point (`0` and `1`). The second descriptor set just defines a single uniform (`c`) located at binding `0`.
 Descriptor set layouts are used to define that structure. In fact, we can have several descriptor sets sharing the same layout.
-In the example above we can above two descriptor sets using different buffers associated to the same layout, for example,
+In the example above we can have two descriptor sets using different buffers associated with the same layout, for example,
 the layout shown for "c". 
 
 We will create a class to help us create descriptor set layouts:
@@ -1378,13 +1463,20 @@ public class DescSetLayout {
 }
 ```
 
-We will receiving an array of `LayoutInfo`, because a descriptor set, as it name implies is a list of descriptors, each of them
-belong to a specific type and assigned to a binding point. We define their structure, in terms of types and binding points though 
-descriptor set layout. We start by defining the binding point (given a descriptor set, each of the descriptors will be assigned to a unique binding number). This is done by filling up a buffer of `VkDescriptorSetLayoutBinding` structures (one for each type). In our case we will just be using one descriptor, that will be associated to the binding point passed as the `binding` parameter. This binding number shall match the one used in the shader for this specific descriptor. In addition to that, we specify the stage where it will be used. That information is used to create the descriptor set layout by instantiating a `VkDescriptorSetLayoutCreateInfo` structure that will be used in the `vkCreateDescriptorSetLayout` function. The class is completed by the classical `cleanup` method
-and some *getters* to access the information from which this descriptor set layout was created.
+We will receiving an array of `LayoutInfo`, because a descriptor set, as it name implies is a list of descriptors, each of them belong to a
+specific type and assigned to a binding point. We define their structure, in terms of types and binding points though descriptor set layout.
+We start by defining the binding point (given a descriptor set, each of the descriptors will be assigned to a unique binding number). This
+is done by filling up a buffer of `VkDescriptorSetLayoutBinding` structures (one for each type). In our case we will just be using one
+descriptor, that will be associated to the binding point passed as the `binding` parameter. This binding number shall match the one used in
+the shader for this specific descriptor. In addition to that, we specify the stage where it will be used. That information is used to create
+the descriptor set layout by instantiating a `VkDescriptorSetLayoutCreateInfo` structure that will be used in the
+`vkCreateDescriptorSetLayout` function. The class is completed by the classical `cleanup` method and some *getters* to access the
+information from which this descriptor set layout was created.
 
-Prior to getting deep dive with descriptor sets, let's review texture samplers. Images are not usually accessed directly when used as textures. When we access a texture, we usually want to apply some type of filters, we may have mip levels and maybe specify some repetition patterns. All that is handled through a sampler. We have already created images and image views, but in order to access
-them in shaders we will need texture samplers. Therefore we will create a new class named `TextureSampler`: 
+Before taking a deep dive into descriptor sets, let's review texture samplers. Images are not usually accessed directly when used as
+textures. When we access a texture, we usually want to apply some type of filter, we may have mip levels, and we may want to specify some
+repetition patterns. All of that is handled through a sampler. We have already created images and image views, but in order to access them
+in shaders we will need texture samplers. Therefore we will create a new class named `TextureSampler`: 
 
 ```java
 package org.vulkanb.eng.graph.vk;
@@ -1416,7 +1508,7 @@ public class TextureSampler {
                     .unnormalizedCoordinates(false)
                     .compareEnable(false)
                     .compareOp(VK_COMPARE_OP_NEVER)
-                    .mipmapMode(VK_SAMPLER_MIPMAP_MODE_NEAREST)
+                    .mipmapMode(VK_SAMPLER_MIPMAP_MODE_LINEAR)
                     .minLod(0.0f)
                     .maxLod(textureSamplerInfo.mipLevels())
                     .mipLodBias(0.0f);
@@ -1442,25 +1534,33 @@ public class TextureSampler {
 }
 ```
 
- In order to create a sampler, we need to invoke the `vkCreateSampler` function which requires a `VkSamplerCreateInfo` structure, defined by the following fields:
+In order to create a sampler, we need to invoke the `vkCreateSampler` function which requires a `VkSamplerCreateInfo` structure, defined by
+the following fields:
 
-- `magFilter` and `minFilter`: control how magnification and magnification filter work while performing a texture lookup. In this case, we are using a `VK_FILTER_NEAREST` filter, which just picks the closest value in the lookup. You can use other options
-such as `VK_FILTER_LINEAR` which  is the value for a linear filter (for a 2D texture, it combines for values of four pixels weighted)
+- `magFilter` and `minFilter`: control how magnification and minification filters work while performing a texture lookup. In this case, we
+are using a `VK_FILTER_NEAREST` filter, which just picks the closest value in the lookup. You can use other options
+such as `VK_FILTER_LINEAR`, which is the value for a linear filter (for a 2D texture, it combines the values of four pixels, weighted),
 or `VK_FILTER_CUBIC_EXT` to apply cubic filtering (it uses 16 values for 2D textures).
-- `addressModeU`, `addressModeV` and `addressModeW`: This will control what will be returned for a texture lookup when the coordinates lay out of the texture size. The `U`, `V` and `W` refer to the `x`, `y` and `z` axis (for 3D images). You can set several options such
-as `VK_SAMPLER_ADDRESS_MODE_REPEAT` which means that the texture is repeated endlessly over all the axis or  `VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT` which repeats in a mirrored way or `VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE` which just uses
-the latest edge value.
-- `borderColor`: This sets the color for the border that will be used for texture lookups beyond bounds when `VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER` is used in the `addressModeX` attributes.
-- `unnormalizedCoordinates`: Texture coordinates cover the [0, 1] range. When this parameter is set to `true` the coordinates will cover the ranges [0, width], [0, height].
+- `addressModeU`, `addressModeV`, and `addressModeW`: This will control what will be returned for a texture lookup when the coordinates lie
+outside the texture bounds. The `U`, `V`, and `W` refer to the `x`, `y`, and `z` axes (for 3D images). You can set several options such
+as `VK_SAMPLER_ADDRESS_MODE_REPEAT`, which means that the texture is repeated endlessly over all the
+axes, `VK_SAMPLER_ADDRESS_MODE_MIRRORED_REPEAT`, which repeats in a mirrored way, or `VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE`, which just
+uses the latest edge value.
+- `borderColor`: This sets the color for the border that will be used for texture lookups beyond bounds when
+`VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_BORDER` is used in the `addressModeX` attributes.
+- `unnormalizedCoordinates`: Texture coordinates cover the [0, 1] range. When this parameter is set to `true` the coordinates will cover the
+ranges `[0, width]`, `[0, height]`.
 - `compareEnable`: It enables a comparison when performing texture lookups.
 - `compareOp`: It specifies the comparison operation. We will not be using this at this moment.
 - `mipmapMode`: This is used to specify the mipmap filter to apply in lookups. We will address that in later chapters.
-- `minLod`, `maxLod` and `mipLodBias`: These parameters are used for mip mapping, so we will review them later on.
+- `minLod`, `maxLod`, and `mipLodBias`: These parameters are used for mip mapping, so we will review them later on.
 
-Finally, we enable anisotropic filter if the device supports it. With all that information we just call the `vkCreateSampler` function and complete the class with the usual `cleanup` and the getter methods. Anisotropic filtering is used to eliminate aliasing effects when sampling from a texture. The classes completes with classical `cleanup` method and a *getter* to access the texture sampler handle.
+Finally, we enable anisotropic filtering if the device supports it. Anisotropic filtering is used to eliminate aliasing effects when
+sampling from a texture. With all that information we just call the `vkCreateSampler` function and complete the class with the usual
+`cleanup` and getter methods.
 
-The sampler anisotropy attribute, requires some changes in the `Device` class. We need to first query if sampler anisotropy is supported and
-then enabled it, storing that capability as an attribute of the `Device` class:
+The sampler anisotropy attribute requires some changes in the `Device` class. We need to first query if sampler anisotropy is supported and
+then enable it, storing that capability as an attribute of the `Device` class:
 
 ```java
 public class Device {
@@ -1488,7 +1588,7 @@ public class Device {
 }
 ```
 
-In order to construct `TextureSampler` instances we use a build helper class named `TextureSamplerInfo` which basically groups
+In order to construct `TextureSampler` instances we use a builder helper record named `TextureSamplerInfo` which groups
 all the configurable parameters:
 
 ```java
@@ -1498,7 +1598,7 @@ public record TextureSamplerInfo(int addressMode, int borderColor, int mipLevels
 }
 ```
 
-It is turn now to create the a class to model descriptor sets. The class `DescSet` starts like this:
+It is now time to create a class to model descriptor sets. The `DescSet` class starts like this:
 
 ```java
 package org.vulkanb.eng.graph.vk;
@@ -1540,7 +1640,9 @@ public class DescSet {
 }
 ```
 
-In the constructor we allocate a Vulkan descriptor set. In order to that, we need to invoke the `vkAllocateDescriptorSets` Vulkan function which requires a `VkDescriptorSetAllocateInfo` structure. This structure needs a handle to a descriptor pool and a handle to the layout which describes the descriptor set.
+In the constructor we allocate a Vulkan descriptor set. In order to do that, we need to invoke the `vkAllocateDescriptorSets` Vulkan
+function which requires a `VkDescriptorSetAllocateInfo` structure. This structure needs a handle to a descriptor pool and a handle to the
+layout which describes the descriptor set.
 
 Now let's add some methods to associate a descriptor set with buffers or images, so we can use them in our shaders. Let's start with the
 `setBuffer` method:
@@ -1576,8 +1678,8 @@ We first create a `VkDescriptorBufferInfo` structure that refers to the `VkBuffe
 range. Then we update the descriptor set by calling the `vkUpdateDescriptorSets` using a `VkWriteDescriptorSet` which expects the 
 following attributes:
 - `dstSet`: The handle to the descriptor set.
-- `dstBinding`: The binding point to which write operation refers to. Remember that a descriptor set cana have many descriptors, each of
-them in a different binding point.
+- `dstBinding`: The binding point to which the write operation refers. Remember that a descriptor set can have many descriptors, each of
+them at a different binding point.
 - `descriptorType`: The type of the descriptor (For example `VK_BUFFER_USAGE_UNIFORM_BUFFER_BIT` for uniforms).
 - `descriptorCount`: The number of descriptors.
 - `pBufferInfo`: A pointer to the `VkDescriptorBufferInfo` structure created before.
@@ -1627,11 +1729,11 @@ public class DescSet {
 ```
 
 In this case, the process is quite similar, but we use a `VkDescriptorImageInfo` to associate with an image view instead of
-a buffer and use the `pImageInfo` when writing to a descriptor set. In this case, we provide a method to associate to a single
-image view or a list. In the later case, you see that each descriptor within the set will have a different image view, and will
-use an incremental binding point starting at `baseBinding`. We can update all of them at once by calling also `vkUpdateDescriptorSets`.
-In both cases we need to use a `TextureSampler`, which if you recall will specify how we will access to the image. For simplicity
-we just use the same sampler, but we could combining different `TextureSampler` depending on our needs.
+a buffer and use `pImageInfo` when writing to a descriptor set. In this case, we provide a method to associate a single
+image view or a list. In the latter case, you can see that each descriptor within the set will have a different image view, and will
+use an incremental binding point starting at `baseBinding`. We can also update all of them at once by calling `vkUpdateDescriptorSets`.
+In both cases we need to use a `TextureSampler`, which, as you may recall, specifies how we will access the image. For simplicity
+we just use the same sampler, but we could combine different `TextureSampler` instances depending on our needs.
 
 Finally, let's add a new method to associate an array of images to a descriptor set:
 
@@ -1671,9 +1773,10 @@ public class DescSet {
 }
 ```
 
-Please note that an array of images is different just requires a single descriptor. In the `setImages` we used as many descriptor
-as image views. In this case we are just using one. As you can see the loop is used just to iterate over the `VkDescriptorImageInfo` instances,
-but we keep a single `VkWriteDescriptorSet` with a single binding point. We will use this to associate an array of textures for the materials.
+Please note that an array of images is different; it just requires a single descriptor. In `setImages` we used as many descriptors
+as image views. In this case we are just using one. As you can see, the loop is used just to iterate over the `VkDescriptorImageInfo`
+instances, but we keep a single `VkWriteDescriptorSet` with a single binding point. We will use this to associate an array of textures for
+the materials.
 
 Maybe you have already noticed, but the `ImageView` class has a new method named `isDepthImage` which we use to properly select the
 layout when associating images to a descriptor set. This requires the modification of `ImageView` class:
@@ -1754,14 +1857,15 @@ public class DescAllocator {
     record DescPoolInfo(Map<Integer, Integer> descCount, DescPool descPool) {
     }
 
-    record DescSetInfo(DescSet[] descSets, int poolPos) {
+    record DescSetInfo(DescSet[] descSets, int poolPos, Map<Integer, Integer> consumed) {
     }
 }
 ```
 
 The `descLimits` attribute stores the limits of the device per supported descriptor type. The `descPoolList` will store the list of 
 descriptor pools. Remember that we will create new pools as long as we exhaust existing ones. The `descSetInfoMap` will just contain
-the references of the descriptor sets to the pool used to create it (using the pool position).
+the references of the descriptor sets to the pool used to create them (using the pool position) and the descriptors it consumed, so
+`freeDescSet` can give them back to the pool.
 
 The `createDescLimits` method is defined like this:
 
@@ -1806,10 +1910,10 @@ public class DescAllocator {
 
 As you can see we get the physical device descriptor limits. The `descCount` will contain a copy of the descriptor set limits,
 we will use this in the `DescPoolInfo` as a register of the descriptor sets that we can still use per type. The `descTypeCounts` 
-variable will store also the maximum number of descriptor sets per type so we can pass it to the `DescriptorPool` constructor
-so it gets initialized with those limits.
+variable will store also the maximum number of descriptors per type so we can pass it to the `DescriptorPool` constructor so it gets
+initialized with those limits.
 
-Let's review the methods to add a single an multiple descriptor sets:
+Let's review the methods to add a single and multiple descriptor sets:
 
 ```java
 public class DescAllocator {
@@ -1818,50 +1922,36 @@ public class DescAllocator {
         return addDescSets(device, id, 1, descSetLayout)[0];
     }
 
-    public synchronized DescSet[] addDescSets(Device device, String id, int count, DescSetLayout descSetLayout) {
-        // Check if we have room for the sets in any descriptor pool
-        DescPoolInfo targetPool = null;
-        int poolPos = 0;
-        for (DescPoolInfo descPoolInfo : descPoolList) {
-            for (DescSetLayout.LayoutInfo layoutInfo : descSetLayout.getLayoutInfos()) {
-                int descType = layoutInfo.descType();
-                Integer available = descPoolInfo.descCount.get(descType);
-                if (available == null) {
-                    throw new RuntimeException("Unknown type [" + descType + "]");
-                }
-                Integer maxTotal = descLimits.get(descType);
-                if (count > maxTotal) {
-                    throw new RuntimeException("Cannot create more than [" + maxTotal + "] for descriptor type [" + descType + "]");
-                }
-                if (available < count) {
-                    targetPool = null;
-                    break;
-                } else {
-                    targetPool = descPoolInfo;
-                }
-            }
-            poolPos++;
+    public synchronized DescSet[] addDescSets(Device device, String id, int count, DescSetLayout layout) {
+        if (descSetInfoMap.containsKey(id)) {
+            throw new IllegalArgumentException("Descriptor set [" + id + "] already exists");
         }
+        Map<Integer, Integer> needed = requiredDescs(layout, count);
+        needed.forEach((type, num) -> {
+            Integer max = descLimits.get(type);
+            if (max == null) throw new RuntimeException("Unknown type [" + type + "]");
+            if (num > max) throw new RuntimeException("Cannot create more than [" + max + "] for descriptor type [" + type + "]");
+        });
 
-        if (targetPool == null) {
-            targetPool = createDescPoolInfo(device, descLimits);
-            descPoolList.add(targetPool);
-            poolPos++;
+        int poolPos = -1;
+        for (int p = 0; p < descPoolList.size(); p++) {
+            if (hasRoom(descPoolList.get(p), needed)) {
+                poolPos = p;
+                break;
+            }
         }
+        if (poolPos < 0) {
+            descPoolList.add(createDescPoolInfo(device, descLimits));
+            poolPos = descPoolList.size() - 1;
+        }
+        DescPoolInfo targetPool = descPoolList.get(poolPos);
 
         var result = new DescSet[count];
         for (int i = 0; i < count; i++) {
-            DescSet descSet = new DescSet(device, targetPool.descPool(), descSetLayout);
-            result[i] = descSet;
+            result[i] = new DescSet(device, targetPool.descPool(), layout);
         }
-        descSetInfoMap.put(id, new DescSetInfo(result, poolPos));
-
-        // Update consumed descriptors
-        for (DescSetLayout.LayoutInfo layoutInfo : descSetLayout.getLayoutInfos()) {
-            int descType = layoutInfo.descType();
-            targetPool.descCount.put(descType, targetPool.descCount.get(descType) - count);
-        }
-
+        needed.forEach((type, num) -> targetPool.descCount().merge(type, -num, Integer::sum));
+        descSetInfoMap.put(id, new DescSetInfo(result, poolPos, needed));
         return result;
     }
     ...
@@ -1869,18 +1959,44 @@ public class DescAllocator {
 ```
 
 The process is as follows:
-- We iterate over all the created descriptor pools.
-- After that, we iterate over the descriptor set layout descriptor types. Remember that a descriptor set layout can reference several
-descriptor types.
-- For each of the types we get the available descriptors in the current pool.
-- If we do no recognize the descriptor type or we are requesting more descriptors than a single pool can handle (exceeding the physical
-device limits), we just abort.
-- If we detect that we need more descriptors than we set the `targetPool` to `null` and break to continue with the next descriptor pool.
-- If we have finished iterating over the available descriptor pools and `targetPool` this means that we need to create another pool.
-- Once we have a pool, either because on of the existing ones have enough spare space or because we have created a new one, we create
-the descriptor sets, and update the available space in the associated pool.
 
-The process can still be improved to reduce fragmentation, But I did not want to complicate the code even more. In any case, you get the
+- We compute how many descriptors of each type the request needs (sets * descriptors per set).
+- If the request exceeds the device limits, we abort.
+- We pick the first pool that has enough descriptors of every type. If none does, we create a new pool.
+- We allocate the sets and subtract the consumed descriptors from that pool.
+
+The `hasRoom` method returns `true` only if, for every descriptor type in needed, the pool's remaining count (`pool.descCount()`, which
+`addDescSets` decrements as it allocates) is at least what the request needs. It is defined like this:
+
+```java
+public class DescAllocator {
+    ...
+    private static boolean hasRoom(DescPoolInfo pool, Map<Integer, Integer> needed) {
+        return needed.entrySet().stream()
+                .allMatch(e -> pool.descCount().getOrDefault(e.getKey(), 0) >= e.getValue());
+    }
+    ...
+}
+```
+
+The `requiredDescs` method computes how many descriptors of each type the request will consume. The result is a map from descriptor type to
+total descriptors. It is defined like this:
+
+```java
+public class DescAllocator {
+    ...
+    private static Map<Integer, Integer> requiredDescs(DescSetLayout layout, int count) {
+        Map<Integer, Integer> needed = new HashMap<>();
+        for (var li : layout.getLayoutInfos()) {
+            needed.merge(li.descType(), li.descCount() * count, Integer::sum);
+        }
+        return needed;
+    }
+    ...
+}
+```
+
+The process can still be improved to reduce fragmentation, but I did not want to complicate the code even more. In any case, you get the
 idea and can modify it to be more efficient easily.
 
 The rest of the methods of the class are as follows:
@@ -1895,17 +2011,18 @@ public class DescAllocator {
     }
 
     public synchronized void freeDescSet(Device device, String id) {
-        DescSetInfo descSetInfo = descSetInfoMap.get(id);
-        if (descSetInfo == null) {
+        DescSetInfo info = descSetInfoMap.remove(id);
+        if (info == null) {
             Logger.info("Could not find descriptor set with id [{}]", id);
             return;
         }
-        if (descSetInfo.poolPos >= descPoolList.size()) {
-            Logger.info("Could not find descriptor pool associated to set with id [{}]", id);
-            return;
-        }
-        DescPoolInfo descPoolInfo = descPoolList.get(descSetInfo.poolPos);
-        Arrays.asList(descSetInfo.descSets).forEach(d -> descPoolInfo.descPool.freeDescriptorSet(device, d.getVkDescriptorSet()));
+        DescPoolInfo pool = descPoolList.get(info.poolPos());
+        Arrays.stream(info.descSets()).forEach(d -> pool.descPool().freeDescriptorSet(device, d.getVkDescriptorSet()));
+        info.consumed().forEach((type, num) -> pool.descCount().merge(type, num, Integer::sum));
+    }
+
+    public synchronized DescSet getDescSet(String id) {
+        return getDescSet(id, 0);
     }
 
     public synchronized DescSet getDescSet(String id, int pos) {
@@ -1916,18 +2033,16 @@ public class DescAllocator {
         }
         return result;
     }
-
-    public synchronized DescSet getDescSet(String id) {
-        return getDescSet(id, 0);
-    }
+    ...
 }
 ```
 
-The `cleanup` method just iterates over the created pools and destroys them. The `freeDescSet` is used to free a descriptor set, using
-its unique identifier, in the associated pool. The `getDescSet` just returns a descriptor set using its identifier. We have two variants,
-since we can create several descriptor sets using the same layout, we use in this case the position to get the proper descriptor set.
+The `cleanup` method just iterates over the created pools and destroys them. The `freeDescSet` method is used to free a descriptor
+set, using its unique identifier, in the associated pool. The `getDescSet` method just returns a descriptor set using its identifier. We
+have two variants, since we can create several descriptor sets using the same layout; in this case we use the position to get the proper
+descriptor set.
 
-We will instantiate the `DescAllocator` class in the `VkCtx` class so it can be used along the code:
+We will instantiate the `DescAllocator` class in the `VkCtx` class so it can be used throughout the code:
 
 ```java
 public class VkCtx {
@@ -1953,8 +2068,8 @@ public class VkCtx {
 
 ## Completing the changes
 
-We are almost finishing, we just need to put all the pieces together. First, we need to update the `Pipeline` class to take descriptor set
-layouts into consideration. We will first update the `PipelineBuildInfo` to be able to store and an array of descriptor set layouts:
+We are almost finished; we just need to put all the pieces together. First, we need to update the `Pipeline` class to take descriptor set
+layouts into consideration. We will first update `PipelineBuildInfo` to be able to store an array of descriptor set layouts:
 
 ```java
 public class PipelineBuildInfo {
@@ -1997,10 +2112,12 @@ public class Pipeline {
 }
 ```
 
-With the descriptor layouts passed as a parameter (inside the `PipelineBuildInfo` class), we fill up a `LongBuffer` that will contain the handles to the descriptor layouts. This information is passed to the  `VkPipelineLayoutCreateInfo` structure using the `pSetLayouts` attribute.
+With the descriptor layouts passed as a parameter (inside the `PipelineBuildInfo` class), we fill up a `LongBuffer` that will contain the
+handles to the descriptor layouts. This information is passed to the  `VkPipelineLayoutCreateInfo` structure using the `pSetLayouts`
+attribute.
 
-Prior to see what the changes will be in the `ScnRender` class, let's update first the shaders. This is the source code of the vertex shader
-(`scn_vtx.glsl`):
+Before seeing what the changes will be in the `ScnRender` class, let's first update the shaders. This is the source code of the vertex
+shader (`scn_vtx.glsl`):
 
 ```glsl
 #version 450
@@ -2025,7 +2142,7 @@ void main()
 }
 ```
 
-In the vertex shader, we are using a uniform to hold the value of the projection matrix as a uniform. Therefore, we will need a descriptor
+In the vertex shader, we are using a uniform to hold the projection matrix. Therefore, we will need a descriptor
 set for this. The push constant just holds the model matrix. By changing this, we do not need to store the projection matrix in the push
 constants for each mesh. It will be set just once.
 
@@ -2045,10 +2162,11 @@ struct Material {
     vec4 diffuseColor;
     uint hasTexture;
     uint textureIdx;
-    uint padding[2];
+    uint padding1;
+    uint padding2;
 };
 
-layout(set = 1, binding = 0) readonly buffer MaterialUniform {
+layout(std430, set = 1, binding = 0) readonly buffer MaterialUniform {
     Material materials[];
 } matUniform;
 
@@ -2069,17 +2187,20 @@ void main()
 }
 ```
 
-We first define a constant (`MAX_TEXTURES`) which sets the maximum number of textures that we will support. We will be using n array
-of `sampler2D` uniform to perform texture lookups. This array needs to be sized at compile time. So make sure that you are in sync
-with this constant in `GLSL` code and the one in Java side. In next chapters we will see how to use specialization constants,
-which allows us to modify constants when loading shader modules, but this should bot be used in these array of uniforms.
+We first define a constant (`MAX_TEXTURES`) which sets the maximum number of textures that we will support. We will be using an array
+of `sampler2D` uniforms to perform texture lookups. This array needs to be sized at compile time. So make sure that you are in sync
+with this constant in GLSL code and the one on the Java side. In the next chapters we will see how to use specialization constants,
+which allow us to modify constants when loading shader modules, but this should not be used in this array of uniforms.
 
-Then we define a read only buffer which holds an array of materials, which is a struct that maps material information (diffuse color, 
-if it has texture and the associated index). Remember, that due to `std140` layout constraints (the default), we need to take into
-consideration extra padding. This will be a storage buffer, and does not need to be sized.
+Then we define a read-only storage buffer which holds an array of materials. `Material` is a struct that stores the diffuse color, whether
+the material has a texture, and the texture index. We declare the block with the std430 layout, which is the default for storage buffers
+in Vulkan GLSL (uniform buffers use std140), and we state it explicitly to make the layout obvious. Under `std430` the struct is aligned to
+16 bytes because of the vec4, so adding two uint padding members makes each Material exactly 32 bytes, matching `MATERIAL_SIZE` on the Java
+side. We use two scalars instead of `uint padding[2]` because array stride rules differ between `std140` and `std430`. The buffer is a
+runtime array, so it does not need to be sized.
 
 We will receive the position of the associated material in the buffer through a push constant. With all that information we can get
-the output color either form the associated texture or the material diffuse color.
+the output color either from the associated texture or the material diffuse color.
 
 Now it's the moment to use all these concepts together in the `ScnRender` class:
 
@@ -2129,18 +2250,19 @@ public class ScnRender {
 
 First we need to modify the push constants size to have the size of a 4x4 matrix and an integer (for the material index). Then we create
 a descriptor set layout for the projection matrix (`VK_DESCRIPTOR_TYPE_UNIFORM_BUFFER`) which will be used in the vertex shader
-(`VK_SHADER_STAGE_VERTEX_BIT`). We then call a new method of `VkUtils` class, `createHostVisibleBuff`, to create a host visible buffer, a descriptor set and link them together. After that we call also a new method of `VkUtils` class, `copyMatrixToBuffer` to dump the matrix
-buffer into the aforementioned buffer. Here's the code:
+(`VK_SHADER_STAGE_VERTEX_BIT`). We then call a new method of the `VkUtils` class, `createHostVisibleBuff`, to create a host-visible
+buffer, a descriptor set, and link them together. After that we also call a new method of the `VkUtils` class, `copyMatrixToBuffer`, to copy
+the matrix into the aforementioned buffer. Here's the code:
 
 ```java
 public class VkUtils {
     ...
     public static final int VEC4_SIZE = 4 * FLOAT_SIZE;
     ...
-    public static void copyMatrixToBuffer(VkCtx vkCtx, VkBuffer vkBuffer, Matrix4f matrix, int offset) {
+    public static void copyMatrixToBuffer(VkCtx vkCtx, VkBuffer vkBuffer, Float4x4 matrix, int offset) {
         long mappedMemory = vkBuffer.map(vkCtx);
         ByteBuffer matrixBuffer = MemoryUtil.memByteBuffer(mappedMemory, (int) vkBuffer.getRequestedSize());
-        matrix.get(offset, matrixBuffer);
+        matrix.storeCMAbsolute(offset, matrixBuffer);
         vkBuffer.unMap(vkCtx);
     }
 
@@ -2156,11 +2278,12 @@ public class VkUtils {
 }
 ```
 
-Back in the `ScnRender` constructor, we create the descriptor set layout for the storage buffer (`VK_DESCRIPTOR_TYPE_STORAGE_BUFFER`) that we will use in the fragment shader (`VK_SHADER_STAGE_FRAGMENT_BIT`), the texture sampler that we will use and the associated descriptor set 
+Back in the `ScnRender` constructor, we create the descriptor set layout for the storage buffer (`VK_DESCRIPTOR_TYPE_STORAGE_BUFFER`) that
+we will use in the fragment shader (`VK_SHADER_STAGE_FRAGMENT_BIT`), the texture sampler that we will use and the associated descriptor set 
 layout.
 
-The `createPipeline` method needs also to be updated to set the two constant ranges, one for the vertex shader and the other one for the
-fragment shader. Also the ´cleanup` method needs also to free the new resources:
+The `createPipeline` method also needs to be updated to set the two constant ranges, one for the vertex shader and the other one for the
+fragment shader. Also, the `cleanup` method also needs to free the new resources:
 
 ```java
 public class ScnRender {
@@ -2195,9 +2318,10 @@ public class ScnRender {
 ```
 
 We will add a new method named `loadMaterials`. This method will create a descriptor set for the storage buffer that contains material
-data, and associate to the buffer we created in the `MaterialsCache` class. We will also create the array of samplers descriptor set
-with the textures loaded in `TextureCache` class. This method will need to be invoked uring initialization so descriptor sets are ready
-during render process.
+data, and associate it with the buffer we created in the `MaterialsCache` class. We will also create the array-of-samplers descriptor set
+with the image views returned by `TextureCache.getImageViews()` (padded to `MAX_TEXTURES` with the default texture view). This method will
+need to be invoked during initialization so descriptor sets are ready
+during the render process.
 
 ```java
 public class ScnRender {
@@ -2210,7 +2334,7 @@ public class ScnRender {
         var buffer = materialsCache.getMaterialsBuffer();
         descSet.setBuffer(device, buffer, buffer.getRequestedSize(), layoutInfo.binding(), layoutInfo.descType());
 
-        List<ImageView> imageViews = textureCache.getAsList().stream().map(Texture::getImageView).toList();
+        List<ImageView> imageViews = textureCache.getImageViews();
         descSet = vkCtx.getDescAllocator().addDescSet(device, DESC_ID_TEXT, descLayoutTexture);
         descSet.setImagesArr(device, imageViews, textureSampler, 0);
     }
@@ -2241,7 +2365,7 @@ public class ScnRender {
                 int numMeshes = vulkanMeshList.size();
                 for (int j = 0; j < numMeshes; j++) {
                     var vulkanMesh = vulkanMeshList.get(j);
-                    String materialId = vulkanMesh.materialdId();
+                    String materialId = vulkanMesh.materialId();
                     int materialIdx = materialsCache.getPosition(materialId);
                     VulkanMaterial vulkanMaterial = materialsCache.getMaterial(materialId);
                     if (vulkanMaterial == null) {
@@ -2261,8 +2385,8 @@ public class ScnRender {
 }
 ```
 
-By using the `DescAllocator` class, we can fill up a `LongBuffer` with the descriptor sets handles retrieving them by their id. In
-order to use them we need to bind them those descriptor sets while rendering by calling the `vkCmdBindDescriptorSets` Vulkan function.
+By using the `DescAllocator` class, we can fill up a `LongBuffer` with the descriptor set handles, retrieving them by their id. In
+order to use them we need to bind those descriptor sets while rendering by calling the `vkCmdBindDescriptorSets` Vulkan function.
 While iterating over the meshes, we get the material index and set the push constants.
 
 The `setPushConstants` needs also to be changed:
@@ -2270,8 +2394,8 @@ The `setPushConstants` needs also to be changed:
 ```java
 public class ScnRender {
     ...
-    private void setPushConstants(VkCommandBuffer cmdHandle, Matrix4f modelMatrix, int materialIdx) {
-        modelMatrix.get(0, pushConstBuff);
+    private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 modelMatrix, int materialIdx) {
+        modelMatrix.storeCMAbsolute(0, pushConstBuff);
         pushConstBuff.putInt(VkUtils.MAT4X4_SIZE, materialIdx);
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0,
                 pushConstBuff.slice(0, VkUtils.MAT4X4_SIZE));
@@ -2282,7 +2406,7 @@ public class ScnRender {
 }
 ```
 
-Finally, in the `resize` method, we need to update the buffer which contains the projection matrix (we do not need to do it in each rnder
+Finally, in the `resize` method, we need to update the buffer which contains the projection matrix (we do not need to do it in each render
 cycle, just when the dimensions change):
 
 ```java
@@ -2296,14 +2420,15 @@ public class ScnRender {
 }
 ```
 
-The changes required in the `Render` class are smaller, we basically instantiate the `MaterialsCache` and `TextureCache` classes and adapt some methods invocations to the new parameters added:
+The changes required in the `Render` class are smaller. We basically instantiate the `MaterialsCache` and `TextureCache` classes and adapt
+some method invocations to the new parameters added:
 
 ```java
 public class Render {
     ...
     private final MaterialsCache materialsCache;
     ...
-    private TextureCache textureCache;
+    private final TextureCache textureCache;
     ...
     public Render(EngCtx engCtx) {
         ...
@@ -2352,8 +2477,8 @@ public class Render {
 }
 ```
 
-The `init` method, also loads materials, textures,m models and ends up invoking `loadMaterials` in the `ScnRender` class to create
-the proper descriptor sets. `InitData` class needs to be updated to support the addition of materials like this:
+The `init` method also loads materials, textures, and models and ends up invoking `loadMaterials` in the `ScnRender` class to create
+the proper descriptor sets. The `InitData` class needs to be updated to support the addition of materials like this:
 
 ```java
 package org.vulkanb.eng;
@@ -2366,7 +2491,7 @@ public record InitData(List<ModelData> models, List<MaterialData> materials) {
 }
 ```
 
-We need to change we load the models in the `Main` class. Instead of defining the data in the `init` method we just use the `ModelLoader`
+We need to change how we load the models in the `Main` class. Instead of defining the data in the `init` method we just use the `ModelLoader`
 `loadModel` and `loadMaterials` methods to load the data:
 
 ```java
@@ -2379,7 +2504,7 @@ public class Main implements IGameLogic {
 
         ModelData cubeModel = ModelLoader.loadModel("resources/models/cube/cube.json");
         models.add(cubeModel);
-        cubeEntity = new Entity("CubeEntity", cubeModel.id(), new Vector3f(0.0f, 0.0f, -2.0f));
+        cubeEntity = new Entity("CubeEntity", cubeModel.id(), new Float3(0.0f, 0.0f, -2.0f));
         scene.addEntity(cubeEntity);
 
         List<MaterialData> materials = new ArrayList<>(ModelLoader.loadMaterials("resources/models/cube/cube_mat.json"));
@@ -2390,7 +2515,7 @@ public class Main implements IGameLogic {
 }
 ```
 
-We need to add the new configuration attributes in theE`EngCfg` class:
+We need to add the new configuration attributes in the `EngCfg` class:
 
 ```java
 public class EngCfg {

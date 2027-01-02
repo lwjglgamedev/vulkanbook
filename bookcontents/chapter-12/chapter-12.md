@@ -1,12 +1,18 @@
 # Chapter 12 - GUI
 
-In this chapter we will add the capability to display Graphical User Interfaces (GUI) on top of the rendered scene. We will use the [Dear ImGui library](https://github.com/ocornut/imgui) through the [imgui-java](https://github.com/SpaiR/imgui-java) wrapper. ImGui is a light-weight GUI library render-agnostic which can be used with OpenGL, DirectX or Vulkan. We can construct complex GUIs, capable of reacting to user input, and get its output as vertex buffers which we can render in our application as other regular shape. The purpose of this chapter is not to explain ImGui deeply, but to show how can be integrated with our Vulkan based render pipeline.
+In this chapter we will add the capability to display Graphical User Interfaces (GUI) on top of the rendered scene. We will use the
+[Dear ImGui library](https://github.com/ocornut/imgui) through the [imgui-java](https://github.com/SpaiR/imgui-java) wrapper. ImGui is a
+light-weight GUI library render-agnostic and can be used with OpenGL, DirectX or Vulkan. We can construct complex GUIs, capable of reacting
+to user input, and get their output as vertex buffers which we can render in our application like any other shape. The purpose of this
+chapter is not to explain ImGui deeply, but to show how it can be integrated with our Vulkan-based render pipeline.
 
-You can find the complete source code for this chapter [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-12).
+You can find the complete source code for this chapter
+[here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-12).
 
-## Imgui-java dependencies
+## ImGui-java dependencies
 
-The first step is to add the [imgui-java](https://github.com/SpaiR/imgui-java) dependencies in the project's `pom.xml` file (The `imgui-java.version` property is defined in the root project `poml.xml` file):
+The first step is to add the [imgui-java](https://github.com/SpaiR/imgui-java) dependencies in the project's `pom.xml` file (The
+`imgui-java.version` property is defined in the root project `pom.xml` file):
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
@@ -31,7 +37,9 @@ The first step is to add the [imgui-java](https://github.com/SpaiR/imgui-java) d
 
 ## Render the GUI
 
-In this case, we will be rendering the GUI elements over the scene. We will handle GUI rendering in a new class named `GuiRender`, which starts like this:
+In this case, we will be rendering the GUI elements over the scene. We will handle GUI rendering in a new class named `GuiRender`, which
+starts like this:
+
 ```java
 package org.vulkanb.eng.graph.gui;
 
@@ -87,7 +95,7 @@ public class GuiRender {
 
         fontsTexture = initUI(vkCtx, queue);
         var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
-                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, true);
+                VK_BORDER_COLOR_INT_OPAQUE_BLACK, TextureCache.MAX_MIP_LEVELS, true);
         fontsTextureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
         Device device = vkCtx.getDevice();
         DescAllocator descAllocator = vkCtx.getDescAllocator();
@@ -105,14 +113,15 @@ public class GuiRender {
 }
 ```
 
-The constructor is quite similar to the other `*Render` classes. In this case, we receive as an input a color attachment where will be rendering. This will be the 
-attachment used for post processing. We will not use depth attachments in this case, since GUI elements are essentially 2D shapes. We need to create render info,
-shader modules, the associated pipelines and we will use arrays to store vertices and indices buffers to store ImGui render results. For each frame, ImGui will generate
-the vertices and indices associated to the GUI elements we need to render. It is important to set up a descriptor set for the default texture and call the `setTexID`
-function that will have the descriptor to be used as a default.
+The constructor is quite similar to the other `*Render` classes. In this case, we receive as an input a color attachment where we will be
+rendering. This will be the attachment used for post processing. We will not use depth attachments in this case, since GUI elements are
+essentially 2D shapes. We need to create render info, shader modules, the associated pipeline and we will use arrays to store vertices and
+indices buffers to store ImGui render results. For each frame, ImGui will generate the vertices and indices associated to the GUI elements
+we need to render. It is important to set up a descriptor set for the default texture and call the `setTexID` function that will have the
+descriptor to be used as a default.
 
-At the end of the constructor you will see that wee set a char callback and add a key
-callback to the `KeyboardInput` instance. We need to do this in order to handle keyboard input in ImGui widgets, we will see the definition of the `GuiUtils` class later on.
+At the end of the constructor you will see that we set a char callback and add a key callback to the `KeyboardInput` instance. We need to do
+this in order to handle keyboard input in ImGui widgets, we will see the definition of the `GuiUtils` class later on.
 
 The "usual" methods are defined like this:
 
@@ -179,12 +188,16 @@ public class GuiRender {
         Arrays.stream(buffsIdx).filter(Objects::nonNull).forEach(b -> b.cleanup(vkCtx));
         renderInfo.free();
         attInfoColor.free();
+        ImGui.destroyContext();
     }
     ...
 }
 ```
 
-We need to use a different vertex buffer structure, which will be defined in the `GuiVtxBuffStruct` class. ImGui vertices are defined by two coordinates (`x` and `y`), the texture coordinates and a color (in RGBA format), therefore we cannot use the same structure used for the scene models. The `GuiVtxBuffStruct` class is defined like this:
+We need to use a different vertex buffer structure, which will be defined in the `GuiVtxBuffStruct` class. ImGui vertices are defined by two
+coordinates (`x` and `y`), the texture coordinates and a color (in RGBA format), therefore we cannot use the same structure used for the
+scene models. The `GuiVtxBuffStruct` class is defined like this:
+
 ```java
 package org.vulkanb.eng.graph.gui;
 
@@ -290,15 +303,17 @@ public class GuiRender {
     ...
 }
 ```
-In the `initUI` method, we first need to call the `ImGui` `createContext` function. This should be the very first call prior to invoking any other ImGui functions.
-After that, we retrieve a reference to the `ImGuiIO`, and call the `setIniFilename` method. The reason for doing that, is that ImGui, by default, will create a file named
-`imgui.ini` when the context is destroyed. This `imgui.ini` file will hold the position and size of the GUI elements, so they can be restored to their last positions. We will
-not be using that feature, so we set `null` as the parameter of the `setIniFilename` to deactivate it. After that, we set the display size and a scale. The next step is to
-load the texture that will be used to render fonts in a `Texture` instance which will also need to be transitioned to the adequate final layout.
+In the `initUI` method, we first need to call the `ImGui` `createContext` function. This should be the very first call prior to invoking any
+other ImGui functions. After that, we retrieve a reference to the `ImGuiIO`, and call the `setIniFilename` method. The reason for doing
+that, is that ImGui, by default, will create a file named `imgui.ini` when the context is destroyed. This `imgui.ini` file will hold the
+position and size of the GUI elements, so they can be restored to their last positions. We will not be using that feature, so we set `null`
+as the parameter of the `setIniFilename` to deactivate it. After that, we set the display size and a scale. The next step is to load the
+texture that will be used to render fonts in a `Texture` instance which will also need to be transitioned to the adequate final layout.
 
-We will add a new method named `loadTextures` which will be used to load textures that we need to use in the GUI (in addition to the one used for text rendering). Imgui
-can associate opaque handles (`long`) to widgets that can display images which refer to a unique identifier associated to a texture. In our case, we will use those handles
-to store an identifier which later on we can associate to a descriptor set that we will bind while rendering. The `loadTextures` method is defined like this:
+We will add a new method named `loadTextures` which will be used to load textures that we need to use in the GUI (in addition to the one
+used for text rendering). ImGui can associate opaque handles (`long`) to widgets that can display images which refer to a unique identifier
+associated to a texture. In our case, we will use those handles to store an identifier which later on we can associate to a descriptor set
+that we will bind while rendering. The `loadTextures` method is defined like this:
 
 ```java
 public class GuiRender {
@@ -323,8 +338,9 @@ public class GuiRender {
 }
 ```
 
-As you can see, we receive a list of `GuiTexture` instances (we will see the definition later on), and the `TextureCache`. For each of these `GuiTexture` instances, we
-create a texture and associate it to a descriptor. We store in the `guiTexturesMap` the `GuiTexture` identifier along the associated descriptor set.
+As you can see, we receive a list of `GuiTexture` instances (we will see the definition later on), and the `TextureCache`. For each of these
+`GuiTexture` instances, we create a texture and associate it to a descriptor. We store in the `guiTexturesMap` the `GuiTexture` identifier
+along with the associated descriptor set.
 
 The `GuiTexture` class is defined like this:
 
@@ -349,9 +365,9 @@ public record GuiTexture(long id, String texturePath) {
 }
 ```
 
-As you can see is basically a wrapper around a texture path and an automatically generated identifier which is created randomly and always needs to be greater than `0`(more
-on this later on). `GuiTexture` instances will be created during model creation in the `init` method of the `IGameLogic` implementation. Therefore, we will include them
-in the `InitData` class:
+As you can see, it is basically a wrapper around a texture path and an automatically generated identifier which is created randomly and
+always needs to be greater than `0` (more on this later on). `GuiTexture` instances will be created during model creation in the `init`
+method of the `IGameLogic` implementation. Therefore, we will include them in the `InitData` class:
 
 ```java
 package org.vulkanb.eng;
@@ -414,6 +430,9 @@ public class GuiRender {
             ImVec4 imVec4 = new ImVec4();
             VkRect2D.Buffer rect = VkRect2D.calloc(1, stack);
             ImDrawData imDrawData = ImGui.getDrawData();
+            if (imDrawData.ptr == 0) {
+                return;
+            }
             int numCmdLists = imDrawData.getCmdListsCount();
             int offsetIdx = 0;
             int offsetVtx = 0;
@@ -430,8 +449,15 @@ public class GuiRender {
                             pipeline.getVkPipelineLayout(), 0, descriptorSets, null);
 
                     imDrawData.getCmdListCmdBufferClipRect(imVec4, i, j);
-                    rect.offset(it -> it.x((int) Math.max(imVec4.x, 0)).y((int) Math.max(imVec4.y, 1)));
-                    rect.extent(it -> it.width((int) (imVec4.z - imVec4.x)).height((int) (imVec4.w - imVec4.y)));
+                    int x = (int) Math.max(imVec4.x, 0);
+                    int y = (int) Math.max(imVec4.y, 0);
+                    int w = (int) imVec4.z - x;
+                    int h = (int) imVec4.w - y;
+                    if (w <= 0 || h <= 0) {
+                        continue;
+                    }
+                    rect.offset(it -> it.x(x).y(y));
+                    rect.extent(it -> it.width(w).height(h));
                     vkCmdSetScissor(cmdHandle, 0, rect);
                     int numElements = imDrawData.getCmdListCmdBufferElemCount(i, j);
                     vkCmdDrawIndexed(cmdHandle, numElements, 1,
@@ -449,19 +475,24 @@ public class GuiRender {
 }
 ```
 
-The first thing that we do is to update the buffers that we will used to store vertices and indices. We will use separate buffers per frames in flight. We will use
-just a single buffer (one for vertices and one for indices) when rendering the GUI elements (we will see later on how this is done). One important thing, is that we have
-not initialized those buffers in the constructors, so they can be null. In fact, as long as there is no GUI information to be rendered they will stay in that state.
-Therefore, if they are null, there is nothing to be done, so we just return. We then just do the usual steps, begin the render, bind the pipeline, set the view port and
-bind the vertex and indices buffers. Then, we set push constants to pass a scaling factor (composed by two floats). ImGui will use a coordinate system which sets `(0, 0)` at the top left corner of the screen and `(width, height)` as the bottom right corner, being `width` and `height` the values set in the `ImGuiIO` `setDisplaySize` method call. We need to transform from that coordinate system to one in the range of `[-1, 1]` for x and y axis, which will be done in the vertex shader with the help of that scaling factor. After that, we iterate over the ImGui draw data, which will help us to set the proper offsets over the vertices and indices buffers when calling `vkCmdDrawIndexed`.
-We also restrict the drawing area using the `vkCmdSetScissor` for each of the GUI elements to be rendered. For each of these elements, we will check if it has a specific
-texture or no. If the GUI element has defined a texture it will contain a value different than `0` in the opaque handler element retrieved by `getCmdListCmdBufferTextureId`.
-With that information and the help of the `guiTexturesMap` we can properly set the proper descriptor set.
+The first thing that we do is to update the buffers that we will use to store vertices and indices. We will use separate buffers per frame
+in flight. We will use just a single buffer (one for vertices and one for indices) when rendering the GUI elements (we will see later on how
+this is done). One important thing is that we have not initialized those buffers in the constructor, so they can be null. In fact, as long
+as there is no GUI information to be rendered they will stay in that state. Therefore, if they are null, there is nothing to be done, so we
+just return. We then just do the usual steps: begin the render, bind the pipeline, set the viewport and bind the vertices and indices
+buffers. Then, we set push constants to pass a scaling factor (composed by two floats). ImGui will use a coordinate system which sets
+`(0, 0)` at the top left corner of the screen and `(width, height)` as the bottom right corner, being `width` and `height` the values set
+in the `ImGuiIO` `setDisplaySize` method call. We need to transform from that coordinate system to one in the range of `[-1, 1]` for the
+`x` and `y` axes, which will be done in the vertex shader with the help of that scaling factor. After that, we iterate over the ImGui draw
+data, which will help us to set the proper offsets over the vertex and index buffers when calling `vkCmdDrawIndexed`. We also restrict the
+drawing area using the `vkCmdSetScissor` for each of the GUI elements to be rendered. For each of these elements, we will check if it has a
+specific texture or not. If the GUI element has defined a texture it will contain a value different from `0` in the opaque handle retrieved
+by `getCmdListCmdBufferTextureId`. With that information and the help of the `guiTexturesMap` we can set the proper descriptor set.
 
 > [!WARNING]  
-> ImGui applies gamma correction by its own, so it is very important to render to a format that does not apply also gamma correction automatically to avoid applying
-> it twice. If you cannot do it, for example, because you are rendering directly to swap chain images. You can use different image views for the same swap chain
-> image and use different formats. You may probably need to enable the `VK_KHR_multiview` extension in this case.
+> ImGui colors are already in sRGB space, so writing them unchanged to an sRGB attachment encodes them twice. Render to a UNORM view, or
+> convert vertex colors to linear in the shader. A UNORM view of an sRGB swap chain image requires `VK_KHR_swapchain_mutable_format` and a
+> swap chain created with the mutable format flag.
 
 Let us review now the `updateBuffers` method:
 ```java
@@ -514,9 +545,6 @@ public class GuiRender {
             dstIdxBuffer.put(imguiIndicesBuffer);
         }
 
-        vtxBuffer.flush(vkCtx);
-        indicesBuffer.flush(vkCtx);
-
         vtxBuffer.unMap(vkCtx);
         indicesBuffer.unMap(vkCtx);
     }
@@ -524,12 +552,19 @@ public class GuiRender {
 }
 ```
 
-As it has been shown above, we will have two set of buffers, one for the vertices and the other one for the indices. We will have as many buffers frames in flight we have,
-We first check if `imDrawData.ptr` is null, which may be caused because we have not initialized the GUI and retrieve the total number of vertices and indices to be drawn.
-If there are no vertices or no indices, we just return. If the buffers have not been created yet or the number of vertices and indices they hold are less than the already allocated (this means that the GUI elements have changed and we need more space), we create new
-Vulkan buffers. The buffers need to be accessed from both the GPU and the application. After that, we just copy the vertices and indices data to those buffers. Once the data has been copied, we call a new method in the `VulkanBuffer` class named `flush`. The rationale for that is that we have not used the `VK_MEMORY_PROPERTY_HOST_COHERENT_BIT` flag when creating the Vulkan buffers. Therefore, we need to ensure that the buffer data is available to the GPU by calling the `flush` method in the `VulkanBuffer` class.
+As it has been shown above, we will have two sets of buffers, one for the vertices and the other one for the indices. We will have as many
+buffers as frames in flight. We first check if `imDrawData.ptr` is zero, which may be caused because we have not initialized the GUI and
+retrieve the total number of vertices and indices to be drawn. If there are no vertices or no indices, we just return. If the buffers have
+not been created yet or the number of vertices and indices they hold are less than the already allocated (this means that the GUI elements
+have changed and we need more space), we create new Vulkan buffers. The buffers need to be accessed from both the GPU and the application.
+After that, we just copy the vertices and indices data to those buffers. Once the data has been copied, we unmap the buffers. The
+`VkBuffer.unMap()` method flushes the mapped range before unmapping, which is required because we did not use the
+`VK_MEMORY_PROPERTY_HOST_COHERENT_BIT` flag when creating the Vulkan buffers and we need to ensure that the buffer data is available to the
+GPU.
 
-The `GuiRender` class also defines a `resize` method that should be invoked when the render area changes its size. In this methods, we just update the ImGui display size:
+The `GuiRender` class also defines a `resize` method that should be invoked when the render area changes its size. In this method, we just
+update the ImGui display size:
+
 ```java
 public class GuiRender {
     ...
@@ -675,7 +710,7 @@ public class GuiUtils {
     }
 
 
-    public static class CharCallBack implements GLFWCharCallbackI {
+    public static class CharCallBack implements GLFWCharCallback {
         @Override
         public void invoke(long windowHandle, int c) {
             ImGuiIO io = ImGui.getIO();
@@ -686,26 +721,37 @@ public class GuiUtils {
         }
     }
 
-    public static class KeyCallback implements GLFWKeyCallbackI {
+    public static class KeyCallback implements GLFWKeyCallback {
         @Override
         public void invoke(long windowHandle, int key, int scancode, int action, int mods) {
-            ImGuiIO io = ImGui.getIO();
-            if (!io.getWantCaptureKeyboard()) {
+            if (action != GLFW_PRESS && action != GLFW_RELEASE) {
                 return;
             }
-            if (action == GLFW_PRESS) {
-                io.addKeyEvent(getImKey(key), true);
-            } else if (action == GLFW_RELEASE) {
-                io.addKeyEvent(getImKey(key), false);
-            }
+            ImGuiIO io = ImGui.getIO();
+            io.addKeyEvent(ImGuiKey.ImGuiMod_Ctrl,
+                    isDown(windowHandle, GLFW_KEY_LEFT_CONTROL, GLFW_KEY_RIGHT_CONTROL));
+            io.addKeyEvent(ImGuiKey.ImGuiMod_Shift,
+                    isDown(windowHandle, GLFW_KEY_LEFT_SHIFT, GLFW_KEY_RIGHT_SHIFT));
+            io.addKeyEvent(ImGuiKey.ImGuiMod_Alt,
+                    isDown(windowHandle, GLFW_KEY_LEFT_ALT, GLFW_KEY_RIGHT_ALT));
+            io.addKeyEvent(ImGuiKey.ImGuiMod_Super,
+                    isDown(windowHandle, GLFW_KEY_LEFT_SUPER, GLFW_KEY_RIGHT_SUPER));
+            io.addKeyEvent(getImKey(key), action == GLFW_PRESS);
+        }
+
+        private static boolean isDown(long window, int left, int right) {
+            return glfwGetKey(window, left) == GLFW_PRESS || glfwGetKey(window, right) == GLFW_PRESS;
         }
     }
 }
 ```
 
-The key callback first check if ImGui needs to capture keyboard (that is, the focus is om some ImGui window / widget). If so, we set up the state of ImGui according to key pressed or released events. We need to "translate" GLFW key codes to ImGui ones which is done in the `getImKey` method. The char call back is required also for text input widgets can process those events.
+The key callback first checks if ImGui needs to capture keyboard input (that is, the focus is on some ImGui window/widget). If so, we set up
+the state of ImGui according to key pressed or released events. We need to "translate" GLFW key codes to ImGui ones, which is done in the
+`getImKey` method. The char callback is also required so that text input widgets can process those events.
 
-The vertex shader used for rendering the GUI (`gui_vtx.glsl`) is quite simple, we just transform the coordinates so they are in the `[-1, 1]` range and output the texture coordinates and color so they can be used in the fragment shader:
+The vertex shader used for rendering the GUI (`gui_vtx.glsl`) is quite simple, we just transform the coordinates so they are in the
+`[-1, 1]` range and output the texture coordinates and color so they can be used in the fragment shader:
 
 ```glsl
 #version 450
@@ -734,7 +780,9 @@ void main()
 }
 ```
 
-In the fragment shader (`gui_frg.glsl`) we just output the combination of the vertex color and the texture color associated to its texture coordinates:
+In the fragment shader (`gui_frg.glsl`) we just output the combination of the vertex color and the texture color associated to its texture
+coordinates:
+
 ```glsl
 #version 450
 
@@ -791,7 +839,7 @@ public class Render {
         ...
     }
 
-    private void resize(Window window) {
+    private void resize(EngCtx engCtx) {
         ...
         guiRender.resize(vkCtx, postRender.getAttachment());
         ...
@@ -799,9 +847,9 @@ public class Render {
 }
 ```
 
-We need to instantiate the `GuiRender` class in the `Render` constructor and free it in the `cleanup` method. We need to update also the `init`  method to, first, include
-them in the cache and then invoke `loadTextures` over the `Render` class to create the proper descriptor sets. In the `render` method we just call the `GuiRender` 
-`render` method after we have finished with post processing.
+We need to instantiate the `GuiRender` class in the `Render` constructor and free it in the `cleanup` method. We need to update also the
+`init` method to, first, include them in the cache and then invoke `loadTextures` on the `GuiRender` instance to create the proper
+descriptor sets. In the `render` method we just call the `GuiRender` `render` method after we have finished with post-processing.
 
 The final step is to modify the `Main` class:
 
@@ -811,18 +859,17 @@ public class Main implements IGameLogic {
     private boolean defaultGui = true;
     private GuiTexture guiTexture;
     ...
-    private boolean handleGui(EngCtx engCtx) {
+    private void  handleGui(EngCtx engCtx) {
         ImGuiIO imGuiIO = ImGui.getIO();
         MouseInput mouseInput = engCtx.window().getMouseInput();
-        Vector2f mousePos = mouseInput.getCurrentPos();
-        imGuiIO.addMousePosEvent(mousePos.x, mousePos.y);
+        Float2 mousePos = mouseInput.getCurrentPos();
+        imGuiIO.addMousePosEvent(mousePos.x(), mousePos.y());
         imGuiIO.addMouseButtonEvent(0, mouseInput.isLeftButtonPressed());
         imGuiIO.addMouseButtonEvent(1, mouseInput.isRightButtonPressed());
 
         if (defaultGui) {
             ImGui.newFrame();
             ImGui.showDemoWindow();
-            ImGui.endFrame();
             ImGui.render();
         } else {
             ImGui.newFrame();
@@ -831,11 +878,8 @@ public class Main implements IGameLogic {
             ImGui.begin("Test Window");
             ImGui.image(guiTexture.id(), new ImVec2(300, 300));
             ImGui.end();
-            ImGui.endFrame();
             ImGui.render();
         }
-
-        return imGuiIO.getWantCaptureKeyboard();
     }
 
     @Override
@@ -850,23 +894,53 @@ public class Main implements IGameLogic {
 
     @Override
     public void input(EngCtx engCtx, long diffTimeMillis) {
-        if (handleGui(engCtx)) {
-            return;
+        Scene scene = engCtx.scene();
+        Window window = engCtx.window();
+        Camera camera = scene.getCamera();
+
+        handleGui(engCtx);
+        ImGuiIO io = ImGui.getIO();
+        if (!io.getWantCaptureKeyboard()) {
+            KeyboardInput ki = window.getKeyboardInput();
+            float move = diffTimeMillis * MOVEMENT_SPEED;
+            if (ki.keyPressed(GLFW_KEY_W)) {
+                camera.moveForward(move);
+            } else if (ki.keyPressed(GLFW_KEY_S)) {
+                camera.moveBackwards(move);
+            }
+            if (ki.keyPressed(GLFW_KEY_A)) {
+                camera.moveLeft(move);
+            } else if (ki.keyPressed(GLFW_KEY_D)) {
+                camera.moveRight(move);
+            }
+            if (ki.keyPressed(GLFW_KEY_UP)) {
+                camera.moveUp(move);
+            } else if (ki.keyPressed(GLFW_KEY_DOWN)) {
+                camera.moveDown(move);
+            }
+
+            if (ki.keyPressed(GLFW_KEY_1)) {
+                defaultGui = true;
+            } else if (ki.keyPressed(GLFW_KEY_2)) {
+                defaultGui = false;
+            }
         }
-        ...
-        if (ki.keyPressed(GLFW_KEY_1)) {
-            defaultGui = true;
-        } else if (ki.keyPressed(GLFW_KEY_2)) {
-            defaultGui = false;
+        if (!io.getWantCaptureMouse()) {
+            MouseInput mi = window.getMouseInput();
+            if (mi.isRightButtonPressed()) {
+                Float2 deltaPos = mi.getDeltaPos();
+                camera.addRotation((float) Math.toRadians(-deltaPos.y() * MOUSE_SENSITIVITY),
+                        (float) Math.toRadians(-deltaPos.x() * MOUSE_SENSITIVITY));
+            }
         }
-        ...
     }
     ...
 }
 ```
 
-We have two possible GUI Windows to show, the default ImGui demo window and a simple one which shows a texture. Therefore, we need to load that sample texture. In the `input`
-method we also check if the input has been handled by ImGui and return in this case to avoid double handling of users input. The final result is shown in the next figure.
+We have two possible GUI windows to show, the default ImGui demo window and a simple one which shows a texture. Therefore, we need to load
+that sample texture. In the `input` method we also check if the input has been handled by ImGui and return in this case to avoid double
+handling of user input. The final result is shown in the next figure.
 
 <img src="rc12-screen-shot.png" title="" alt="Screen Shot" data-align="center">
 

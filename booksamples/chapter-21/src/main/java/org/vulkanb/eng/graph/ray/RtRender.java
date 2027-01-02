@@ -1,6 +1,6 @@
 package org.vulkanb.eng.graph.ray;
 
-import org.joml.Matrix4f;
+import org.joml2.Float4x4;
 import org.lwjgl.system.*;
 import org.lwjgl.util.shaderc.Shaderc;
 import org.lwjgl.vulkan.*;
@@ -44,8 +44,8 @@ public class RtRender {
     private final DescSetLayout descLayoutText;
     private final DescSetLayout descLayoutVtxUniform;
     private final RtPipeline pipeline;
-    private final Matrix4f prevProjMatrix;
-    private final Matrix4f prevViewMatrix;
+    private Float4x4 prevProjMatrix;
+    private Float4x4 prevViewMatrix;
     private final VkBuffer projMatrixBuff;
     private final ShaderBindingTables shaderBindingTables;
     private final TextureSampler textureSampler;
@@ -57,14 +57,14 @@ public class RtRender {
 
     public RtRender(VkCtx vkCtx, Scene scene) {
         blasMap = new HashMap<>();
-        prevViewMatrix = new Matrix4f(scene.getCamera().getViewMatrix());
-        prevProjMatrix = new Matrix4f(scene.getProjection().getProjectionMatrix());
+        prevViewMatrix = scene.getCamera().getViewMatrix();
+        prevProjMatrix = scene.getProjection().getProjectionMatrix();
         modelsOffsets = new ArrayList<>();
 
         attColor = createColorAttachment(vkCtx);
 
         var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
-                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, true);
+                VK_BORDER_COLOR_INT_OPAQUE_BLACK, TextureCache.MAX_MIP_LEVELS, true);
         textureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
         descLayoutText = new DescSetLayout(vkCtx, new DescSetLayout.LayoutInfo(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                 0, EngCfg.getInstance().getMaxTextures(), VK_SHADER_STAGE_CLOSEST_HIT_BIT_KHR | VK_SHADER_STAGE_ANY_HIT_BIT_KHR));
@@ -318,7 +318,7 @@ public class RtRender {
                 int numMeshes = meshList.size();
                 for (int j = 0; j < numMeshes; j++) {
                     VulkanMesh mesh = meshList.get(j);
-                    int materialIdx = materialsCache.getPosition(mesh.materialdId());
+                    int materialIdx = materialsCache.getPosition(mesh.materialId());
                     var vtxBuffAddress = VkUtils.getBufferAddressConst(stack, vkCtx, mesh.verticesBuffer().getBuffer());
                     var idxBuffAddress = VkUtils.getBufferAddressConst(stack, vkCtx, mesh.indicesBuffer().getBuffer());
                     meshInfoList.add(new MeshInfo(materialIdx, vtxBuffAddress.deviceAddress(), idxBuffAddress.deviceAddress()));
@@ -383,14 +383,14 @@ public class RtRender {
 
     private void updateFrame(VkCtx vkCtx, Scene scene, CmdPool cmdPool, Queue queue) {
         boolean changed = false;
-        Matrix4f viewMatrix = scene.getCamera().getViewMatrix();
-        Matrix4f projMatrix = scene.getProjection().getProjectionMatrix();
+        Float4x4 viewMatrix = scene.getCamera().getViewMatrix();
+        Float4x4 projMatrix = scene.getProjection().getProjectionMatrix();
         if (!viewMatrix.equals(prevViewMatrix)) {
-            prevViewMatrix.set(viewMatrix);
+            prevViewMatrix = viewMatrix;
             changed = true;
         }
         if (!changed && !projMatrix.equals(prevProjMatrix)) {
-            prevProjMatrix.set(projMatrix);
+            prevProjMatrix = projMatrix;
             changed = true;
         }
         if (!changed) {

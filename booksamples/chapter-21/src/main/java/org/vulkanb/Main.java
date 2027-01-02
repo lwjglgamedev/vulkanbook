@@ -1,6 +1,6 @@
 package org.vulkanb;
 
-import org.joml.*;
+import org.joml2.*;
 import org.tinylog.Logger;
 import org.vulkanb.eng.*;
 import org.vulkanb.eng.model.*;
@@ -17,7 +17,7 @@ public class Main implements IGameLogic {
     private static final float MOUSE_SENSITIVITY = 0.1f;
     private static final float MOVEMENT_SPEED = 0.01f;
 
-    private final Vector3f rotatingAxis = new Vector3f(1, 1, 1);
+    private final Float3 rotatingAxis = new Float3(1, 1, 1);
     private float angle = 0.0f;
     private float angleInc;
     private Entity cubeEntity1;
@@ -45,25 +45,25 @@ public class Main implements IGameLogic {
 
         ModelData sponzaModel = ModelLoader.loadModel("resources/models/sponza/Sponza.json");
         models.add(sponzaModel);
-        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Vector3f(0.0f, 0.0f, 0.0f));
+        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Float3(0.0f, 0.0f, 0.0f));
         scene.addEntity(sponzaEntity);
 
         materials.addAll(ModelLoader.loadMaterials("resources/models/sponza/Sponza_mat.json"));
 
         ModelData modelData = ModelLoader.loadModel("resources/models/cube/cube.json");
         models.add(modelData);
-        cubeEntity1 = new Entity("CubeEntity", modelData.id(), new Vector3f(0.0f, 2.0f, 0.0f));
+        cubeEntity1 = new Entity("CubeEntity", modelData.id(), new Float3(0.0f, 2.0f, 0.0f));
         scene.addEntity(cubeEntity1);
 
-        cubeEntity2 = new Entity("CubeEntity2", modelData.id(), new Vector3f(-2.0f, 2.0f, 0.0f));
+        cubeEntity2 = new Entity("CubeEntity2", modelData.id(), new Float3(-2.0f, 2.0f, 0.0f));
         scene.addEntity(cubeEntity2);
 
         materials.addAll(ModelLoader.loadMaterials("resources/models/cube/cube_mat.json"));
 
-        scene.getAmbientLightColor().set(1.0f, 1.0f, 1.0f);
+        scene.setAmbientLightColor(new Float3(1.0f, 1.0f, 1.0f));
         scene.setAmbientLightIntensity(0.2f);
         List<Light> lights = new ArrayList<>();
-        dirLight = new Light(new Vector3f(0.0f, -1.0f, 0.0f), true, 8.0f, new Vector3f(1.0f, 1.0f, 1.0f));
+        dirLight = new Light(new Float3(0.0f, -1.0f, 0.0f), true, 8.0f, new Float3(1.0f, 1.0f, 1.0f));
         lights.add(dirLight);
 
         Light[] lightArr = new Light[lights.size()];
@@ -78,7 +78,7 @@ public class Main implements IGameLogic {
     }
 
     @Override
-    public void input(EngCtx engCtx, long diffTimeMillis) {
+        public void input(EngCtx engCtx, long diffTimeMillis) {
         Scene scene = engCtx.scene();
         Window window = engCtx.window();
 
@@ -111,9 +111,9 @@ public class Main implements IGameLogic {
 
         MouseInput mi = window.getMouseInput();
         if (mi.isRightButtonPressed()) {
-            Vector2f deltaPos = mi.getDeltaPos();
-            camera.addRotation((float) Math.toRadians(-deltaPos.y * MOUSE_SENSITIVITY),
-                    (float) Math.toRadians(-deltaPos.x * MOUSE_SENSITIVITY));
+            Float2 deltaPos = mi.getDeltaPos();
+            camera.addRotation((float) Math.toRadians(-deltaPos.y() * MOUSE_SENSITIVITY),
+                    (float) Math.toRadians(-deltaPos.x() * MOUSE_SENSITIVITY));
         }
 
         if (angleInc != 0.0) {
@@ -134,19 +134,16 @@ public class Main implements IGameLogic {
             angle = angle - 360;
         }
         float angleRad = (float) Math.toRadians(angle);
-        cubeEntity1.getRotation().identity().rotateAxis(angleRad, rotatingAxis);
+        cubeEntity1.setRotation(FloatQuat.makeRotationAxis(angleRad, rotatingAxis));
         cubeEntity1.updateModelMatrix();
-        cubeEntity2.getRotation().identity().rotateAxis(-angleRad, rotatingAxis);
+        cubeEntity2.setRotation(FloatQuat.makeRotationAxis(-angleRad, rotatingAxis));
         cubeEntity2.updateModelMatrix();
     }
 
     private void updateDirLight() {
         float zValue = (float) Math.cos(Math.toRadians(lightAngle));
         float yValue = (float) Math.sin(Math.toRadians(lightAngle));
-        Vector3f lightDirection = dirLight.getPosition();
-        lightDirection.x = 0;
-        lightDirection.y = yValue;
-        lightDirection.z = zValue;
-        lightDirection.normalize();
+        Float3 lightDirection = new Float3(0, yValue, zValue).normalize();
+        dirLight.setPosition(lightDirection);
     }
 }

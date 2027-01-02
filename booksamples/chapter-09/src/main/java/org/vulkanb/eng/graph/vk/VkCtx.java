@@ -15,7 +15,7 @@ public class VkCtx {
 
     public VkCtx(Window window) {
         var engCfg = EngCfg.getInstance();
-        instance = new Instance(engCfg.isVkValidate());
+        instance = new Instance(engCfg.isVkValidate(), engCfg.isSyncValidate());
         physDevice = PhysDevice.createPhysicalDevice(instance, engCfg.getPhysDeviceName());
         device = new Device(physDevice);
         surface = new Surface(instance, physDevice, window);

@@ -52,7 +52,7 @@ public class GuiRender {
 
         fontsTexture = initUI(vkCtx, queue);
         var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
-                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, true);
+                VK_BORDER_COLOR_INT_OPAQUE_BLACK, TextureCache.MAX_MIP_LEVELS, true);
         fontsTextureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
         Device device = vkCtx.getDevice();
         DescAllocator descAllocator = vkCtx.getDescAllocator();
@@ -154,6 +154,7 @@ public class GuiRender {
         Arrays.stream(buffsIdx).filter(Objects::nonNull).forEach(b -> b.cleanup(vkCtx));
         renderInfo.free();
         attInfoColor.free();
+        ImGui.destroyContext();
     }
 
     public void loadTextures(VkCtx vkCtx, List<GuiTexture> guiTextures, TextureCache textureCache) {
@@ -218,6 +219,9 @@ public class GuiRender {
             ImVec4 imVec4 = new ImVec4();
             VkRect2D.Buffer rect = VkRect2D.calloc(1, stack);
             ImDrawData imDrawData = ImGui.getDrawData();
+            if (imDrawData.ptr == 0) {
+                return;
+            }
             int numCmdLists = imDrawData.getCmdListsCount();
             int offsetIdx = 0;
             int offsetVtx = 0;
@@ -234,8 +238,15 @@ public class GuiRender {
                             pipeline.getVkPipelineLayout(), 0, descriptorSets, null);
 
                     imDrawData.getCmdListCmdBufferClipRect(imVec4, i, j);
-                    rect.offset(it -> it.x((int) Math.max(imVec4.x, 0)).y((int) Math.max(imVec4.y, 1)));
-                    rect.extent(it -> it.width((int) (imVec4.z - imVec4.x)).height((int) (imVec4.w - imVec4.y)));
+                    int x = (int) Math.max(imVec4.x, 0);
+                    int y = (int) Math.max(imVec4.y, 0);
+                    int w = (int) imVec4.z - x;
+                    int h = (int) imVec4.w - y;
+                    if (w <= 0 || h <= 0) {
+                        continue;
+                    }
+                    rect.offset(it -> it.x(x).y(y));
+                    rect.extent(it -> it.width(w).height(h));
                     vkCmdSetScissor(cmdHandle, 0, rect);
                     int numElements = imDrawData.getCmdListCmdBufferElemCount(i, j);
                     vkCmdDrawIndexed(cmdHandle, numElements, 1,
@@ -307,9 +318,6 @@ public class GuiRender {
             ByteBuffer imguiIndicesBuffer = imDrawData.getCmdListIdxBufferData(i);
             dstIdxBuffer.put(imguiIndicesBuffer);
         }
-
-        vtxBuffer.flush(vkCtx);
-        indicesBuffer.flush(vkCtx);
 
         vtxBuffer.unMap(vkCtx);
         indicesBuffer.unMap(vkCtx);

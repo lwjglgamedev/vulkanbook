@@ -1,6 +1,6 @@
 package org.vulkanb;
 
-import org.joml.*;
+import org.joml2.*;
 import org.tinylog.Logger;
 import org.vulkanb.eng.*;
 import org.vulkanb.eng.model.*;
@@ -42,30 +42,30 @@ public class Main implements IGameLogic {
 
         ModelData sponzaModel = ModelLoader.loadModel("resources/models/sponza/Sponza.json");
         models.add(sponzaModel);
-        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Vector3f(0.0f, 0.0f, 0.0f));
+        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Float3(0.0f, 0.0f, 0.0f));
         scene.addEntity(sponzaEntity);
 
         ModelData cubeModel = ModelLoader.loadModel("resources/models/cube/cube.json");
         models.add(cubeModel);
-        lightEntity = new Entity("LightEntity", cubeModel.id(), new Vector3f(0.0f, 0.0f, 0.0f));
+        lightEntity = new Entity("LightEntity", cubeModel.id(), new Float3(0.0f, 0.0f, 0.0f));
         scene.addEntity(lightEntity);
         lightEntity.setScale(0.1f);
 
         List<MaterialData> materials = new ArrayList<>(ModelLoader.loadMaterials("resources/models/sponza/Sponza_mat.json"));
         materials.addAll(ModelLoader.loadMaterials("resources/models/cube/cube_mat.json"));
 
-        scene.getAmbientLightColor().set(1.0f, 1.0f, 1.0f);
+        scene.setAmbientLightColor(new Float3(1.0f, 1.0f, 1.0f));
         scene.setAmbientLightIntensity(0.2f);
 
         List<Light> lights = new ArrayList<>();
-        dirLight = new Light(new Vector3f(0.0f, -1.0f, 0.0f), true, 1.0f, new Vector3f(1.0f, 1.0f, 1.0f));
+        dirLight = new Light(new Float3(0.0f, -1.0f, 0.0f), true, 1.0f, new Float3(1.0f, 1.0f, 1.0f));
         lights.add(dirLight);
 
-        pointLight = new Light(new Vector3f(5.0f, 3.4f, 1.2f), false, 1.0f, new Vector3f(0.0f, 1.0f, 0.0f));
+        pointLight = new Light(new Float3(5.0f, 3.4f, 1.2f), false, 1.0f, new Float3(0.0f, 1.0f, 0.0f));
         lights.add(pointLight);
-        Vector3f pointPos = pointLight.getPosition();
+        Float3 pointPos = pointLight.getPosition();
 
-        lightEntity.setPosition(pointPos.x, pointPos.y, pointPos.z);
+        lightEntity.setPosition(pointPos.x(), pointPos.y(), pointPos.z());
         lightEntity.updateModelMatrix();
 
         Light[] lightArr = new Light[lights.size()];
@@ -77,6 +77,10 @@ public class Main implements IGameLogic {
         camera.setRotation((float) Math.toRadians(20.0f), (float) Math.toRadians(90.f));
 
         return new InitData(models, materials, null);
+    }
+
+    private void movePointLight(float x, float y, float z) {
+        pointLight.setPosition(pointLight.getPosition().add(x, y, z));
     }
 
     @Override
@@ -113,21 +117,21 @@ public class Main implements IGameLogic {
 
         move = move * 0.1f;
         if (ki.keyPressed(GLFW_KEY_1)) {
-            pointLight.getPosition().y += move;
+            movePointLight(0.0f, move, 0.0f);
         } else if (ki.keyPressed(GLFW_KEY_2)) {
-            pointLight.getPosition().y -= move;
+            movePointLight(0.0f, -move, 0.0f);
         }
         if (ki.keyPressed(GLFW_KEY_3)) {
-            pointLight.getPosition().z -= move;
+            movePointLight(0.0f, 0.0f, -move);
         } else if (ki.keyPressed(GLFW_KEY_4)) {
-            pointLight.getPosition().z += move;
+            movePointLight(0.0f, 0.0f, move);
         }
 
         MouseInput mi = window.getMouseInput();
         if (mi.isRightButtonPressed()) {
-            Vector2f deltaPos = mi.getDeltaPos();
-            camera.addRotation((float) Math.toRadians(-deltaPos.y * MOUSE_SENSITIVITY),
-                    (float) Math.toRadians(-deltaPos.x * MOUSE_SENSITIVITY));
+            Float2 deltaPos = mi.getDeltaPos();
+            camera.addRotation((float) Math.toRadians(-deltaPos.y() * MOUSE_SENSITIVITY),
+                    (float) Math.toRadians(-deltaPos.x() * MOUSE_SENSITIVITY));
         }
 
         if (angleInc != 0.0) {
@@ -143,18 +147,15 @@ public class Main implements IGameLogic {
 
     @Override
     public void update(EngCtx engCtx, long diffTimeMillis) {
-        Vector3f pointPos = pointLight.getPosition();
-        lightEntity.setPosition(pointPos.x, pointPos.y, pointPos.z);
+        Float3 pointPos = pointLight.getPosition();
+        lightEntity.setPosition(pointPos.x(), pointPos.y(), pointPos.z());
         lightEntity.updateModelMatrix();
     }
 
     private void updateDirLight() {
         float zValue = (float) Math.cos(Math.toRadians(lightAngle));
         float yValue = (float) Math.sin(Math.toRadians(lightAngle));
-        Vector3f lightDirection = dirLight.getPosition();
-        lightDirection.x = 0;
-        lightDirection.y = yValue;
-        lightDirection.z = zValue;
-        lightDirection.normalize();
+        Float3 lightDirection = new Float3(0, yValue, zValue).normalize();
+        dirLight.setPosition(lightDirection);
     }
 }

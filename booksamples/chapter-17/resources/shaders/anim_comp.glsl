@@ -1,78 +1,82 @@
 #version 450
 
-layout (std430, set=0, binding=0) readonly buffer srcBuf {
-    float data[];
-} srcVector;
+const uint FLOATS_PER_VERTEX = 14;
+const uint FLOATS_PER_WEIGHT = 8;
 
-layout (std430, set=1, binding=0) readonly buffer weightsBuf {
-    float data[];
-} weightsVector;
+const uint OFFSET_POSITION  = 0;
+const uint OFFSET_NORMAL    = 3;
+const uint OFFSET_TANGENT   = 6;
+const uint OFFSET_BITANGENT = 9;
+const uint OFFSET_UV        = 12;
 
-layout (std430, set=2, binding=0) buffer dstBuf {
-    float data[];
-} dstVector;
+layout (local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
 
-layout (std430, set=3, binding=0) readonly buffer jointBuf {
+layout (std430, set = 0, binding = 0) readonly buffer SrcBuf {
+    float data[];
+} src;
+
+layout (std430, set = 1, binding = 0) readonly buffer WeightsBuf {
+    float data[];
+} influences;
+
+layout (std430, set = 2, binding = 0) writeonly buffer DstBuf {
+    float data[];
+} dst;
+
+layout (std430, set = 3, binding = 0) readonly buffer JointBuf {
     mat4 data[];
-} jointMatrices;
+} joints;
 
-layout (local_size_x=32, local_size_y=1, local_size_z=1) in;
+vec3 readVec3(uint index) {
+    return vec3(src.data[index], src.data[index + 1], src.data[index + 2]);
+}
 
-void main()
-{
-    int baseIdxWeightsBuf  = int(gl_GlobalInvocationID.x) * 8;
-    vec4 weights = vec4(weightsVector.data[baseIdxWeightsBuf], weightsVector.data[baseIdxWeightsBuf + 1], weightsVector.data[baseIdxWeightsBuf + 2], weightsVector.data[baseIdxWeightsBuf + 3]);
-    ivec4 joints = ivec4(weightsVector.data[baseIdxWeightsBuf + 4], weightsVector.data[baseIdxWeightsBuf + 5], weightsVector.data[baseIdxWeightsBuf + 6], weightsVector.data[baseIdxWeightsBuf + 7]);
+void writeVec3(uint index, vec3 value) {
+    dst.data[index]     = value.x;
+    dst.data[index + 1] = value.y;
+    dst.data[index + 2] = value.z;
+}
 
-    int baseIdxSrcBuf = int(gl_GlobalInvocationID.x) * 14;
-    vec4 position = vec4(srcVector.data[baseIdxSrcBuf], srcVector.data[baseIdxSrcBuf + 1], srcVector.data[baseIdxSrcBuf + 2], 1);
-    position =
-    weights.x * jointMatrices.data[joints.x] * position +
-    weights.y * jointMatrices.data[joints.y] * position +
-    weights.z * jointMatrices.data[joints.z] * position +
-    weights.w * jointMatrices.data[joints.w] * position;
-    dstVector.data[baseIdxSrcBuf] = position.x / position.w;
-    dstVector.data[baseIdxSrcBuf + 1] = position.y / position.w;
-    dstVector.data[baseIdxSrcBuf + 2] = position.z / position.w;
+vec3 safeNormalize(vec3 v) {
+    float lengthSquared = dot(v, v);
+    return lengthSquared > 0.0 ? v * inversesqrt(lengthSquared) : vec3(0.0);
+}
 
-    mat3 matJoint1 = mat3(transpose(inverse(jointMatrices.data[joints.x])));
-    mat3 matJoint2 = mat3(transpose(inverse(jointMatrices.data[joints.y])));
-    mat3 matJoint3 = mat3(transpose(inverse(jointMatrices.data[joints.z])));
-    baseIdxSrcBuf += 3;
-    vec3 normal = vec3(srcVector.data[baseIdxSrcBuf], srcVector.data[baseIdxSrcBuf + 1], srcVector.data[baseIdxSrcBuf + 2]);
-    normal =
-    weights.x * matJoint1 * normal +
-    weights.y * matJoint2 * normal +
-    weights.z * matJoint3 * normal;
-    normal = normalize(normal);
-    dstVector.data[baseIdxSrcBuf] = normal.x;
-    dstVector.data[baseIdxSrcBuf + 1] = normal.y;
-    dstVector.data[baseIdxSrcBuf + 2] = normal.z;
+mat4 skinMatrix(uint vertex) {
+    uint base = vertex * FLOATS_PER_WEIGHT;
+    mat4 skin = mat4(0.0);
+    float total = 0.0;
 
-    baseIdxSrcBuf += 3;
-    vec3 tangent = vec3(srcVector.data[baseIdxSrcBuf], srcVector.data[baseIdxSrcBuf + 1], srcVector.data[baseIdxSrcBuf + 2]);
-    tangent =
-    weights.x * matJoint1 * tangent +
-    weights.y * matJoint2 * tangent +
-    weights.z * matJoint3 * tangent;
-    tangent = normalize(tangent);
-    dstVector.data[baseIdxSrcBuf] = tangent.x;
-    dstVector.data[baseIdxSrcBuf + 1] = tangent.y;
-    dstVector.data[baseIdxSrcBuf + 2] = tangent.z;
+    for (uint i = 0; i < 4; i++) {
+        float weight = influences.data[base + i];
+        uint joint = uint(influences.data[base + 4 + i]);
+        skin += weight * joints.data[joint];
+        total += weight;
+    }
 
-    baseIdxSrcBuf += 3;
-    vec3 bitangent = vec3(srcVector.data[baseIdxSrcBuf], srcVector.data[baseIdxSrcBuf + 1], srcVector.data[baseIdxSrcBuf + 2]);
-    bitangent =
-    weights.x * matJoint1 * bitangent +
-    weights.y * matJoint2 * bitangent +
-    weights.z * matJoint3 * bitangent;
-    bitangent = normalize(bitangent);
-    dstVector.data[baseIdxSrcBuf] = bitangent.x;
-    dstVector.data[baseIdxSrcBuf + 1] = bitangent.y;
-    dstVector.data[baseIdxSrcBuf + 2] = bitangent.z;
+    return total > 0.0 ? skin / total : mat4(1.0);
+}
 
-    baseIdxSrcBuf += 3;
-    vec2 textCoords = vec2(srcVector.data[baseIdxSrcBuf], srcVector.data[baseIdxSrcBuf + 1]);
-    dstVector.data[baseIdxSrcBuf] = textCoords.x;
-    dstVector.data[baseIdxSrcBuf + 1] = textCoords.y;
+void main() {
+    uint vertex = gl_GlobalInvocationID.x;
+
+    if (vertex >= uint(src.data.length()) / FLOATS_PER_VERTEX) {
+        return;
+    }
+
+    uint base = vertex * FLOATS_PER_VERTEX;
+
+    mat4 skin = skinMatrix(vertex);
+    mat3 linear = mat3(skin);
+    mat3 normalMatrix = transpose(inverse(linear));
+
+    vec4 position = skin * vec4(readVec3(base + OFFSET_POSITION), 1.0);
+
+    writeVec3(base + OFFSET_POSITION,  position.xyz);
+    writeVec3(base + OFFSET_NORMAL,    safeNormalize(normalMatrix * readVec3(base + OFFSET_NORMAL)));
+    writeVec3(base + OFFSET_TANGENT,   safeNormalize(linear * readVec3(base + OFFSET_TANGENT)));
+    writeVec3(base + OFFSET_BITANGENT, safeNormalize(linear * readVec3(base + OFFSET_BITANGENT)));
+
+    dst.data[base + OFFSET_UV]     = src.data[base + OFFSET_UV];
+    dst.data[base + OFFSET_UV + 1] = src.data[base + OFFSET_UV + 1];
 }

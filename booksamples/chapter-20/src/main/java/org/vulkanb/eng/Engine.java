@@ -29,7 +29,7 @@ public class Engine {
         render.init(engCtx, initData);
         executor = Executors.newFixedThreadPool(EXECUTOR_THREADS);
         renderTask = () -> {
-            render.render(engCtx, currentUpdateFrame);
+            render.render(engCtx, currentRenderFrame);
             return null;
         };
         currentUpdateFrame = 1;
@@ -64,8 +64,6 @@ public class Engine {
             long now = System.currentTimeMillis();
             deltaUpdate += (now - initialTime) / timeU;
 
-            var future = executor.submit(renderTask);
-
             window.pollEvents();
             gameLogic.input(engCtx, now - initialTime);
             window.resetInput();
@@ -76,6 +74,10 @@ public class Engine {
                 updateTime = now;
                 deltaUpdate--;
             }
+
+            var future = executor.submit(renderTask);
+
+            render.waitForFrame(currentUpdateFrame);
             render.updateGlobalBuffers(engCtx, currentUpdateFrame);
 
             waitTasks(future);

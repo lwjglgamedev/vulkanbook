@@ -1,6 +1,6 @@
 package org.vulkanb.boxes;
 
-import org.joml.Vector3f;
+import org.joml2.Float3;
 import org.vulkanb.eng.scene.Entity;
 
 public class MovableItem {
@@ -67,44 +67,52 @@ public class MovableItem {
             return;
         }
         float inc = diffMillis * speed;
-        Vector3f entityPos = entity.getPosition();
+        Float3 entityPos = entity.getPosition();
+        var changed = false;
         switch (moveDir) {
             case LEFT -> {
-                float posX = entityPos.x - inc;
+                float posX = entityPos.x() - inc;
                 float dest = col;
                 if (posX <= dest) {
                     posX = dest;
                     moveDir = MoveDir.NONE;
                 }
-                entity.setPosition(posX, entityPos.y, entityPos.z);
+                entity.setPosition(posX, entityPos.y(), entityPos.z());
+                changed = true;
             }
             case RIGHT -> {
-                float posX = entityPos.x + inc;
+                float posX = entityPos.x() + inc;
                 float dest = col;
                 if (posX >= dest) {
                     posX = dest;
                     moveDir = MoveDir.NONE;
                 }
-                entity.setPosition(posX, entityPos.y, entityPos.z);
+                entity.setPosition(posX, entityPos.y(), entityPos.z());
+                changed = true;
             }
             case UP -> {
-                float posZ = entityPos.z - inc;
+                float posZ = entityPos.z() - inc;
                 float dest = row;
                 if (posZ <= dest) {
                     posZ = dest;
                     moveDir = MoveDir.NONE;
                 }
-                entity.setPosition(entityPos.x, entityPos.y, posZ);
+                entity.setPosition(entityPos.x(), entityPos.y(), posZ);
+                changed = true;
             }
             case DOWN -> {
-                float posZ = entityPos.z + inc;
+                float posZ = entityPos.z() + inc;
                 float dest = row;
                 if (posZ >= dest) {
                     posZ = dest;
                     moveDir = MoveDir.NONE;
                 }
-                entity.setPosition(entityPos.x, entityPos.y, posZ);
+                entity.setPosition(entityPos.x(), entityPos.y(), posZ);
+                changed = true;
             }
+        }
+        if (changed) {
+            entity.updateModelMatrix();
         }
     }
 

@@ -93,7 +93,7 @@ public class Device {
 
 ## Use the extensions
 
-Finally, we will need to add new methods to support the insertion of checkpoint / markers and to dump the results. We will do this in the `VulkanUtils` class:
+Finally, we will need to add new methods to support the insertion of checkpoint / markers and to dump the results. We will do this in the `VkUtils` class:
 ```java
 public class VkUtils {
     ...

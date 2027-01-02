@@ -75,7 +75,7 @@ public class GlobalBuffers {
         return buffInstanceData[currentFrame].getAddress();
     }
 
-    public long getAddrBufModeMatrices(int currentFrame) {
+    public long getAddrBufModelMatrices(int currentFrame) {
         return buffModelMatrices[currentFrame].getAddress();
     }
 
@@ -89,8 +89,16 @@ public class GlobalBuffers {
 
     public void update(VkCtx vkCtx, Scene scene, ModelsCache modelsCache, AnimationsCache animationsCache,
                        MaterialsCache materialsCache, int frame) {
-        try (var stack = MemoryStack.stackPush()) {
-            Map<String, List<Entity>> entitiesMap = scene.getEntities();
+        Map<String, List<Entity>> entitiesMap = scene.getEntities();
+
+        int numCommands = 0;
+        for (var entry : entitiesMap.entrySet()) {
+            VulkanModel model = modelsCache.getModel(entry.getKey());
+            int numMeshes = model.getVulkanMeshList().size();
+            numCommands += model.hasAnimations() ? numMeshes * entry.getValue().size() : numMeshes;
+        }
+
+        try (var commands = VkDrawIndirectCommand.calloc(Math.max(1, numCommands))) {
             var indCommandList = new ArrayList<VkDrawIndirectCommand>();
 
             int baseEntityIdx = 0;
@@ -105,8 +113,7 @@ public class GlobalBuffers {
                     for (int i = 0; i < numMeshes; i++) {
                         for (int j = 0; j < numEntities; j++) {
                             var vulkanMesh = vulkanMeshList.get(i);
-
-                            var indCommand = VkDrawIndirectCommand.calloc(stack)
+                            var indCommand = commands.get(indCommandList.size())
                                     .vertexCount(vulkanMesh.numIndices())
                                     .instanceCount(1)
                                     .firstVertex(0)
@@ -119,7 +126,7 @@ public class GlobalBuffers {
                 } else {
                     for (int j = 0; j < numMeshes; j++) {
                         var vulkanMesh = vulkanMeshList.get(j);
-                        var indCommand = VkDrawIndirectCommand.calloc(stack)
+                        var indCommand = commands.get(indCommandList.size())
                                 .vertexCount(vulkanMesh.numIndices())
                                 .instanceCount(numEntities)
                                 .firstVertex(0)
@@ -176,12 +183,12 @@ public class GlobalBuffers {
                 for (int j = 0; j < numEntities; j++) {
                     Entity entity = entities.get(j);
                     int entityIdx = baseEntities + j;
-                    entity.getModelMatrix().get(entityIdx * VkUtils.MAT4X4_SIZE, matricesData);
+                    entity.getModelMatrix().storeCMAbsolute(entityIdx * VkUtils.MAT4X4_SIZE, matricesData);
 
                     instanceData.putInt(offset, entityIdx);
                     offset += VkUtils.INT_SIZE;
                     var vulkanMesh = vulkanMeshList.get(i);
-                    instanceData.putInt(offset, materialsCache.getPosition(vulkanMesh.materialdId()));
+                    instanceData.putInt(offset, materialsCache.getPosition(vulkanMesh.materialId()));
                     offset += VkUtils.INT_SIZE;
                     if (animatedModel) {
                         vtxBufferAddress = animationsCache.getBuffer(entity.getId(), vulkanMesh.id()).getAddress();
