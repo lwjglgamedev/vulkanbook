@@ -205,7 +205,7 @@ public class ModelGenerator {
 }
 ```
 In that `processBones` method, we first construct a list of bones. Each bone will have an identifier which will be used later on to relate
-them to the wights to be applied for each vertex. That information is stored in the record `AnimMeshData`. The `Bone` and `VertexWeight`
+them to the weights to be applied for each vertex. That information is stored in the record `AnimMeshData`. The `Bone` and `VertexWeight`
 data are defined like this:
 
 ```java
@@ -290,9 +290,10 @@ public class Node {
 }
 ```
 
-It is a way to model a tree of `Node` instances. Each node is defined by the its name, its transformation, the parent and child nodes.
+It is a way to model a tree of `Node` instances. Each node is defined by its name, its transformation, the parent and child nodes.
 
 Back to the `ModelGenerator` class, let’s review the `processAnimations` method, which is defined like this:
+
 ```java
 public class ModelGenerator {
     ...
@@ -355,8 +356,8 @@ Each `AINodeAnim` instance defines some transformations to be applied to a node 
 for a specific node, are defined in the `AINodeAnim` instance. These transformations are defined in the form of position translations,
 rotations and scaling values. The trick here is that, for example, for a specific node, translation values can stop at a specific frame,
 but rotations and scaling values can continue for the next frames. In this case, we will have less translation values than rotation or
-scaling ones. Therefore, a good approximation, to calculate the maximum number of frames is to use the maximum value. The problem gest more
-complex, because this is defines per node. A node can define just some transformations for the first frames and do not apply more
+scaling ones. Therefore, a good approximation, to calculate the maximum number of frames is to use the maximum value. The problem gets more
+complex, because this is defined per node. A node can define just some transformations for the first frames and do not apply more
 modifications for the rest. In this case, we should use always the last defined values. Therefore, we get the maximum number for all the
 animations associated to the nodes.
 
@@ -649,8 +650,8 @@ public record VulkanMesh(String id, VkBuffer verticesBuffer, VkBuffer indicesBuf
 }
 ```
 
-We need to create a new class named `VulkanAnimation` which will hold the matrices associated to the bones / joints for ach of the animation
-frames:
+We need to create a new class named `VulkanAnimation` which will hold the matrices associated to the bones / joints for each of the
+animation frames:
 
 ```java
 package org.vulkanb.eng.graph;
@@ -763,7 +764,7 @@ public class ModelsCache {
         long mappedMemory = srcBuffer.map(vkCtx);
         ByteBuffer matrixBuffer = MemoryUtil.memByteBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
         for (int i = 0; i < numMatrices; i++) {
-            matrices[i].store(i * VkUtils.MAT4X4_SIZE, matrixBuffer);
+            matrices[i].storeCMAbsolute(i * VkUtils.MAT4X4_SIZE, matrixBuffer);
         }
         srcBuffer.unMap(vkCtx);
 
@@ -910,7 +911,7 @@ define the structure of the input data for the vertex shader. In addition to tha
 texture coordinates and the normals data. Compute shaders operate differently, they work over buffers as a whole. It is up to us to decide
 how it will execute and how they will operate over the data they will require to perform their computation and where the results should be
 stored. Compute shaders access data (for reading and writing) through storage buffers. In our case, we will store binding pose information
-as read only storage buffers and will store the transformed positions in a read / write storage buffer. That output buffer will later be
+as read only storage buffers and will store the transformed positions in a storage buffer. That output buffer will later be
 read in the geometry phase as a regular vertex buffer.
 
 As mentioned above, a key topic of compute shaders is how many times they should be invoked and how the work load is distributed. Compute
@@ -967,7 +968,7 @@ public record CompPipelineBuildInfo(ShaderModule shaderModule, DescSetLayout[] d
 
 Going back to the `ComputePipeline` constructor, we first initialize the `VkPipelineShaderStageCreateInfo` structure with the compute shader
 information. In this specific case, we receive a single `ShaderModule` instance through the `CompPipelineBuildInfo` record. We will use just
-one computer shader, so we just need a single shader module. As in other types of shaders, compute shaders can use specialization
+one compute shader, so we just need a single shader module. As in other types of shaders, compute shaders can use specialization
 constants, so we need to add support for them if `ShaderModule` instance defines them.
 
 ```java
@@ -1111,7 +1112,7 @@ public class Queue {
 }
 ```
 
-We need to synchronize the computer shader phase with the geometry phase. In the compute phase, we update the buffers that will be rendered
+We need to synchronize the compute shader phase with the geometry phase. In the compute phase, we update the buffers that will be rendered
 in the second phase, so we need to avoid them to overlap. One important issue to consider is that the queue used to submit compute dispatch
 commands might be different from the queue used for graphics commands. Therefore, we cannot simply use execution barriers for
 synchronization. Execution barriers can only be used to perform in-queue synchronization. In addition to that, we need also to ensure that
@@ -1122,7 +1123,7 @@ Barriers are a way to split commands execution into two parts, the first part co
 and the second one what gets executed after the barrier. Memory barriers are submitted, as in the case of image barriers, using the
 `vkCmdPipelineBarrier2` function. 
 
-The function ` vkCmdPipelineBarrier` function requires to specify, essentially, two parameters:
+The function ` vkCmdPipelineBarrier2` function requires to specify, essentially, two parameters:
 - `srcStageMask`: This refers to the pipeline stage that we are waiting to complete.
 - `dstStageMask`: This refers to the pipeline stage which should not start after all the work affected by the conditions specified for the
 first part of the barrier is completed.
@@ -1135,7 +1136,7 @@ above, provoke the following to be executed in order:
  dstAccessMask`.
 - All the commands submitted after the barrier, which were blocked in the `dstStageMask` can now execute.
 
-We will create a new method in the `VkUtil` class named `memoryBarrier` to set up memory barriers:
+We will create a new method in the `VkUtils` class named `memoryBarrier` to set up memory barriers:
 
 ```java
 public class VkUtils {
@@ -1233,7 +1234,7 @@ public class AnimRender {
 ```
 
 We will create an instance of a computation queue, create the layout of the descriptor sets that we will use in the compute shader, the
-shader module an create the compute pipeline. We will also create a command buffer to submit computation tasks.
+shader module and create the compute pipeline. We will also create a command buffer to submit computation tasks.
 
 We now will create a new method that should be called when new models are loaded. That method, named `loadModels`, is defined like
 this:
@@ -1302,16 +1303,15 @@ public class AnimRender {
 In this method, we first discard the models that do not contain animations. For each of the models that contain animations, we create a
 descriptor set that will hold an array of matrices with the transformation matrices associated to the joints of the model. Those matrices
 change for each animation frame, so for a model, we will have as many arrays (and therefore as many descriptors) as animation frames the
-model has. For each mesh of the model we will need at least, two storage buffers, the first one will hold the data for the bind position
-(vertices). The second storage buffer will contain the weights associated to each vertex (a vertex will have 4 weights that will modulate
-the bind position using the joint transformation matrices. Each of those weights will be associated to a joint index). Therefore we need to
-create two storage descriptor sets per mesh. Finally, we store the joint matrices descriptor sets and the storage descriptor sets in a map
-using the model identifier as the key. This will be used later on when rendering. As it has been mentioned several times before, while
-animating, we need to dump the results of the animation to a buffer. That data needs to be unique per entity associated to an animation
-model (the entities may start animations at different stages or at a different pace). We need to create descriptor sets for each of these
-buffers in the final part of the method.
+model has. For each mesh of the model we will need at least two storage buffers: the first one will hold the data for the bind position
+(vertices), and the second will contain the weights associated to each vertex (a vertex will have 4 weights that will modulate the bind
+position using the joint transformation matrices, each associated to a joint index). Therefore we need to create two storage descriptor sets
+per mesh. We also store the number of work groups needed to process each mesh in `grpSizeMap`, using the mesh identifier as the key, so it
+can be used later on when rendering. As mentioned before, while animating we need to dump the results of the animation to a buffer. That
+data needs to be unique per entity associated to an animated model (the entities may start animations at different stages or at a different
+pace). We need to create descriptor sets for each of these buffers in the final part of the method.
 
-It is turn now to present the `render` method which will be responsible of recording the dispatching commands that will be executed through
+It is now time to present the `render` method, which will be responsible for recording the dispatch commands that will be executed through
 the compute shader pipeline to calculate the animations. 
 
 ```java
@@ -1398,135 +1398,126 @@ public class AnimRender {
 }
 ```
 
-The next step is to write the compute shader which performs the calculations. The computer shader (`anim_comp.glsl`) starts like this:
+The next step is to write the compute shader which performs the calculations. The compute shader (`anim_comp.glsl`) starts by defining
+the layout of the data we work with and the storage buffers it uses:
+
 ```glsl
 #version 450
 
-layout (std430, set=0, binding=0) readonly buffer srcBuf {
-    float data[];
-} srcVector;
+const uint FLOATS_PER_VERTEX = 14;
+const uint FLOATS_PER_WEIGHT = 8;
 
-layout (std430, set=1, binding=0) readonly buffer weightsBuf {
-    float data[];
-} weightsVector;
+const uint OFFSET_POSITION  = 0;
+const uint OFFSET_NORMAL    = 3;
+const uint OFFSET_TANGENT   = 6;
+const uint OFFSET_BITANGENT = 9;
+const uint OFFSET_UV        = 12;
 
-layout (std430, set=2, binding=0) buffer dstBuf {
-    float data[];
-} dstVector;
+layout (local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
 
-layout (std430, set=3, binding=0) readonly buffer jointBuf {
+layout (std430, set = 0, binding = 0) readonly buffer SrcBuf {
+    float data[];
+} src;
+
+layout (std430, set = 1, binding = 0) readonly buffer WeightsBuf {
+    float data[];
+} influences;
+
+layout (std430, set = 2, binding = 0) writeonly buffer DstBuf {
+    float data[];
+} dst;
+
+layout (std430, set = 3, binding = 0) readonly buffer JointBuf {
     mat4 data[];
-} jointMatrices;
-
-layout (local_size_x=32, local_size_y=1, local_size_z=1) in;
+} joints;
 ...
 ```
 
-The `srcVector` is the storage buffer that contains binding pose data (positions, texture coordinates, normals, bitangents and tangents). It
-is a readonly buffer since we will not writing to it. The `weightsVector` is also a readonly buffer that contains the weights associated to
-each vertex. The `dstVector` is the storage buffer that will hold our results, it will contain the positions, texture coordinates, normals,
-bitangents and tangents transformed according to the animation. Finally, the `jointMatrices` storage buffer, holds the list of
-transformation matrices applicable to each joint for a specific frame. Going back to the shaders, the `main` method starts like this:
+Each vertex is stored as 14 floats (3 for position, 3 for normal, 3 for tangent, 3 for bitangent and 2 for texture coordinates), and each
+vertex has 8 influence values (4 weights followed by 4 joint indices).
+
+The `src` buffer contains the binding-pose vertex data. It is read-only because we never modify it. The `influences` buffer is also
+read-only and contains, for each vertex, the weight factors and the indices of the joints that affect it. The `dst` buffer will hold the
+transformed vertices (positions, normals, tangents, bitangents and texture coordinates) for the current animation frame. Finally, the
+`joints` buffer holds the transformation matrices for the joints of that frame.
+
+Before the main function we define a few small helpers to read/write vertex attributes and to normalize vectors safely:
 
 ```glsl
-void main()
-{
-    int baseIdxWeightsBuf  = int(gl_GlobalInvocationID.x) * 8;
-    vec4 weights = vec4(weightsVector.data[baseIdxWeightsBuf], weightsVector.data[baseIdxWeightsBuf + 1], weightsVector.data[baseIdxWeightsBuf + 2], weightsVector.data[baseIdxWeightsBuf + 3]);
-    ivec4 joints = ivec4(weightsVector.data[baseIdxWeightsBuf + 4], weightsVector.data[baseIdxWeightsBuf + 5], weightsVector.data[baseIdxWeightsBuf + 6], weightsVector.data[baseIdxWeightsBuf + 7]);
+vec3 readVec3(uint index) {
+    return vec3(src.data[index], src.data[index + 1], src.data[index + 2]);
+}
 
-    ...
+void writeVec3(uint index, vec3 value) {
+    dst.data[index]     = value.x;
+    dst.data[index + 1] = value.y;
+    dst.data[index + 2] = value.z;
+}
+
+vec3 safeNormalize(vec3 v) {
+    float lengthSquared = dot(v, v);
+    return lengthSquared > 0.0 ? v * inversesqrt(lengthSquared) : vec3(0.0);
 }
 ```
 
-The `main` method may seem too verbose, but it is not so complex indeed. First, we use the built-in variable `gl_GlobalInvocationID` to get
-invocation number that we are in (the shader will be invoked as many times as vertices has the mesh to be animated). We will use that value
-to select the appropriate data from the storage buffer. The weights storage buffer will have 4 floats per vertex which will contain the
-weight factors that apply to a vertex and 4 integers that will point to the joint index that the weight factor should be applied.
-Therefore, the weights buffer can be divided in slots of 8 floats (assuming an integer occupies the same size as a float). We get the
-weights factors and the joint indices into 4D vectors.
-
-Now we will examine how the vertex positions are transformed:
+The core of the skinning is the `skinMatrix` function, which builds the matrix that will be applied to a vertex:
 
 ```glsl
-void main()
-{
-    ...
-    int baseIdxSrcBuf = int(gl_GlobalInvocationID.x) * 14;
-    vec4 position = vec4(srcVector.data[baseIdxSrcBuf], srcVector.data[baseIdxSrcBuf + 1], srcVector.data[baseIdxSrcBuf + 2], 1);
-    position =
-    weights.x * jointMatrices.data[joints.x] * position +
-    weights.y * jointMatrices.data[joints.y] * position +
-    weights.z * jointMatrices.data[joints.z] * position +
-    weights.w * jointMatrices.data[joints.w] * position;
-    dstVector.data[baseIdxSrcBuf] = position.x / position.w;
-    dstVector.data[baseIdxSrcBuf + 1] = position.y / position.w;
-    dstVector.data[baseIdxSrcBuf + 2] = position.z / position.w;
-    ...
+mat4 skinMatrix(uint vertex) {
+    uint base = vertex * FLOATS_PER_WEIGHT;
+    mat4 skin = mat4(0.0);
+    float total = 0.0;
+
+    for (uint i = 0; i < 4; i++) {
+        float weight = influences.data[base + i];
+        uint joint = uint(influences.data[base + 4 + i]);
+        skin += weight * joints.data[joint];
+        total += weight;
+    }
+
+    return total > 0.0 ? skin / total : mat4(1.0);
 }
 ```
 
-After that, we get the vertex positions form the storage buffer that contains the vertex data for the bind position. That buffer can be
-split into slices of 14 floats: 3 floats for vertex positions, 3 for normal coordinates, 3 for tangent coordinates, 3 for bitangent
-coordinates and 2 for texture coordinates. Once we get the vertex position, we modify those coordinates by applying a modulation factor
-which is derived from multiplying the weight factor by the joint transformation matrix of the associated matrix.
+For each vertex we read its four weights and four joint indices from the `influences` buffer. Each joint matrix is scaled by its weight and
+accumulated into a single skinning matrix. The weights are normalized by their total so the result remains stable even if the source weights
+do not sum exactly to one. If a vertex has no influences, we fall back to the identity matrix.
 
-The same process is applied to the normal, tangent and bitangent.
-
-```glsl
-void main()
-{
-    ...
-    mat3 matJoint1 = mat3(transpose(inverse(jointMatrices.data[joints.x])));
-    mat3 matJoint2 = mat3(transpose(inverse(jointMatrices.data[joints.y])));
-    mat3 matJoint3 = mat3(transpose(inverse(jointMatrices.data[joints.z])));
-    baseIdxSrcBuf += 3;
-    vec3 normal = vec3(srcVector.data[baseIdxSrcBuf], srcVector.data[baseIdxSrcBuf + 1], srcVector.data[baseIdxSrcBuf + 2]);
-    normal =
-    weights.x * matJoint1 * normal +
-    weights.y * matJoint2 * normal +
-    weights.z * matJoint3 * normal;
-    normal = normalize(normal);
-    dstVector.data[baseIdxSrcBuf] = normal.x;
-    dstVector.data[baseIdxSrcBuf + 1] = normal.y;
-    dstVector.data[baseIdxSrcBuf + 2] = normal.z;
-
-    baseIdxSrcBuf += 3;
-    vec3 tangent = vec3(srcVector.data[baseIdxSrcBuf], srcVector.data[baseIdxSrcBuf + 1], srcVector.data[baseIdxSrcBuf + 2]);
-    tangent =
-    weights.x * matJoint1 * tangent +
-    weights.y * matJoint2 * tangent +
-    weights.z * matJoint3 * tangent;
-    tangent = normalize(tangent);
-    dstVector.data[baseIdxSrcBuf] = tangent.x;
-    dstVector.data[baseIdxSrcBuf + 1] = tangent.y;
-    dstVector.data[baseIdxSrcBuf + 2] = tangent.z;
-
-    baseIdxSrcBuf += 3;
-    vec3 bitangent = vec3(srcVector.data[baseIdxSrcBuf], srcVector.data[baseIdxSrcBuf + 1], srcVector.data[baseIdxSrcBuf + 2]);
-    bitangent =
-    weights.x * matJoint1 * bitangent +
-    weights.y * matJoint2 * bitangent +
-    weights.z * matJoint3 * bitangent;
-    bitangent = normalize(bitangent);
-    dstVector.data[baseIdxSrcBuf] = bitangent.x;
-    dstVector.data[baseIdxSrcBuf + 1] = bitangent.y;
-    dstVector.data[baseIdxSrcBuf + 2] = bitangent.z;
-    ...
-}
-```
-Finally, we just copy the texture coordinates, there is no need to transform that.
+The `main` function applies that matrix to the vertex data:
 
 ```glsl
-void main()
-{
-    ...
-    baseIdxSrcBuf += 3;
-    vec2 textCoords = vec2(srcVector.data[baseIdxSrcBuf], srcVector.data[baseIdxSrcBuf + 1]);
-    dstVector.data[baseIdxSrcBuf] = textCoords.x;
-    dstVector.data[baseIdxSrcBuf + 1] = textCoords.y;
+void main() {
+    uint vertex = gl_GlobalInvocationID.x;
+
+    if (vertex >= uint(src.data.length()) / FLOATS_PER_VERTEX) {
+        return;
+    }
+
+    uint base = vertex * FLOATS_PER_VERTEX;
+
+    mat4 skin = skinMatrix(vertex);
+    mat3 linear = mat3(skin);
+    mat3 normalMatrix = transpose(inverse(linear));
+
+    vec4 position = skin * vec4(readVec3(base + OFFSET_POSITION), 1.0);
+
+    writeVec3(base + OFFSET_POSITION,  position.xyz);
+    writeVec3(base + OFFSET_NORMAL,    safeNormalize(normalMatrix * readVec3(base + OFFSET_NORMAL)));
+    writeVec3(base + OFFSET_TANGENT,   safeNormalize(linear * readVec3(base + OFFSET_TANGENT)));
+    writeVec3(base + OFFSET_BITANGENT, safeNormalize(linear * readVec3(base + OFFSET_BITANGENT)));
+
+    dst.data[base + OFFSET_UV]     = src.data[base + OFFSET_UV];
+    dst.data[base + OFFSET_UV + 1] = src.data[base + OFFSET_UV + 1];
 }
-```
+``` 
+
+We use the built-in `gl_GlobalInvocationID` to select which vertex to process, so each invocation transforms one vertex. The guard at the
+top prevents work items beyond the end of the buffer from reading or writing out of range.
+
+The position is transformed with the full skinning matrix. For the direction vectors we derive two 3x3 matrices from it: `linear` (the
+linear part of the skin transform) for tangents and bitangents, and `normalMatrix` (the inverse-transpose of that linear part) for normals,
+so they remain correct under non-uniform scaling. The transformed direction vectors are normalized with `safeNormalize` to avoid issues with
+degenerate values. Texture coordinates are not affected by skinning, so they are copied as-is to the destination buffer.
 
 ## Updates on scene rendering
 
@@ -1539,13 +1530,13 @@ public class ScnRender {
     public void render(EngCtx engCtx, VkCtx vkCtx, CmdBuffer cmdBuffer, ModelsCache modelsCache,
                        MaterialsCache materialsCache, AnimationsCache animationsCache, int currentFrame) {
         ...
-            renderEntities(engCtx, cmdHandle, modelsCache, materialsCache, false);
-            renderEntities(engCtx, cmdHandle, modelsCache, materialsCache, true);
+            renderEntities(engCtx, cmdHandle, modelsCache, materialsCache, animationsCache, false);
+            renderEntities(engCtx, cmdHandle, modelsCache, materialsCache, animationsCache, true);
         ...
     }
 
     private void renderEntities(EngCtx engCtx, VkCommandBuffer cmdHandle, ModelsCache modelsCache,
-                                MaterialsCache materialsCache, boolean transparent) {
+                                MaterialsCache materialsCache, AnimationsCache animationsCache, boolean transparent) {
         ...
                     if (vulkanMaterial.isTransparent() == transparent) {
                         setPushConstants(cmdHandle, entity.getModelMatrix(), materialIdx);
@@ -1578,7 +1569,7 @@ select the buffer that holds the vertices transformed according to the data of a
 public class ShadowRender {
     ...
     public void render(EngCtx engCtx, VkCtx vkCtx, CmdBuffer cmdBuffer, ModelsCache modelsCache,
-                       MaterialsCache materialsCache, int currentFrame) {
+                       MaterialsCache materialsCache, AnimationsCache animationsCache, int currentFrame) {
         ...
                     setPushConstants(cmdHandle, entity.getModelMatrix(), materialIdx);
 
@@ -1610,7 +1601,7 @@ public class Render {
         ...
         animRender = new AnimRender(vkCtx);
         ...
-        animationComputeActivity = new AnimationComputeActivity(commandPool, pipelineCache, scene);
+        animationsCache = new AnimationsCache();
     }
 
     public void cleanup() {
@@ -1698,8 +1689,7 @@ public class Main implements IGameLogic {
         maxFrames = bobModelData.animations().get(0).frames().size();
         bobEntity = new Entity("BobEntity", bobModelData.id(), new Float3(0.0f, 0.0f, 0.0f));
         bobEntity.setScale(0.04f);
-        var rotation = bobEntity.getRotation().rotateY((float) Math.toRadians(-90.0f));
-        bobEntity.setRotation(rotation);
+        bobEntity.getRotation().rotateY((float) Math.toRadians(-90.0f));
         bobEntity.updateModelMatrix();
         bobEntity.setEntityAnimation(new EntityAnimation(true, 0, 0));
         scene.addEntity(bobEntity);
@@ -1712,11 +1702,6 @@ public class Main implements IGameLogic {
         ...
     }
     ...
-    @Override
-    private void movePointLight(float x, float y, float z) {
-        pointLight.setPosition(pointLight.getPosition().add(x, y, z));
-    }
-
     @Override
         public void input(EngCtx engCtx, long diffTimeMillis) {
         ...
