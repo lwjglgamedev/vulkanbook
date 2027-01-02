@@ -22,13 +22,6 @@ layout(std430, buffer_reference) buffer IndexBuffer {
     uint[] indices;
 };
 
-struct InstanceData {
-    uint modelMatrixIdx;
-    uint materialIdx;
-    VertexBuffer vertexBuffer;
-    IndexBuffer indexBuffer;
-};
-
 layout(std430, buffer_reference, buffer_reference_align=16) buffer InstancesDataBuffer {
     InstanceData[] instancesData;
 };

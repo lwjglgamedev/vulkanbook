@@ -1,8 +1,8 @@
 # Chapter 18 - Buffer Device Address (BDA)
 
 In this chapter we will use Buffer device address, which will allow us to refer to buffer virtual addresses in shaders instead of using
-descriptor sets. This is very convenient to use a bind-less approach where we will access data  as pointers, and will simplify the code a
-lot. The drawback is that any miss-use in setting the addresses may cause the GPU to crash.
+descriptor sets. This is very convenient to use a bind-less approach where we will access data as pointers, and will simplify the code a
+lot. The drawback is that any misuse in setting the addresses may cause the GPU to crash.
 
 You can find the complete source code for this chapter
 [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-18).
@@ -10,7 +10,7 @@ You can find the complete source code for this chapter
 ## Enable BDA
 
 First we need to enable Buffer Device Address (BDA) feature in the `Device` class. Since we will be passing pointers to the shaders, which
-are 8 bytes long, we need also to enable `int64` feature. We need also enable `multiview` (from the Vulkan 1.1 feature chain). This feature
+are 8 bytes long, we also need to enable the `int64` feature. We also need to enable `multiview` (from the Vulkan 1.1 feature chain). This feature
 was already enabled in Chapter 16:
 
 ```java
@@ -141,7 +141,8 @@ layout(set = 1, binding = 0) uniform ViewUniform {
 ```
 
 You may have noticed that we do not define the structure of vertex input attributes. We will not need that. Vertices information will be
-passed to the shader as a buffer reference (like a pointer). We can define the internal structure if that buffer as a GLS struct, like this:
+passed to the shader as a buffer reference (like a pointer). We can define the internal structure of that buffer as a GLSL struct, like
+this:
 
 ```glsl
 ...
@@ -200,7 +201,7 @@ void main()
 ```
 
 In the push constants, in addition to the model matrix, we are passing the addresses of the vertices and indices buffers. We can access
-those buffers, and access the specific index by using the `gl_VertexIndex` built-in variable. This variable will contain  the index of the
+those buffers, and access the specific index by using the `gl_VertexIndex` built-in variable. This variable will contain the index of the
 current vertex being processed by the vertex shader. With that value, we can get the specific vertex associated to that index and process
 vertices data as in previous examples.
 
@@ -210,7 +211,7 @@ Since we have modified vertex push constants, we need to update the offset assoc
 ```glsl
 ...
 layout(push_constant) uniform pc {
-    layout(offset = 64) uint materialIdx;
+    layout(offset = 80) uint materialIdx;
 } push_constants;
 ...
 ```
@@ -244,7 +245,7 @@ public class ScnRender {
 The size of the push constants has been changed, therefore we need to update the `PUSH_CONSTANTS_SIZE` constant and the size and offset
 associated to the push constants used in vertex and fragment shader. We do not need now to define the structure of the vertices information
 when creating the pipeline, this is already defined in the vertex shader (through the `Vertex` struct). Therefore, we will use the class
-`EmptyVtxBuffStruct` to model an empty place holder. Therefore, the `VtxBuffStruct` will no longer be required. The biggest change, however,
+`EmptyVtxBuffStruct` to model an empty placeholder. Therefore, the `VtxBuffStruct` will no longer be required. The biggest change, however,
 is in the `renderEntities` method, which is now defined like this:
 
 ```java
@@ -291,13 +292,17 @@ push constants, instead of relying on binding them:
 ```java
 public class ScnRender {
     ...
-    private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 modelMatrix, int materialIdx) {
+    private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 modelMatrix, long vtxAddress,
+                                  long indicesAddress, int materialIdx) {
+        int vtxPcSize = VkUtils.MAT4X4_SIZE + VkUtils.PTR_SIZE * 2;
         modelMatrix.storeCMAbsolute(0, pushConstBuff);
-        pushConstBuff.putInt(VkUtils.MAT4X4_SIZE, materialIdx);
+        pushConstBuff.putLong(VkUtils.MAT4X4_SIZE, vtxAddress);
+        pushConstBuff.putLong(VkUtils.MAT4X4_SIZE + VkUtils.PTR_SIZE, indicesAddress);
+        pushConstBuff.putInt(vtxPcSize, materialIdx);
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0,
-                pushConstBuff.slice(0, VkUtils.MAT4X4_SIZE));
-        vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_FRAGMENT_BIT, VkUtils.MAT4X4_SIZE,
-                pushConstBuff.slice(VkUtils.MAT4X4_SIZE, VkUtils.INT_SIZE));
+                pushConstBuff.slice(0, vtxPcSize));
+        vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_FRAGMENT_BIT, vtxPcSize,
+                pushConstBuff.slice(vtxPcSize, VkUtils.INT_SIZE));
     }
     ...
 }
@@ -334,12 +339,6 @@ layout(std430, buffer_reference) buffer IndexBuffer {
     uint[] indices;
 };
 
-struct InstanceData {
-    mat4 modelMatrix;
-    uint materialIdx;
-    uint padding[3];
-};
-
 layout(push_constant) uniform pc {
     mat4 modelMatrix;
     VertexBuffer vertexBuffer;
@@ -369,7 +368,9 @@ void main()
 }
 ```
 
-We need also to modify the `ShadowRender` class in the same way as the `ScnRender` one:
+We need also to modify the `ShadowRender` class in the same way as the `ScnRender` one. Unlike the scene render stage, the material index is
+read in the vertex shader, which passes it to the fragment shader as a `flat` output. Therefore, we only need a single push constant range, for
+the vertex stage, which covers the model matrix, the two buffer addresses and the material index.
 
 ```java
 public class ShadowRender {
@@ -378,6 +379,13 @@ public class ShadowRender {
     ...
     private static Pipeline createPipeline(VkCtx vkCtx, ShaderModule[] shaderModules, DescSetLayout[] descSetLayouts) {
         var vtxBuffStruct = new EmptyVtxBuffStruct();
+        var buildInfo = new PipelineBuildInfo(...)
+                ...
+                .setPushConstRanges(
+                        new PushConstRange[]{
+                                new PushConstRange(VK_SHADER_STAGE_VERTEX_BIT, 0, PUSH_CONSTANTS_SIZE)
+                        })
+                .setDescSetLayouts(descSetLayouts);
         ...
     }
     ...
@@ -472,106 +480,117 @@ public class ShadowRender {
 
 ## Animation render changes
 
-We will also buffer references in the animation compute shader (`anim_comp.glsl`):
+We will also use buffer references in the animation compute shader (`anim_comp.glsl`):
 
 ```glsl
 #version 450
-#extension GL_EXT_buffer_reference: require
-#extension GL_EXT_shader_explicit_arithmetic_types_int64 : enable
+#extension GL_EXT_buffer_reference : require
+#extension GL_EXT_shader_explicit_arithmetic_types_int64 : require
 
-layout(std430, buffer_reference) buffer FloatBuf {
+const uint FLOATS_PER_VERTEX = 14;
+const uint FLOATS_PER_WEIGHT = 8;
+
+const uint OFFSET_POSITION  = 0;
+const uint OFFSET_NORMAL    = 3;
+const uint OFFSET_TANGENT   = 6;
+const uint OFFSET_BITANGENT = 9;
+const uint OFFSET_UV        = 12;
+
+layout (local_size_x = 32, local_size_y = 1, local_size_z = 1) in;
+
+layout (std430, buffer_reference) buffer FloatBuf {
     float data[];
 };
 
-layout(std430, buffer_reference) buffer MatricesBuf {
-    mat4[] data;
+layout (std430, buffer_reference) buffer MatricesBuf {
+    mat4 data[];
 };
 
-layout (local_size_x=32, local_size_y=1, local_size_z=1) in;
-
-layout(push_constant) uniform Pc {
+layout (push_constant) uniform Pc {
     FloatBuf srcBuf;
     FloatBuf weightsBuf;
     MatricesBuf jointsBuf;
     FloatBuf dstBuf;
     uint64_t srcBuffFloatSize;
 } pc;
-
-
-void main()
-{
-    int baseIdxSrcBuf = int(gl_GlobalInvocationID.x) * 14;
-    if ( baseIdxSrcBuf >= pc.srcBuffFloatSize) {
-        return;
-    }
-    int baseIdxWeightsBuf  = int(gl_GlobalInvocationID.x) * 8;
-    vec4 weights = vec4(pc.weightsBuf.data[baseIdxWeightsBuf], pc.weightsBuf.data[baseIdxWeightsBuf + 1], pc.weightsBuf.data[baseIdxWeightsBuf + 2], pc.weightsBuf.data[baseIdxWeightsBuf + 3]);
-    ivec4 joints = ivec4(pc.weightsBuf.data[baseIdxWeightsBuf + 4], pc.weightsBuf.data[baseIdxWeightsBuf + 5], pc.weightsBuf.data[baseIdxWeightsBuf + 6], pc.weightsBuf.data[baseIdxWeightsBuf + 7]);
-
-    vec4 position = vec4(pc.srcBuf.data[baseIdxSrcBuf], pc.srcBuf.data[baseIdxSrcBuf + 1], pc.srcBuf.data[baseIdxSrcBuf + 2], 1);
-    position =
-    weights.x * pc.jointsBuf.data[joints.x] * position +
-    weights.y * pc.jointsBuf.data[joints.y] * position +
-    weights.z * pc.jointsBuf.data[joints.z] * position +
-    weights.w * pc.jointsBuf.data[joints.w] * position;
-    pc.dstBuf.data[baseIdxSrcBuf] = position.x / position.w;
-    pc.dstBuf.data[baseIdxSrcBuf + 1] = position.y / position.w;
-    pc.dstBuf.data[baseIdxSrcBuf + 2] = position.z / position.w;
-
-    mat3 matJoint1 = mat3(transpose(inverse(pc.jointsBuf.data[joints.x])));
-    mat3 matJoint2 = mat3(transpose(inverse(pc.jointsBuf.data[joints.y])));
-    mat3 matJoint3 = mat3(transpose(inverse(pc.jointsBuf.data[joints.z])));
-    baseIdxSrcBuf += 3;
-    vec3 normal = vec3(pc.srcBuf .data[baseIdxSrcBuf], pc.srcBuf .data[baseIdxSrcBuf + 1], pc.srcBuf .data[baseIdxSrcBuf + 2]);
-    normal =
-    weights.x * matJoint1 * normal +
-    weights.y * matJoint2 * normal +
-    weights.z * matJoint3 * normal;
-    normal = normalize(normal);
-    pc.dstBuf.data[baseIdxSrcBuf] = normal.x;
-    pc.dstBuf.data[baseIdxSrcBuf + 1] = normal.y;
-    pc.dstBuf.data[baseIdxSrcBuf + 2] = normal.z;
-
-    baseIdxSrcBuf += 3;
-    vec3 tangent = vec3(pc.srcBuf .data[baseIdxSrcBuf], pc.srcBuf .data[baseIdxSrcBuf + 1], pc.srcBuf .data[baseIdxSrcBuf + 2]);
-    tangent =
-    weights.x * matJoint1 * tangent +
-    weights.y * matJoint2 * tangent +
-    weights.z * matJoint3 * tangent;
-    tangent = normalize(tangent);
-    pc.dstBuf.data[baseIdxSrcBuf] = tangent.x;
-    pc.dstBuf.data[baseIdxSrcBuf + 1] = tangent.y;
-    pc.dstBuf.data[baseIdxSrcBuf + 2] = tangent.z;
-
-    baseIdxSrcBuf += 3;
-    vec3 bitangent = vec3(pc.srcBuf .data[baseIdxSrcBuf], pc.srcBuf .data[baseIdxSrcBuf + 1], pc.srcBuf .data[baseIdxSrcBuf + 2]);
-    bitangent =
-    weights.x * matJoint1 * bitangent +
-    weights.y * matJoint2 * bitangent +
-    weights.z * matJoint3 * bitangent;
-    bitangent = normalize(bitangent);
-    pc.dstBuf.data[baseIdxSrcBuf] = bitangent.x;
-    pc.dstBuf.data[baseIdxSrcBuf + 1] = bitangent.y;
-    pc.dstBuf.data[baseIdxSrcBuf + 2] = bitangent.z;
-
-    baseIdxSrcBuf += 3;
-    vec2 textCoords = vec2(pc.srcBuf .data[baseIdxSrcBuf], pc.srcBuf .data[baseIdxSrcBuf + 1]);
-    pc.dstBuf.data[baseIdxSrcBuf] = textCoords.x;
-    pc.dstBuf.data[baseIdxSrcBuf + 1] = textCoords.y;
-}
+...
 ```
 
-We will pass the addresses of the following buffers as push constants:
+As in the previous chapter, the shader defines named constants for the vertex/weight layout. The difference now is that the data is not
+bound through descriptor sets: the `FloatBuf` and `MatricesBuf` buffer references and the push-constant block give us direct access to the
+source vertices, the per-vertex weights/joint indices, the joint matrices, and the destination buffer. We pass the addresses of these
+buffers as push constants, plus the source buffer size (`srcBuffFloatSize`) so we can guard against out-of-range work items:
 - The buffer that will contain binding pose vertices (`srcBuf`).
 - The buffer that stores weights information (`weightsBuf`).
 - The buffer that stores joint transformation matrices (`jointsBuf`).
 - The buffer where we will dump the transformed vertices (`dstBuf`). This buffer is the one that will be used in the scene render stage.
 - The size of the vertex buffer (`srcBuffFloatSize`).
 
+The helper functions and the skinning logic are the same as before, except they read/write through buffer references (`pc.srcBuf` /
+`pc.dstBuf` / `pc.weightsBuf` / `pc.jointsBuf`):
 
-You may have noticed that we first check if we are accessing indices above the size of the vertices buffer (`srcBuffFloatSize`). This is
-very important when using BDA to prevent crashing the GPU by accessing illegal addresses. The rest of the code is quite similar, instead of
-relying in storage buffers, we access them through their references. 
+```glsl
+vec3 readVec3(uint index) {
+    return vec3(pc.srcBuf.data[index], pc.srcBuf.data[index + 1], pc.srcBuf.data[index + 2]);
+}
+
+void writeVec3(uint index, vec3 value) {
+    pc.dstBuf.data[index]     = value.x;
+    pc.dstBuf.data[index + 1] = value.y;
+    pc.dstBuf.data[index + 2] = value.z;
+}
+
+// normalize() is undefined for a zero vector, so leave those as zero
+vec3 safeNormalize(vec3 v) {
+    float lengthSquared = dot(v, v);
+    return lengthSquared > 0.0 ? v * inversesqrt(lengthSquared) : vec3(0.0);
+}
+
+// Weighted blend of the four joint matrices. A vertex with no weights stays in bind pose.
+mat4 skinMatrix(uint vertex) {
+    uint base = vertex * FLOATS_PER_WEIGHT;
+    mat4 skin = mat4(0.0);
+    float total = 0.0;
+
+    for (uint i = 0; i < 4; i++) {
+        float weight = pc.weightsBuf.data[base + i];
+        uint joint = uint(pc.weightsBuf.data[base + 4 + i]);
+        skin += weight * pc.jointsBuf.data[joint];
+        total += weight;
+    }
+
+    return total > 0.0 ? skin / total : mat4(1.0);
+}
+
+void main() {
+    uint vertex = gl_GlobalInvocationID.x;
+
+    // The dispatch is rounded up to a multiple of 32, so skip the extra invocations
+    if (vertex >= uint(pc.srcBuffFloatSize) / FLOATS_PER_VERTEX) {
+        return;
+    }
+
+    uint base = vertex * FLOATS_PER_VERTEX;
+
+    mat4 skin = skinMatrix(vertex);
+    mat3 linear = mat3(skin);
+    mat3 normalMatrix = transpose(inverse(linear));
+
+    vec4 position = skin * vec4(readVec3(base + OFFSET_POSITION), 1.0);
+
+    writeVec3(base + OFFSET_POSITION,  position.xyz);
+    writeVec3(base + OFFSET_NORMAL,    safeNormalize(normalMatrix * readVec3(base + OFFSET_NORMAL)));
+    writeVec3(base + OFFSET_TANGENT,   safeNormalize(linear * readVec3(base + OFFSET_TANGENT)));
+    writeVec3(base + OFFSET_BITANGENT, safeNormalize(linear * readVec3(base + OFFSET_BITANGENT)));
+
+    pc.dstBuf.data[base + OFFSET_UV]     = pc.srcBuf.data[base + OFFSET_UV];
+    pc.dstBuf.data[base + OFFSET_UV + 1] = pc.srcBuf.data[base + OFFSET_UV + 1];
+}
+```
+
+The bounds check is important when using BDA to prevent accessing memory outside the source buffer (the dispatch is rounded up to a multiple
+of the local work-group size). Apart from replacing descriptor-set bindings with buffer-reference addresses, the skinning algorithm is
+unchanged. 
 
 All these changes will simplify a lot the `AnimRender` class, since we do not need to create descriptor sets for all the potential buffer
 combinations per animated model and animated frames. We will need to create a buffer for push constants and properly set the push constants
@@ -588,8 +607,8 @@ public class AnimRender {
         ...
         pushConstBuff = MemoryUtil.memAlloc(PUSH_CONSTANTS_SIZE);
 
-        CompPipelineBuildInfo buildInfo = new CompPipelineBuildInfo(shaderModule, new DescSetLayout[]{
-                stDescSetLayout, stDescSetLayout, stDescSetLayout, stDescSetLayout}, PUSH_CONSTANTS_SIZE);
+        CompPipelineBuildInfo buildInfo = new CompPipelineBuildInfo(shaderModule, new DescSetLayout[]{},
+                PUSH_CONSTANTS_SIZE);
         ...
     }
     ...
@@ -601,8 +620,10 @@ public class AnimRender {
 }
 ```
 
-The `loadModels` method has been simplified a lot since we do not need to create descriptor sets for all the buffers, we just need to keep the code that associates group
-sizes to each mesh: 
+We do not need a descriptor set layout anymore, so remove any ocurrence of `stDescSetLayout`.
+
+The `loadModels` method has been simplified a lot since we do not need to create descriptor sets for all the buffers, we just need to keep
+the code that associates group sizes to each mesh: 
 
 ```java
 public class AnimRender {
@@ -710,8 +731,8 @@ public class AnimRender {
 
 ## Final changes
 
-We still have one important change to apply, all the buffers that are passed as references need to be created with the
-`VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT` flag. This affects the `ModelsCache` class:
+We still have one important change to apply: all the buffers that are passed as references need to be created with the
+`VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT` usage flag. This affects the `ModelsCache` class:
 
 ```java
 public class ModelsCache {
@@ -774,8 +795,8 @@ public class AnimationsCache {
             for (int j = 0; j < numMeshes; j++) {
                 var vulkanMesh = vulkanMeshList.get(j);
                 VkBuffer animationBuffer = new VkBuffer(vkCtx, vulkanMesh.verticesBuffer().getRequestedSize(),
-                        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT,
-                        VMA_MEMORY_USAGE_AUTO, VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT, 0);
+                        VK_BUFFER_USAGE_VERTEX_BUFFER_BIT | VK_BUFFER_USAGE_STORAGE_BUFFER_BIT | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT,
+                        VMA_MEMORY_USAGE_AUTO, 0, 0);
                 bufferList.put(vulkanMesh.id(), animationBuffer);
             }
         }
@@ -790,7 +811,7 @@ public class Render {
     ...
     public void init(EngCtx engCtx, InitData initData) {
         ...
-        animRender.loadModels(vkCtx, modelsCache, engCtx.scene().getEntities(), animationsCache);
+        animRender.loadModels(modelsCache);
     }
     ...
     public void render(EngCtx engCtx) {

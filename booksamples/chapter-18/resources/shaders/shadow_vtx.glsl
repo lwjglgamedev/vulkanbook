@@ -22,12 +22,6 @@ layout(std430, buffer_reference) buffer IndexBuffer {
     uint[] indices;
 };
 
-struct InstanceData {
-    mat4 modelMatrix;
-    uint materialIdx;
-    uint padding[3];
-};
-
 layout(push_constant) uniform pc {
     mat4 modelMatrix;
     VertexBuffer vertexBuffer;
