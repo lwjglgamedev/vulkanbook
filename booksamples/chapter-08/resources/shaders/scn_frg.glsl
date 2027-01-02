@@ -11,11 +11,10 @@ struct Material {
     vec4 diffuseColor;
     uint hasTexture;
     uint textureIdx;
-    uint padding1;
-    uint padding2;
+    uint padding[2];
 };
 
-layout(std430, set = 1, binding = 0) readonly buffer MaterialUniform {
+layout(set = 1, binding = 0) readonly buffer MaterialUniform {
     Material materials[];
 } matUniform;
 

@@ -1,6 +1,6 @@
 package org.vulkanb.eng.graph.vk;
 
-import org.joml2.Float4x3;
+import org.joml.Matrix4x3f;
 import org.lwjgl.system.*;
 import org.lwjgl.vulkan.*;
 import org.vulkanb.eng.scene.Entity;
@@ -18,7 +18,7 @@ public class TLAS {
     private final VkBuffer buffTlas;
     private final long deviceAddress;
     private final long handle;
-    private final Float4x3 tmpMatrix;
+    private final Matrix4x3f tmpMatrix;
     private Map<String, Integer> accelIndexMap = new HashMap<>();
     private long lastUpdateTime;
 
@@ -27,9 +27,7 @@ public class TLAS {
         lastUpdateTime = System.nanoTime();
         try (var stack = MemoryStack.stackPush()) {
             var vkDevice = vkCtx.getDevice().getVkDevice();
-            var rows = stack.callocFloat(16);
-            var transformMatrix = VkTransformMatrixKHR.calloc(stack);
-            tmpMatrix = new Float4x3();
+            tmpMatrix = new Matrix4x3f();
 
             int numEntities = entities.size();
             accelStInstances = VkAccelerationStructureInstanceKHR.calloc(numEntities);
@@ -38,9 +36,10 @@ public class TLAS {
                 accelIndexMap.put(entity.getModelId(), i);
                 BLAS blas = blasMap.get(entity.getModelId());
 
-                entity.getModelMatrix().storeRM(rows);
-                transformMatrix.matrix(rows.limit(12));
-                rows.limit(16);
+                tmpMatrix.set(entity.getModelMatrix());
+                var transformMatrix = VkTransformMatrixKHR
+                        .calloc(stack)
+                        .matrix(tmpMatrix.getTransposed(stack.callocFloat(4 * 3)));
                 accelStInstances.get(i)
                         .instanceCustomIndex(modelsOffsets.get(i))
                         .mask(0xFF)
@@ -182,13 +181,12 @@ public class TLAS {
 
         try (var stack = MemoryStack.stackPush()) {
             var vkDevice = vkCtx.getDevice().getVkDevice();
-            var rows = stack.callocFloat(16);
-            var transformMatrix = VkTransformMatrixKHR.calloc(stack);
             for (int i = 0; i < numEntities; i++) {
                 Entity entity = entities.get(i);
-                entity.getModelMatrix().storeRM(rows);
-                transformMatrix.matrix(rows.limit(12));
-                rows.limit(16);
+                tmpMatrix.set(entity.getModelMatrix());
+                var transformMatrix = VkTransformMatrixKHR
+                        .calloc(stack)
+                        .matrix(tmpMatrix.getTransposed(stack.callocFloat(4 * 3)));
                 accelStInstances.get(i)
                         .transform(transformMatrix);
             }

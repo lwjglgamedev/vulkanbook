@@ -1,6 +1,6 @@
 package org.vulkanb.eng.scene;
 
-import org.joml2.Float3;
+import org.joml.Vector3f;
 import org.vulkanb.eng.EngCfg;
 import org.vulkanb.eng.wnd.Window;
 
@@ -11,7 +11,7 @@ public class Scene {
     public static final int MAX_LIGHTS = 10;
     public static final int SHADOW_MAP_CASCADE_COUNT = 3;
 
-    private Float3 ambientLightColor;
+    private final Vector3f ambientLightColor;
     private final Camera camera;
     private final List<Entity> entities;
     private final Projection projection;
@@ -24,7 +24,7 @@ public class Scene {
         projection = new Projection(engCfg.getFov(), engCfg.getZNear(), engCfg.getZFar(), window.getWidth(),
                 window.getHeight());
         camera = new Camera();
-        ambientLightColor = new Float3();
+        ambientLightColor = new Vector3f();
         ambientLightIntensity = 0.0f;
     }
 
@@ -32,7 +32,7 @@ public class Scene {
         entities.add(entity);
     }
 
-    public Float3 getAmbientLightColor() {
+    public Vector3f getAmbientLightColor() {
         return ambientLightColor;
     }
 
@@ -62,10 +62,6 @@ public class Scene {
 
     public void removeEntity(Entity entity) {
         entities.removeIf(entity1 -> entity1.getId().equals(entity.getId()));
-    }
-
-    public void setAmbientLightColor(Float3 ambientLightColor) {
-        this.ambientLightColor = ambientLightColor;
     }
 
     public void setAmbientLightIntensity(float ambientLightIntensity) {

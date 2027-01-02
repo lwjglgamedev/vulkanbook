@@ -1,27 +1,21 @@
 # Appendix 02 - A sample 3D game
 
-In this appendix we will provide a sample 3D game to show how everything fits together. I will not explain the whole set of source code,
-instead, I will just highlight some changes made to the core source code base and some remarks.
+In this appendix we will provide a sample 3D game to show how everything fits together. I will not explain the whole set of source code, instead, I will just highlight some changes made to the core source code base and some remarks.
 
-You can find the complete source code for this chapter
-[here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/appendix-02).
+You can find the complete source code for this chapter [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/appendix-02).
 
 ## Overview of the game
 
-The game is inspired by a classic [Sokoban](https://es.wikipedia.org/wiki/Sokoban). In that game you were to push the boxes to their final
-place in several scenarios acting as puzzles. In this case you will play the role of a knight which needs to push several boxes to the
-finish place. You can only push them, pulling is not allowed, therefore making a wrong move can block a maze.
+The game is inspired by a classic [Sokoban](https://es.wikipedia.org/wiki/Sokoban). In that game you were to push the boxes to its final place in several scenarios acting as puzzles. In this case you will play the rol of a knight which needs to push several boxes to the finish place. You can only push them, pulling is not allowed, therefore making a wrong move can block a maze.
 
 Some remarks:
-- The game allows to define multiple levels (using ASCII characters to define the contents of each cell) and uses a JSON file to list them
-(you can make your own puzzles and contribute to the book through a pull request if you want).
-- We will need to tweak a little bit the GUI code to use custom fonts. Available fonts will be defined through a JSON file.
-- I think I've given proper credit for the different models, sounds and fonts used. If there is something missing, please let me know.
+- The game allows to define multiple levels (using ASCII code to define the contents of each cell) and uses a JSON file to list them (you can make your own puzzles and contribute to the book through a pull request if you want).
+- We will need to tweak a little bit the GUI code to use custom fonts. Available fonts will be used defined through a JSON file.
+- I think I've gave proper credit for the different models, sounds and fonts used. if there something missing please let me know.
 
 ## GUI Modification
 
-In order to use custom fonts we will need to create specific textures for each font family. In order to control that process we will create
-a new class named `FontsManager` which is defined like this:
+In order to use custom fonts we will need to create specific textures for each font family. In order to control that process we will create a new class named `FontsManager` which is defined like this:
 
 ```java
 package org.vulkanb.boxes;
@@ -100,10 +94,8 @@ As you can see, in the constructor we load the JSON file which defines the fonts
 ]
 ```
 
-A font entry is defined by an identifier, which will be used later to use it, a path to a True Type Font (TTF) file and a size. Once
-loaded, we use the ImGui `addFontFromFileTTF` function to create an `ImFont` instance. We will store those instances in a map to later use
-it. We need to change the code of the `GuiRender` class to be able to generate a font atlas not coming from the default font. We will remove
-font setup from the `initUI` method and move it to a new one named `loadFontsTexture`:
+A font entry is defined by an identifier, which will be used later to use it, a path to a True Type Font (TTF) file and a size. Once loaded, we use the Imgui `addFontFromFileTTF` function to create an `ImFont` instance. We will store those instances in a map to later use it. We need to change the code of the `GuiRender` class
+to be able to generate a font atlas not coming from the default font. We will remove font set up from the `initUI` method and move it to an new one named `loadFontsTexture`:
 
 ```java
 public class GuiRender {
@@ -124,7 +116,7 @@ public class GuiRender {
 
         initUI(vkCtx);
         var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
-                VK_BORDER_COLOR_INT_OPAQUE_BLACK, TextureCache.MAX_MIP_LEVELS, true);
+                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, true);
         fontsTextureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
 
         KeyboardInput ki = engCtx.window().getKeyboardInput();
@@ -172,8 +164,8 @@ public class GuiRender {
 }
 ```
 
-Some things to notice, we will not need to store the fonts texture in the `GuiRender` class, this is managed now in the `TextureCache`
-class. We will need a new method in the `TextureCache` class to add textures:
+Some things to notice, we will not need to store the fonts texture in the `GuiRender` class, this is managed now in the `TextureCacher` class. We will need
+a new method in the `TextureCache` class to add textures:
 
 ```java
 public class TextureCache {
@@ -208,7 +200,7 @@ public class Render {
 }
 ```
 
-Now, how do we use the fonts in the code? Prior to using a font we just need to call the `pushFont` function in ImGui, like this:
+Now, how do we use the fonts in the code? Prior to using a font we just need to call the `pushFont` function in Imgui, like this:
 ```java
 var font = fontsManager.getFont(DEFAULT_FONT);
 ImGui.pushFont(font.imFont(), font.size());
@@ -222,11 +214,3 @@ ImGui.popFont();
 A sample screenshot of the main screen is shown below.
 
 <img src="../appendix-02/rap02-screen-shot.png" title="" alt="Screen Shot" data-align="center">
-
-## Controls
-
-- **Arrow keys**: move and turn the player, pushing boxes when needed.
-- **W / A / S / D**: move the camera forward, left, backwards and right.
-- **Right mouse button (drag)**: rotate the camera.
-- **J / K**: decrease / increase the directional light angle while playing a level (`LightsController.input`, called from
-`RunLevelGameState.processInput`), updating both the lighting and the shadow cascades.

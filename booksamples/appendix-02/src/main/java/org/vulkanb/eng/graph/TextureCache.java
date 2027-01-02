@@ -8,12 +8,10 @@ import org.vulkanb.eng.graph.vk.Queue;
 import java.io.IOException;
 import java.util.*;
 
-import static org.lwjgl.vulkan.VK13.VK_FORMAT_R8G8B8A8_SRGB;
+import static org.lwjgl.vulkan.VK10.VK_FORMAT_R8G8B8A8_SRGB;
 
 public class TextureCache {
 
-    public static final String DEFAULT_TEXTURE_ID = "DEFAULT_TEXTURE_ID";
-    public static final int MAX_MIP_LEVELS = 16;
     public static final int MAX_TEXTURES = 100;
     private final IndexedLinkedHashMap<String, Texture> textureMap;
 
@@ -30,11 +28,11 @@ public class TextureCache {
     }
     
     public Texture addTexture(VkCtx vkCtx, String id, ImageSrc srcImage, int format) {
+        if (textureMap.size() > MAX_TEXTURES) {
+            throw new IllegalArgumentException("Texture cache is full");
+        }
         Texture texture = textureMap.get(id);
         if (texture == null) {
-            if (textureMap.size() >= MAX_TEXTURES) {
-                throw new IllegalStateException("Texture cache is full");
-            }
             texture = new Texture(vkCtx, id, srcImage, format);
             textureMap.put(id, texture);
         }
@@ -66,19 +64,6 @@ public class TextureCache {
         return new ArrayList<>(textureMap.values());
     }
 
-    public List<ImageView> getImageViews() {
-        List<ImageView> result = new ArrayList<>();
-        textureMap.values().forEach(t -> result.add(t.getImageView()));
-        Texture defaultTexture = textureMap.get(DEFAULT_TEXTURE_ID);
-        if (defaultTexture != null) {
-            ImageView defaultImageView = defaultTexture.getImageView();
-            while (result.size() < MAX_TEXTURES) {
-                result.add(defaultImageView);
-            }
-        }
-        return result;
-    }
-
     public int getPosition(String id) {
         int result = -1;
         if (id != null) {
@@ -93,13 +78,12 @@ public class TextureCache {
 
     public void transitionTexts(VkCtx vkCtx, CmdPool cmdPool, Queue queue) {
         Logger.debug("Recording texture transitions");
-        if (textureMap.size() < MAX_TEXTURES) {
+        int numTextures = textureMap.size();
+        if (numTextures < MAX_TEXTURES) {
+            int numPaddingTexts = MAX_TEXTURES - numTextures;
             String defaultTexturePath = EngCfg.getInstance().getDefaultTexturePath();
-            if (defaultTexturePath == null || defaultTexturePath.isBlank()) {
-                throw new IllegalStateException("Property [defaultTexturePath] is not set");
-            }
-            if (addTexture(vkCtx, DEFAULT_TEXTURE_ID, defaultTexturePath, VK_FORMAT_R8G8B8A8_SRGB) == null) {
-                throw new IllegalStateException("Could not load default texture [" + defaultTexturePath + "]");
+            for (int i = 0; i < numPaddingTexts; i++) {
+                addTexture(vkCtx, UUID.randomUUID().toString(), defaultTexturePath, VK_FORMAT_R8G8B8A8_SRGB);
             }
         }
         var cmdBuf = new CmdBuffer(vkCtx, cmdPool, true, true);
@@ -111,5 +95,4 @@ public class TextureCache {
         textureMap.forEach((k, v) -> v.cleanupStgBuffer(vkCtx));
         Logger.debug("Recorded texture transitions");
     }
-
 }

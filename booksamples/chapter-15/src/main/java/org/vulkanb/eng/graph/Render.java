@@ -146,12 +146,11 @@ public class Render {
         guiRender.render(vkCtx, cmdBuffer, currentFrame, postRender.getAttachment());
 
         int imageIndex;
-        boolean needsResize = resize || engCtx.window().isResized();
-        if (needsResize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame])) < 0) {
-            recordingStop(cmdBuffer);
+        if (resize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame])) < 0) {
             resize(engCtx);
             return;
         }
+
         swapChainRender.render(vkCtx, cmdBuffer, postRender.getAttachment(), imageIndex);
 
         recordingStop(cmdBuffer);
@@ -165,11 +164,10 @@ public class Render {
 
     private void resize(EngCtx engCtx) {
         Window window = engCtx.window();
-        if (window.getWidth() == 0 || window.getHeight() == 0) {
+        if (window.getWidth() == 0 && window.getHeight() == 0) {
             return;
         }
         resize = false;
-        window.resetResized();
         vkCtx.getDevice().waitIdle();
 
         vkCtx.resize(window);

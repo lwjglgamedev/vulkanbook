@@ -19,7 +19,6 @@ public class ShaderCompiler {
         long options = 0;
         byte[] compiledShader;
 
-        long result = 0;
         try {
             compiler = Shaderc.shaderc_compiler_initialize();
             options = Shaderc.shaderc_compile_options_initialize();
@@ -30,7 +29,7 @@ public class ShaderCompiler {
                 Shaderc.shaderc_compile_options_set_source_language(options, Shaderc.shaderc_source_language_glsl);
             }
             
-            result = Shaderc.shaderc_compile_into_spv(
+            long result = Shaderc.shaderc_compile_into_spv(
                     compiler,
                     shaderCode,
                     shaderType,
@@ -47,7 +46,6 @@ public class ShaderCompiler {
             compiledShader = new byte[buffer.remaining()];
             buffer.get(compiledShader);
         } finally {
-            if (result != 0) Shaderc.shaderc_result_release(result);
             Shaderc.shaderc_compile_options_release(options);
             Shaderc.shaderc_compiler_release(compiler);
         }

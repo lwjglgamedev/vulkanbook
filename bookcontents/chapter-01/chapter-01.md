@@ -10,7 +10,7 @@ You will see something similar in any other application regardless of the specif
 
 The base requirements to run the samples of this book are:
 
-- [Java version 25](https://jdk.java.net/25/) or higher.
+- [Java version 24](https://jdk.java.net/24/) or higher.
 - Maven 3.9 or higher to build the samples.
   To build the samples with Maven, just execute `mvn clean package`, will create a jar file, under the target folder, and will also copy the
   required folders with the dependencies and the resources. You can execute them from the command line just by using
@@ -19,8 +19,7 @@ The base requirements to run the samples of this book are:
   Personally, I'm using [IntelliJ IDEA](https://www.jetbrains.com/idea/).
   If you're using an IDE, you may let it compile and run it for you.
 
-You can find the complete source code for this chapter
-[here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-01).
+You can find the complete source code for this chapter [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-01).
 
 When posting source code, we will use `...` to state that there is code above or below the fragment code in a class or in a method.
 
@@ -33,6 +32,9 @@ package org.vulkanb;
 
 import org.tinylog.Logger;
 import org.vulkanb.eng.*;
+import org.vulkanb.eng.graph.Render;
+import org.vulkanb.eng.scene.Scene;
+import org.vulkanb.eng.wnd.Window;
 
 public class Main implements IGameLogic {
 
@@ -69,7 +71,7 @@ As you can see, in the `main` method, we just start our render/game engine, mode
 This class requires, in its constructor, the name of the application and a reference to the class which will implement the application
 logic. This is controlled by an interface `IGameLogic` which defines four methods:
 
-- `cleanup`: Which is invoked when the application finishes to properly release the acquired resources.
+- `cleanup`: Which is invoked when the application finished to properly release the acquired resources.
 - `init`: Invoked upon application startup to create the required resources (meshes, textures, etc.).
 - `input`: Which is invoked periodically so that the application can process user input.
 - `update`: Which is invoked periodically so that the application can update its state.
@@ -156,9 +158,9 @@ public class Engine {
 Let's dissect what we are doing in the constructor.
 We first create a `Window` class instance.
 The `Window` class is responsible for setting up a window using the [GLFW](https://www.glfw.org/) library and allows us to retrieve user
-input. Then, we create a `Scene` instance (which will hold all the scene items, camera settings and lights) and wrap both into an `EngCtx`
-record. After that, we create an instance of the `Render` class, which is responsible for performing the graphics rendering tasks,
-and finally invoke the `init` method of the application logic.
+input. Then, we create an instance of the `Render` class which is responsible for performing the graphics rendering tasks.
+The `Scene` class instance will hold all the scene items, camera settings and lights.
+After that, we create the `Render` instance ad invoke the `init` methods of the application logic.
 We use the `EngCtx` record as an encapsulation of `Window` and `Scene` classes:
 
 ```java
@@ -179,20 +181,13 @@ Basically the `Engine` class is an infinite loop, modeled in the `run` method. T
 when the loop exits.
 
 Let's go back to the core method of the `Engine` class, the `run` method.
-We basically control the elapsed time since the last loop block to check if enough time has passed to perform an update (at 30 updates
-per second, that is roughly every 33 milliseconds). If so, we calculate the elapsed time since the last update and invoke the `update`
-method from the `IGameLogic` instance.
+We basically control the elapsed time since the last loop block to check if enough seconds have passed to update the state. If so,
+we've calculated the elapsed time since the last update and invoke the `update` method from the `IGameLogic` instance.
 We invoke the `input` from the `IGameLogic` instance and the `render` method in each turn of the loop.
 Later on, we will be able to limit the frame rate using vsync, or leave it uncapped.
 
 You may have noticed that we use a class named `EngCfg`, which in this case establishes the updates per second.
-This is a singleton class which reads the `eng.properties` file from the class path once at startup, allowing us to configure
-several parameters of the engine (currently, just `ups`, which defaults to 30):
-
-```properties
-ups=30
-```
-
+This is a class which reads a property file that will allow us to configure several parameters of the engine at runtime.
 The code is pretty straightforward:
 
 ```java
@@ -292,7 +287,6 @@ public class Window {
     private final KeyboardInput keyboardInput;
     private final MouseInput mouseInput;
     private int height;
-    private boolean resized;
     private int width;
 
     public Window(String title) {
@@ -323,7 +317,6 @@ public class Window {
         keyboardInput = new KeyboardInput(handle);
 
         glfwSetFramebufferSizeCallback(handle, (window, w, h) -> {
-            resized = true;
             width = w;
             height = h;
         });
@@ -334,10 +327,9 @@ public class Window {
 }
 ```
 
-The code is self-explanatory: we basically initialize GLFW, set up the window size to the primary monitor dimensions, create the window,
-register a framebuffer size callback and create the keyboard and mouse input handlers (which register their own GLFW callbacks).
-The framebuffer size callback also sets a `resized` flag, which will be used later on to recreate Vulkan resources when the window size
-changes. At the very beginning, there's a little fragment which checks if Vulkan is supported:
+The code it's self-explanatory, we basically initialize GLFW, set up the window size to the primary monitor dimensions, create the window,
+set up key callbacks and create a handler for keyboard and mouse inputs. But at the very beginning, there's a little fragment which checks
+if Vulkan is supported: 
 
 ```java
         if (!glfwVulkanSupported()) {
@@ -348,7 +340,7 @@ changes. At the very beginning, there's a little fragment which checks if Vulkan
 The code above will test if the minimal requirements to use Vulkan are available (the Vulkan loader and a minimal functional ICD).
 This does not imply that Vulkan will work properly, but it is a minimum.
 Without this, there is no sense in going on.
-The rest of the methods are basic ones to free resources, get input handlers, and to query/reset the `resized` flag.
+The rest of the methods are basic ones to free resources, get input handlers, etc.
 
 ```java
 public class Window {
@@ -379,10 +371,6 @@ public class Window {
         return width;
     }
 
-    public boolean isResized() {
-        return resized;
-    }
-
     public void pollEvents() {
         keyboardInput.input();
         mouseInput.input();
@@ -390,10 +378,6 @@ public class Window {
 
     public void resetInput() {
         keyboardInput.resetInput();
-    }
-
-    public void resetResized() {
-        resized = false;
     }
 
     public void setShouldClose() {
@@ -406,10 +390,9 @@ public class Window {
 }
 ```
 `KeyboardInput` is the class responsible for handling key input. We provide several methods to check if a key is currently being pressed and
-to handle single key press. The `glfwGetKey` function returns `GLFW_PRESS` if a specific key is currently being pressed, so `keyPressed`
-queries GLFW directly. To detect single key presses between input checking calls, the key callback stores in `singlePressKeyMap` whether
-the latest action for a key was `GLFW_PRESS` (which `keySinglePress` checks). That single-press map is cleared in each loop by calling
-`resetInput`.
+to handle single key press. The `glfwGetKey`function returns `GLFW_PRESS` if a specific key is currently being pressed, so if we do not
+want to lose events we store that event in a map to detect if a key has been pressed between input checking calls. Pressed state is reset
+in each loop by calling `resetInput`.
 
 ```java
 package org.vulkanb.eng.wnd;
@@ -420,11 +403,11 @@ import java.util.*;
 
 import static org.lwjgl.glfw.GLFW.*;
 
-public class KeyboardInput implements GLFWKeyCallback {
+public class KeyboardInput implements GLFWKeyCallbackI {
 
     private final Map<Integer, Boolean> singlePressKeyMap;
     private final long windowHandle;
-    private final List<GLFWKeyCallback> callbacks;
+    private final List<GLFWKeyCallbackI> callbacks;
 
     public KeyboardInput(long windowHandle) {
         this.windowHandle = windowHandle;
@@ -433,7 +416,7 @@ public class KeyboardInput implements GLFWKeyCallback {
         callbacks = new ArrayList<>();
     }
 
-    public void addKeyCallBack(GLFWKeyCallback callback) {
+    public void addKeyCallBack(GLFWKeyCallbackI callback) {
         callbacks.add(callback);
     }
 
@@ -463,40 +446,41 @@ public class KeyboardInput implements GLFWKeyCallback {
         singlePressKeyMap.clear();
     }
 
-    public void setCharCallBack(GLFWCharCallback charCallback) {
+    public void setCharCallBack(GLFWCharCallbackI charCallback) {
         glfwSetCharCallback(windowHandle, charCallback);
     }
 }
 ```
 
-`MouseInput` is the class responsible for handling mouse input and clicks. Its code is also pretty straightforward.
+`MouseInput` is the class responsible for handling mouse input and clicks. Its code is also pretty straight forward.
 
 ```java
 package org.vulkanb.eng.wnd;
 
-import org.joml2.Float2;
+import org.joml.Vector2f;
 
 import static org.lwjgl.glfw.GLFW.*;
 
 public class MouseInput {
 
-    private Float2 currentPos;
-    private Float2 deltaPos;
-    private Float2 previousPos;
+    private final Vector2f currentPos;
+    private final Vector2f deltaPos;
+    private final Vector2f previousPos;
     private boolean inWindow;
     private boolean leftButtonPressed;
     private boolean rightButtonPressed;
 
     public MouseInput(long windowHandle) {
-        previousPos = new Float2(-1, -1);
-        currentPos = new Float2();
-        deltaPos = new Float2();
+        previousPos = new Vector2f(-1, -1);
+        currentPos = new Vector2f();
+        deltaPos = new Vector2f();
         leftButtonPressed = false;
         rightButtonPressed = false;
         inWindow = false;
 
         glfwSetCursorPosCallback(windowHandle, (handle, xpos, ypos) -> {
-            currentPos = new Float2((float) xpos, (float) ypos);
+            currentPos.x = (float) xpos;
+            currentPos.y = (float) ypos;
         });
         glfwSetCursorEnterCallback(windowHandle, (handle, entered) -> inWindow = entered);
         glfwSetMouseButtonCallback(windowHandle, (handle, button, action, mode) -> {
@@ -505,20 +489,23 @@ public class MouseInput {
         });
     }
 
-    public Float2 getCurrentPos() {
+    public Vector2f getCurrentPos() {
         return currentPos;
     }
 
-    public Float2 getDeltaPos() {
+    public Vector2f getDeltaPos() {
         return deltaPos;
     }
 
     public void input() {
-        deltaPos = new Float2();
-        if (previousPos.x() >= 0 && previousPos.y() >= 0 && inWindow) {
-            deltaPos = currentPos.sub(previousPos);
+        deltaPos.x = 0;
+        deltaPos.y = 0;
+        if (previousPos.x >= 0 && previousPos.y >= 0 && inWindow) {
+            deltaPos.x = currentPos.x - previousPos.x;
+            deltaPos.y = currentPos.y - previousPos.y;
         }
-        previousPos = currentPos;
+        previousPos.x = currentPos.x;
+        previousPos.y = currentPos.y;
     }
 
     public boolean isLeftButtonPressed() {
@@ -531,9 +518,9 @@ public class MouseInput {
 }
 ```
 
-The `input` method calculates the displacement of the mouse since the previous call and stores it in the `deltaPos` attribute.
-Negative previous positions are just the initial sentinel value (no previous position yet), while the `inWindow` attribute tracks
-whether the cursor is inside the window. In either of those situations we are not interested in calculating any displacement.
+The `input` method, just tries to calculate the displacement made by mouse from previous call and stores that in `deltaPos` attribute.
+If previous positions are negative, this means that mouse cursor is out of the window, which is also controlled by the `inWindow` attribute,
+in this situation we are not interested in calculating any displacement.
 
 If you run the sample, you will get an empty window that you can resize, move and close. Its contents are not defined, since we are not
 drawing anything yet, so depending on your system it may look black, white or show leftover contents.

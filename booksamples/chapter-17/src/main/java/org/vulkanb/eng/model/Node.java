@@ -1,6 +1,6 @@
 package org.vulkanb.eng.model;
 
-import org.joml2.Float4x4;
+import org.joml.Matrix4f;
 
 import java.util.*;
 
@@ -8,10 +8,10 @@ public class Node {
 
     private final List<Node> children;
     private final String name;
-    private final Float4x4 nodeTransformation;
+    private final Matrix4f nodeTransformation;
     private final Node parent;
 
-    public Node(String name, Node parent, Float4x4 nodeTransformation) {
+    public Node(String name, Node parent, Matrix4f nodeTransformation) {
         this.name = name;
         this.parent = parent;
         this.nodeTransformation = nodeTransformation;
@@ -30,7 +30,7 @@ public class Node {
         return name;
     }
 
-    public Float4x4 getNodeTransformation() {
+    public Matrix4f getNodeTransformation() {
         return nodeTransformation;
     }
 

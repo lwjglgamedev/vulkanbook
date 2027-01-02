@@ -1,6 +1,6 @@
 package org.vulkanb.eng.graph;
 
-import org.joml2.Float4x4;
+import org.joml.Matrix4f;
 import org.lwjgl.system.MemoryUtil;
 import org.vulkanb.eng.graph.vk.*;
 import org.vulkanb.eng.graph.vk.Queue;
@@ -32,7 +32,7 @@ public class ModelsCache {
                 VMA_MEMORY_USAGE_AUTO, VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT, 0);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        IntBuffer data = MemoryUtil.memIntBuffer(mappedMemory, meshData.idxSize() / VkUtils.INT_SIZE);
+        IntBuffer data = MemoryUtil.memIntBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
 
         int valuesToRead = meshData.idxSize() / VkUtils.INT_SIZE;
         while (valuesToRead > 0) {
@@ -46,7 +46,7 @@ public class ModelsCache {
     }
 
     private static TransferBuffer createJointMatricesBuffers(VkCtx vkCtx, AnimatedFrame frame) {
-        Float4x4[] matrices = frame.jointMatrices();
+        Matrix4f[] matrices = frame.jointMatrices();
         int numMatrices = matrices.length;
         int bufferSize = numMatrices * VkUtils.MAT4X4_SIZE;
 
@@ -60,7 +60,7 @@ public class ModelsCache {
         long mappedMemory = srcBuffer.map(vkCtx);
         ByteBuffer matrixBuffer = MemoryUtil.memByteBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
         for (int i = 0; i < numMatrices; i++) {
-            matrices[i].store(i * VkUtils.MAT4X4_SIZE, matrixBuffer);
+            matrices[i].get(i * VkUtils.MAT4X4_SIZE, matrixBuffer);
         }
         srcBuffer.unMap(vkCtx);
 
@@ -78,7 +78,7 @@ public class ModelsCache {
                         | VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT, VMA_MEMORY_USAGE_AUTO, 0, 0);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, bufferSize / VkUtils.FLOAT_SIZE);
+        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
 
         int valuesToRead = meshData.vtxSize() / VkUtils.FLOAT_SIZE;
         while (valuesToRead > 0) {

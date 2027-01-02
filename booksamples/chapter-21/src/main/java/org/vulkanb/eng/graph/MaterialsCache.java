@@ -1,6 +1,5 @@
 package org.vulkanb.eng.graph;
 
-import org.joml2.Float4;
 import org.lwjgl.system.MemoryUtil;
 import org.tinylog.Logger;
 import org.vulkanb.eng.graph.vk.*;
@@ -26,7 +25,6 @@ public class MaterialsCache {
         if (materialsBuffer != null) {
             materialsBuffer.cleanup(vkCtx);
         }
-        materialsMap.clear();
     }
 
     public VulkanMaterial getMaterial(String id) {
@@ -38,8 +36,10 @@ public class MaterialsCache {
     }
 
     public int getPosition(String id) {
-        int result = id != null ? materialsMap.getIndexOf(id) : -1;
-        if (result < 0) {
+        int result = -1;
+        if (id != null) {
+            result = materialsMap.getIndexOf(id);
+        } else {
             Logger.warn("Could not find material with id [{}]", id);
         }
         return result;
@@ -74,16 +74,12 @@ public class MaterialsCache {
                 Texture texture = textureCache.addTexture(vkCtx, texturePath, texturePath, VK_FORMAT_R8G8B8A8_SRGB);
                 isTransparent = texture.isTransparent();
             } else {
-                isTransparent = material.diffuseColor().w() < 1.0f;
+                isTransparent = material.diffuseColor().w < 1.0f;
             }
             VulkanMaterial vulkanMaterial = new VulkanMaterial(material.id(), isTransparent);
             materialsMap.put(vulkanMaterial.id(), vulkanMaterial);
 
-            Float4 diffuse = material.diffuseColor();
-            data.putFloat(offset, diffuse.x());
-            data.putFloat(offset + Float.BYTES, diffuse.y());
-            data.putFloat(offset + Float.BYTES * 2, diffuse.z());
-            data.putFloat(offset + Float.BYTES * 3, diffuse.w());
+            material.diffuseColor().get(offset, data);
             data.putInt(offset + VkUtils.VEC4_SIZE, hasTexture ? 1 : 0);
             data.putInt(offset + VkUtils.VEC4_SIZE + VkUtils.INT_SIZE, textureCache.getPosition(texturePath));
 

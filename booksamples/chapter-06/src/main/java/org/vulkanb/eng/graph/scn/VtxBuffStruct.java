@@ -41,7 +41,6 @@ public class VtxBuffStruct {
     public void cleanup() {
         viBindings.free();
         viAttrs.free();
-        vi.free();
     }
 
     public VkPipelineVertexInputStateCreateInfo getVi() {

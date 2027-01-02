@@ -37,10 +37,6 @@ public class Device {
             }
 
             // Set up required features
-            var features11 = VkPhysicalDeviceVulkan11Features.calloc(stack)
-                    .sType$Default()
-                    .multiview(true);
-
             var features12 = VkPhysicalDeviceVulkan12Features.calloc(stack)
                     .sType$Default()
                     .scalarBlockLayout(true);
@@ -58,11 +54,10 @@ public class Device {
             if (samplerAnisotropy) {
                 features.samplerAnisotropy(true);
             }
+            features.geometryShader(true);
             depthClamp = supportedFeatures.depthClamp();
-
             features.depthClamp(depthClamp);
-            features2.pNext(features11.address());
-            features11.pNext(features12.address());
+            features2.pNext(features12.address());
             features12.pNext(features13.address());
 
             var deviceCreateInfo = VkDeviceCreateInfo.calloc(stack)

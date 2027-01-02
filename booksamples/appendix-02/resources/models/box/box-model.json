@@ -3,13 +3,13 @@
   "meshes": [
     {
       "id": "BoxMesh_0",
-      "material_id": "box-model-mat-0",
+      "material_id": "box-mat-0",
       "offset_vtx": 0,
       "vtx_size": 47488,
       "offset_idx": 0,
       "idx_size": 5472
     }
   ],
-  "vtx_path": "resources/models/box/box-model.vtx",
-  "idx_path": "resources/models/box/box-model.idx"
+  "vtx_path": "resources/models/box/box.vtx",
+  "idx_path": "resources/models/box/box.idx"
 }

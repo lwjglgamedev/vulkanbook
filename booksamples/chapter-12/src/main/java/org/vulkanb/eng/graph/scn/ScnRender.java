@@ -1,6 +1,6 @@
 package org.vulkanb.eng.graph.scn;
 
-import org.joml2.Float4x4;
+import org.joml.Matrix4f;
 import org.lwjgl.system.*;
 import org.lwjgl.util.shaderc.Shaderc;
 import org.lwjgl.vulkan.*;
@@ -48,7 +48,7 @@ public class ScnRender {
     public ScnRender(VkCtx vkCtx, EngCtx engCtx) {
         clrValueColor = VkClearValue.calloc().color(
                 c -> c.float32(0, 0.0f).float32(1, 0.0f).float32(2, 0.0f).float32(3, 0.0f));
-        clrValueDepth = VkClearValue.calloc().depthStencil(ds -> ds.depth(1.0f));
+        clrValueDepth = VkClearValue.calloc().color(c -> c.float32(0, 1.0f));
         attColor = createColorAttachment(vkCtx);
         attDepth = createDepthAttachment(vkCtx);
         attInfoColor = createColorAttachmentInfo(attColor, clrValueColor);
@@ -72,7 +72,7 @@ public class ScnRender {
                 0, 1, VK_SHADER_STAGE_FRAGMENT_BIT));
 
         var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
-                VK_BORDER_COLOR_INT_OPAQUE_BLACK, TextureCache.MAX_MIP_LEVELS, true);
+                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, true);
         textureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
         descLayoutTexture = new DescSetLayout(vkCtx, new DescSetLayout.LayoutInfo(VK_DESCRIPTOR_TYPE_COMBINED_IMAGE_SAMPLER,
                 0, TextureCache.MAX_TEXTURES, VK_SHADER_STAGE_FRAGMENT_BIT));
@@ -152,10 +152,7 @@ public class ScnRender {
     }
 
     private static ShaderModule[] createShaderModules(VkCtx vkCtx) {
-        boolean compile = EngCfg.getInstance().isShaderRecompilation()
-                || !new java.io.File(VERTEX_SHADER_FILE_SPV).exists()
-                || !new java.io.File(FRAGMENT_SHADER_FILE_SPV).exists();
-        if (compile) {
+        if (EngCfg.getInstance().isShaderRecompilation()) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }
@@ -195,7 +192,7 @@ public class ScnRender {
         var buffer = materialsCache.getMaterialsBuffer();
         descSet.setBuffer(device, buffer, buffer.getRequestedSize(), layoutInfo.binding(), layoutInfo.descType());
 
-        List<ImageView> imageViews = textureCache.getImageViews();
+        List<ImageView> imageViews = textureCache.getAsList().stream().map(Texture::getImageView).toList();
         descSet = vkCtx.getDescAllocator().addDescSet(device, DESC_ID_TEXT, descLayoutTexture);
         descSet.setImagesArr(device, imageViews, textureSampler, 0);
     }
@@ -271,7 +268,7 @@ public class ScnRender {
                 int numMeshes = vulkanMeshList.size();
                 for (int j = 0; j < numMeshes; j++) {
                     var vulkanMesh = vulkanMeshList.get(j);
-                    String materialId = vulkanMesh.materialId();
+                    String materialId = vulkanMesh.materialdId();
                     int materialIdx = materialsCache.getPosition(materialId);
                     VulkanMaterial vulkanMaterial = materialsCache.getMaterial(materialId);
                     if (vulkanMaterial == null) {
@@ -306,8 +303,8 @@ public class ScnRender {
         VkUtils.copyMatrixToBuffer(vkCtx, buffProjMatrix, engCtx.scene().getProjection().getProjectionMatrix(), 0);
     }
 
-    private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 modelMatrix, int materialIdx) {
-        modelMatrix.storeCMAbsolute(0, pushConstBuff);
+    private void setPushConstants(VkCommandBuffer cmdHandle, Matrix4f modelMatrix, int materialIdx) {
+        modelMatrix.get(0, pushConstBuff);
         pushConstBuff.putInt(VkUtils.MAT4X4_SIZE, materialIdx);
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0,
                 pushConstBuff.slice(0, VkUtils.MAT4X4_SIZE));

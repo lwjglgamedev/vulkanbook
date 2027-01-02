@@ -2,7 +2,7 @@ package org.vulkanb.eng.model;
 
 import com.beust.jcommander.*;
 import com.google.gson.*;
-import org.joml2.Float4;
+import org.joml.Vector4f;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.assimp.*;
 import org.lwjgl.system.MemoryStack;
@@ -130,13 +130,13 @@ public class ModelGenerator {
 
     private MaterialData processMaterial(AIScene aiScene, AIMaterial aiMaterial, String modelName, String baseDir, int pos)
             throws IOException {
-        Float4 diffuse = new Float4();
+        Vector4f diffuse = new Vector4f();
         AIColor4D color = AIColor4D.create();
 
         int result = aiGetMaterialColor(aiMaterial, AI_MATKEY_COLOR_DIFFUSE, aiTextureType_NONE, 0,
                 color);
         if (result == aiReturn_SUCCESS) {
-            diffuse = new Float4(color.r(), color.g(), color.b(), color.a());
+            diffuse.set(color.r(), color.g(), color.b(), color.a());
         }
 
         String diffuseTexture = processTexture(aiScene, aiMaterial, baseDir, aiTextureType_DIFFUSE);

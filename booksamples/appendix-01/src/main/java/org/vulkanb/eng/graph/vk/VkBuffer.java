@@ -50,14 +50,13 @@ public class VkBuffer {
     }
 
     public void cleanup(VkCtx vkCtx) {
+        MemoryUtil.memFree(pb);
         unMap(vkCtx);
         vmaDestroyBuffer(vkCtx.getMemAlloc().getVmaAlloc(), buffer, allocation);
-        MemoryUtil.memFree(pb);
     }
 
     public void flush(VkCtx vkCtx) {
-        vkCheck(vmaFlushAllocation(vkCtx.getMemAlloc().getVmaAlloc(), allocation, 0, VK_WHOLE_SIZE),
-                "Failed to flush buffer");
+        vmaFlushAllocation(vkCtx.getMemAlloc().getVmaAlloc(), allocation, 0, VK_WHOLE_SIZE);
     }
 
     public long getAddress() {
@@ -85,10 +84,8 @@ public class VkBuffer {
 
     public void unMap(VkCtx vkCtx) {
         if (mappedMemory != NULL) {
-            flush(vkCtx);
             vmaUnmapMemory(vkCtx.getMemAlloc().getVmaAlloc(), allocation);
             mappedMemory = NULL;
         }
     }
-
 }

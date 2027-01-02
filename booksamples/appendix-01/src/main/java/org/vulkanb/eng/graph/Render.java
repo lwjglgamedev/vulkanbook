@@ -30,11 +30,11 @@ public class Render {
     private final GlobalBuffers globalBuffers;
     private final Queue.GraphicsQueue graphQueue;
     private final GuiRender guiRender;
+    private final Semaphore[] presCompleteSemphs;
     private final LightRender lightRender;
     private final MaterialsCache materialsCache;
     private final ModelsCache modelsCache;
     private final PostRender postRender;
-    private final Semaphore[] presCompleteSemphs;
     private final Queue.PresentQueue presentQueue;
     private final Semaphore[] renderCompleteSemphs;
     private final ScnRender scnRender;
@@ -167,8 +167,7 @@ public class Render {
         guiRender.render(vkCtx, cmdBuffer, currentRenderFrame, postRender.getAttachment());
 
         int imageIndex;
-        boolean needsResize = resize || engCtx.window().isResized();
-        if (needsResize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentRenderFrame])) < 0) {
+        if (resize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentRenderFrame])) < 0) {
             resize(engCtx);
             return;
         }
@@ -184,11 +183,10 @@ public class Render {
 
     private void resize(EngCtx engCtx) {
         Window window = engCtx.window();
-        if (window.getWidth() == 0 || window.getHeight() == 0) {
+        if (window.getWidth() == 0 && window.getHeight() == 0) {
             return;
         }
         resize = false;
-        window.resetResized();
         vkCtx.getDevice().waitIdle();
 
         vkCtx.resize(window);
@@ -238,9 +236,5 @@ public class Render {
 
     private void waitForFence(int currentFrame) {
         fences[currentFrame].fenceWait(vkCtx);
-    }
-
-    public void waitForFrame(int frame) {
-        waitForFence(frame);
     }
 }

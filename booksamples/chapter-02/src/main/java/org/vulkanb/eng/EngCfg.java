@@ -9,7 +9,6 @@ public class EngCfg {
     private static final int DEFAULT_UPS = 30;
     private static final String FILENAME = "eng.properties";
     private static EngCfg instance;
-    private boolean syncValidate;
     private int ups;
     private boolean vkValidate;
 
@@ -19,7 +18,6 @@ public class EngCfg {
 
         try (InputStream stream = EngCfg.class.getResourceAsStream("/" + FILENAME)) {
             props.load(stream);
-            syncValidate = Boolean.parseBoolean(props.getOrDefault("syncValidate", false).toString());
             ups = Integer.parseInt(props.getOrDefault("ups", DEFAULT_UPS).toString());
             vkValidate = Boolean.parseBoolean(props.getOrDefault("vkValidate", false).toString());
         } catch (IOException excp) {
@@ -32,10 +30,6 @@ public class EngCfg {
             instance = new EngCfg();
         }
         return instance;
-    }
-
-    public boolean isSyncValidate() {
-        return syncValidate;
     }
 
     public int getUps() {

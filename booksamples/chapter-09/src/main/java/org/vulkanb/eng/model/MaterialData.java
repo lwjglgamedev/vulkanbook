@@ -1,6 +1,6 @@
 package org.vulkanb.eng.model;
 
-import org.joml2.Float4;
+import org.joml.Vector4f;
 
-public record MaterialData(String id, String texturePath, Float4 diffuseColor) {
+public record MaterialData(String id, String texturePath, Vector4f diffuseColor) {
 }

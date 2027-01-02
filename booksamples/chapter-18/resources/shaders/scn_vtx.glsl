@@ -47,13 +47,12 @@ void main()
     vec3 inPos    = vertex.inPos;
     vec4 worldPos = push_constants.modelMatrix * vec4(inPos, 1);
     gl_Position   = projUniform.matrix * viewUniform.matrix * worldPos;
-    mat3 mModel   = mat3(push_constants.modelMatrix);
-    mat3 mNormal  = transpose(inverse(mModel));
+    mat3 mNormal  = transpose(inverse(mat3(push_constants.modelMatrix)));
 
     outPos        = worldPos;
-    outNormal     = normalize(mNormal * vertex.inNormal);
-    outTangent    = normalize(mModel * vertex.inTangent);
-    outBitangent  = normalize(mModel * vertex.inBitangent);
+    outNormal     = mNormal * normalize(vertex.inNormal);
+    outTangent    = mNormal * normalize(vertex.inTangent);
+    outBitangent  = mNormal * normalize(vertex.inBitangent);
 
     outTextCoords = vertex.inTextCoords;
 }

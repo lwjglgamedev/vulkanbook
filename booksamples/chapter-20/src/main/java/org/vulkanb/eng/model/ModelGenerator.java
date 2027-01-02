@@ -2,7 +2,7 @@ package org.vulkanb.eng.model;
 
 import com.beust.jcommander.*;
 import com.google.gson.*;
-import org.joml2.*;
+import org.joml.*;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.assimp.*;
 import org.lwjgl.system.MemoryStack;
@@ -12,7 +12,6 @@ import org.vulkanb.eng.graph.vk.VkUtils;
 
 import java.io.*;
 import java.lang.Math;
-import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.*;
@@ -26,7 +25,7 @@ public class ModelGenerator {
     private static final Pattern EMBED_TEXT_ID = Pattern.compile("\\*([0-9]+)");
     private static final int FLAGS = aiProcess_GenSmoothNormals | aiProcess_JoinIdenticalVertices |
             aiProcess_Triangulate | aiProcess_FixInfacingNormals | aiProcess_CalcTangentSpace;
-    private static final Float4x4 IDENTITY_MATRIX = new Float4x4();
+    private static final Matrix4f IDENTITY_MATRIX = new Matrix4f();
 
     @Parameter(names = "-a", description = "Animated model")
     private boolean animation;
@@ -35,18 +34,18 @@ public class ModelGenerator {
     private String modelPath;
 
     private static void buildFrameMatrices(AIAnimation aiAnimation, List<Bone> boneList, AnimatedFrame animatedFrame,
-                                           int frame, Node node, Float4x4 parentTransformation, Float4x4 globalInverseTransform) {
+                                           int frame, Node node, Matrix4f parentTransformation, Matrix4f globalInverseTransform) {
         String nodeName = node.getName();
         AINodeAnim aiNodeAnim = findAIAnimNode(aiAnimation, nodeName);
-        Float4x4 nodeTransform = node.getNodeTransformation();
+        Matrix4f nodeTransform = node.getNodeTransformation();
         if (aiNodeAnim != null) {
             nodeTransform = buildNodeTransformationMatrix(aiNodeAnim, frame);
         }
-        Float4x4 nodeGlobalTransform = parentTransformation.mul(nodeTransform);
+        Matrix4f nodeGlobalTransform = new Matrix4f(parentTransformation).mul(nodeTransform);
 
         List<Bone> affectedBones = boneList.stream().filter(b -> b.boneName().equals(nodeName)).toList();
         for (Bone bone : affectedBones) {
-            Float4x4 boneTransform = globalInverseTransform.mul(nodeGlobalTransform).
+            Matrix4f boneTransform = new Matrix4f(globalInverseTransform).mul(nodeGlobalTransform).
                     mul(bone.offsetMatrix());
             animatedFrame.jointMatrices()[bone.boneId()] = boneTransform;
         }
@@ -57,7 +56,7 @@ public class ModelGenerator {
         }
     }
 
-    private static Float4x4 buildNodeTransformationMatrix(AINodeAnim aiNodeAnim, int frame) {
+    private static Matrix4f buildNodeTransformationMatrix(AINodeAnim aiNodeAnim, int frame) {
         AIVectorKey.Buffer positionKeys = aiNodeAnim.mPositionKeys();
         AIVectorKey.Buffer scalingKeys = aiNodeAnim.mScalingKeys();
         AIQuatKey.Buffer rotationKeys = aiNodeAnim.mRotationKeys();
@@ -65,25 +64,25 @@ public class ModelGenerator {
         AIVectorKey aiVecKey;
         AIVector3D vec;
 
-        Float4x4 nodeTransform = new Float4x4();
+        Matrix4f nodeTransform = new Matrix4f();
         int numPositions = aiNodeAnim.mNumPositionKeys();
         if (numPositions > 0) {
             aiVecKey = positionKeys.get(Math.min(numPositions - 1, frame));
             vec = aiVecKey.mValue();
-            nodeTransform = nodeTransform.translate(vec.x(), vec.y(), vec.z());
+            nodeTransform.translate(vec.x(), vec.y(), vec.z());
         }
         int numRotations = aiNodeAnim.mNumRotationKeys();
         if (numRotations > 0) {
             AIQuatKey quatKey = rotationKeys.get(Math.min(numRotations - 1, frame));
             AIQuaternion aiQuat = quatKey.mValue();
-            FloatQuat quat = new FloatQuat(aiQuat.x(), aiQuat.y(), aiQuat.z(), aiQuat.w());
-            nodeTransform = nodeTransform.rotateQuat(quat);
+            Quaternionf quat = new Quaternionf(aiQuat.x(), aiQuat.y(), aiQuat.z(), aiQuat.w());
+            nodeTransform.rotate(quat);
         }
         int numScalingKeys = aiNodeAnim.mNumScalingKeys();
         if (numScalingKeys > 0) {
             aiVecKey = scalingKeys.get(Math.min(numScalingKeys - 1, frame));
             vec = aiVecKey.mValue();
-            nodeTransform = nodeTransform.scale(vec.x(), vec.y(), vec.z());
+            nodeTransform.scale(vec.x(), vec.y(), vec.z());
         }
 
         return nodeTransform;
@@ -158,10 +157,10 @@ public class ModelGenerator {
     }
 
     private static List<Animation> processAnimations(AIScene aiScene, List<Bone> boneList,
-                                                     Node rootNode, Float4x4 globalInverseTransformation) {
+                                                     Node rootNode, Matrix4f globalInverseTransformation) {
         List<Animation> animations = new ArrayList<>();
 
-        int numJoints = Math.max(1, boneList.size());
+        int maxJointsMatricesLists = EngCfg.getInstance().getMaxJointsMatricesLists();
         // Process all animations
         int numAnimations = aiScene.mNumAnimations();
         PointerBuffer aiAnimations = aiScene.mAnimations();
@@ -174,7 +173,7 @@ public class ModelGenerator {
             animations.add(animation);
 
             for (int j = 0; j < maxFrames; j++) {
-                Float4x4[] jointMatrices = new Float4x4[numJoints];
+                Matrix4f[] jointMatrices = new Matrix4f[maxJointsMatricesLists];
                 Arrays.fill(jointMatrices, IDENTITY_MATRIX);
                 AnimatedFrame animatedFrame = new AnimatedFrame(jointMatrices);
                 buildFrameMatrices(aiAnimation, boneList, animatedFrame, j, rootNode,
@@ -211,16 +210,9 @@ public class ModelGenerator {
         PointerBuffer aiBones = aiMesh.mBones();
         for (int i = 0; i < numBones; i++) {
             AIBone aiBone = AIBone.create(aiBones.get(i));
-            String name = aiBone.mName().dataString();
-            Float4x4 offset = toMatrix(aiBone.mOffsetMatrix());
-            Bone bone = boneList.stream()
-                    .filter(b -> b.boneName().equals(name) && b.offsetMatrix().equals(offset))
-                    .findFirst()
-                    .orElse(null);
-            if (bone == null) {
-                bone = new Bone(boneList.size(), name, offset);
-                boneList.add(bone);
-            }
+            int id = boneList.size();
+            Bone bone = new Bone(id, aiBone.mName().dataString(), toMatrix(aiBone.mOffsetMatrix()));
+            boneList.add(bone);
             int numWeights = aiBone.mNumWeights();
             AIVertexWeight.Buffer aiWeights = aiBone.mWeights();
             for (int j = 0; j < numWeights; j++) {
@@ -297,12 +289,26 @@ public class ModelGenerator {
         return textCoords;
     }
 
-    private static Float4x4 toMatrix(AIMatrix4x4 m) {
-        return new Float4x4(
-                m.a1(), m.a2(), m.a3(), m.a4(),
-                m.b1(), m.b2(), m.b3(), m.b4(),
-                m.c1(), m.c2(), m.c3(), m.c4(),
-                m.d1(), m.d2(), m.d3(), m.d4());
+    private static Matrix4f toMatrix(AIMatrix4x4 aiMatrix4x4) {
+        Matrix4f result = new Matrix4f();
+        result.m00(aiMatrix4x4.a1());
+        result.m10(aiMatrix4x4.a2());
+        result.m20(aiMatrix4x4.a3());
+        result.m30(aiMatrix4x4.a4());
+        result.m01(aiMatrix4x4.b1());
+        result.m11(aiMatrix4x4.b2());
+        result.m21(aiMatrix4x4.b3());
+        result.m31(aiMatrix4x4.b4());
+        result.m02(aiMatrix4x4.c1());
+        result.m12(aiMatrix4x4.c2());
+        result.m22(aiMatrix4x4.c3());
+        result.m32(aiMatrix4x4.c4());
+        result.m03(aiMatrix4x4.d1());
+        result.m13(aiMatrix4x4.d2());
+        result.m23(aiMatrix4x4.d3());
+        result.m33(aiMatrix4x4.d4());
+
+        return result;
     }
 
     private void mainProcessing() throws IOException {
@@ -357,7 +363,7 @@ public class ModelGenerator {
             }
 
             Node rootNode = buildNodesTree(aiScene.mRootNode(), null);
-            Float4x4 globalInverseTransformation = toMatrix(aiScene.mRootNode().mTransformation()).invert();
+            Matrix4f globalInverseTransformation = toMatrix(aiScene.mRootNode().mTransformation()).invert();
             animations = processAnimations(aiScene, boneList, rootNode, globalInverseTransformation);
         }
 
@@ -401,37 +407,34 @@ public class ModelGenerator {
 
     private MaterialData processMaterial(AIScene aiScene, AIMaterial aiMaterial, String modelName, String baseDir, int pos)
             throws IOException {
-        Float4 diffuse = new Float4();
+        Vector4f diffuse = new Vector4f();
         AIColor4D color = AIColor4D.create();
 
         int result = aiGetMaterialColor(aiMaterial, AI_MATKEY_COLOR_DIFFUSE, aiTextureType_NONE, 0,
                 color);
         if (result == aiReturn_SUCCESS) {
-            diffuse = new Float4(color.r(), color.g(), color.b(), color.a());
+            diffuse.set(color.r(), color.g(), color.b(), color.a());
         }
 
         String diffuseTexture = processTexture(aiScene, aiMaterial, baseDir, aiTextureType_DIFFUSE);
         String normalTexture = processTexture(aiScene, aiMaterial, baseDir, aiTextureType_NORMALS);
         String metallicRoughTexture = processTexture(aiScene, aiMaterial, baseDir, AI_MATKEY_GLTF_PBRMETALLICROUGHNESS_METALLICROUGHNESS_TEXTURE);
 
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            FloatBuffer metallicArr = stack.mallocFloat(1);
-            IntBuffer pMax = stack.mallocInt(1).put(1).flip();
-            result = aiGetMaterialFloatArray(aiMaterial, AI_MATKEY_METALLIC_FACTOR, aiTextureType_NONE, 0, metallicArr, pMax);
-            if (result != aiReturn_SUCCESS) {
-                boolean hasMetRoughMap = metallicRoughTexture != null && !metallicRoughTexture.isEmpty();
-                metallicArr.put(0, hasMetRoughMap ? 1.0f : 0.0f);
-            }
-
-            FloatBuffer roughnessArr = stack.mallocFloat(1);
-            result = aiGetMaterialFloatArray(aiMaterial, AI_MATKEY_ROUGHNESS_FACTOR, aiTextureType_NONE, 0, roughnessArr, pMax);
-            if (result != aiReturn_SUCCESS) {
-                roughnessArr.put(0, 1.0f);
-            }
-
-            return new MaterialData(modelName + "-mat-" + pos, diffuseTexture, normalTexture, metallicRoughTexture, diffuse,
-                    roughnessArr.get(0), metallicArr.get(0));
+        float[] metallicArr = new float[]{0.0f};
+        int[] pMax = new int[]{1};
+        result = aiGetMaterialFloatArray(aiMaterial, AI_MATKEY_METALLIC_FACTOR, aiTextureType_NONE, 0, metallicArr, pMax);
+        if (result != aiReturn_SUCCESS) {
+            metallicArr[0] = 0.0f;
         }
+
+        float[] roughnessArr = new float[]{0.0f};
+        result = aiGetMaterialFloatArray(aiMaterial, AI_MATKEY_ROUGHNESS_FACTOR, aiTextureType_NONE, 0, roughnessArr, pMax);
+        if (result != aiReturn_SUCCESS) {
+            roughnessArr[0] = 1.0f;
+        }
+
+        return new MaterialData(modelName + "-mat-" + pos, diffuseTexture, normalTexture, metallicRoughTexture, diffuse,
+                roughnessArr[0], metallicArr[0]);
     }
 
     private MeshData processMesh(AIMesh aiMesh, List<MaterialData> materialList, int meshPosition,

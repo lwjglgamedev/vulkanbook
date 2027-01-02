@@ -67,7 +67,7 @@ public class SwapChainRender {
             attachments.get(0)
                     .sType$Default()
                     .imageView(swapChain.getImageView(i).getVkImageView())
-                    .imageLayout(VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
+                    .imageLayout(VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL_KHR)
                     .loadOp(VK_ATTACHMENT_LOAD_OP_CLEAR)
                     .storeOp(VK_ATTACHMENT_STORE_OP_STORE)
                     .clearValue(clearValue);
@@ -108,10 +108,7 @@ public class SwapChainRender {
     }
 
     private static ShaderModule[] createShaderModules(VkCtx vkCtx) {
-        boolean compile = EngCfg.getInstance().isShaderRecompilation()
-                || !new java.io.File(VERTEX_SHADER_FILE_SPV).exists()
-                || !new java.io.File(FRAGMENT_SHADER_FILE_SPV).exists();
-        if (compile) {
+        if (EngCfg.getInstance().isShaderRecompilation()) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }

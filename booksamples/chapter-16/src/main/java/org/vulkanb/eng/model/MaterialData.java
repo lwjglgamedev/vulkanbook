@@ -1,7 +1,7 @@
 package org.vulkanb.eng.model;
 
-import org.joml2.Float4;
+import org.joml.Vector4f;
 
 public record MaterialData(String id, String texturePath, String normalMapPath, String metalRoughMap,
-                           Float4 diffuseColor, float roughnessFactor, float metallicFactor) {
+                           Vector4f diffuseColor, float roughnessFactor, float metallicFactor) {
 }

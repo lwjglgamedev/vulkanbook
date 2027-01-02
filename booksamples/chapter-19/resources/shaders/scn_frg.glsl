@@ -68,8 +68,8 @@ void main()
     float metallicFactor = 0.0f;
     if (material.hasRoughMap > 0) {
         vec4 metRoughValue = texture(textSampler[material.roughMapIdx], inTextCoords);
-        roughnessFactor = metRoughValue.g * material.roughnessFactor;
-        metallicFactor = metRoughValue.b * material.metallicFactor;
+        roughnessFactor = metRoughValue.g;
+        metallicFactor = metRoughValue.b;
     } else {
         roughnessFactor = material.roughnessFactor;
         metallicFactor = material.metallicFactor;

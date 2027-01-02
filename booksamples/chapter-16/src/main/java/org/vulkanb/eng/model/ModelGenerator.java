@@ -2,7 +2,7 @@ package org.vulkanb.eng.model;
 
 import com.beust.jcommander.*;
 import com.google.gson.*;
-import org.joml2.Float4;
+import org.joml.Vector4f;
 import org.lwjgl.PointerBuffer;
 import org.lwjgl.assimp.*;
 import org.lwjgl.system.MemoryStack;
@@ -10,7 +10,6 @@ import org.tinylog.Logger;
 import org.vulkanb.eng.graph.vk.VkUtils;
 
 import java.io.*;
-import java.nio.FloatBuffer;
 import java.nio.IntBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.file.*;
@@ -178,37 +177,34 @@ public class ModelGenerator {
 
     private MaterialData processMaterial(AIScene aiScene, AIMaterial aiMaterial, String modelName, String baseDir, int pos)
             throws IOException {
-        Float4 diffuse = new Float4();
+        Vector4f diffuse = new Vector4f();
         AIColor4D color = AIColor4D.create();
 
         int result = aiGetMaterialColor(aiMaterial, AI_MATKEY_COLOR_DIFFUSE, aiTextureType_NONE, 0,
                 color);
         if (result == aiReturn_SUCCESS) {
-            diffuse = new Float4(color.r(), color.g(), color.b(), color.a());
+            diffuse.set(color.r(), color.g(), color.b(), color.a());
         }
 
         String diffuseTexture = processTexture(aiScene, aiMaterial, baseDir, aiTextureType_DIFFUSE);
         String normalTexture = processTexture(aiScene, aiMaterial, baseDir, aiTextureType_NORMALS);
         String metallicRoughTexture = processTexture(aiScene, aiMaterial, baseDir, AI_MATKEY_GLTF_PBRMETALLICROUGHNESS_METALLICROUGHNESS_TEXTURE);
 
-        try (MemoryStack stack = MemoryStack.stackPush()) {
-            FloatBuffer metallicArr = stack.mallocFloat(1);
-            IntBuffer pMax = stack.mallocInt(1).put(1).flip();
-            result = aiGetMaterialFloatArray(aiMaterial, AI_MATKEY_METALLIC_FACTOR, aiTextureType_NONE, 0, metallicArr, pMax);
-            if (result != aiReturn_SUCCESS) {
-                boolean hasMetRoughMap = metallicRoughTexture != null && !metallicRoughTexture.isEmpty();
-                metallicArr.put(0, hasMetRoughMap ? 1.0f : 0.0f);
-            }
-
-            FloatBuffer roughnessArr = stack.mallocFloat(1);
-            result = aiGetMaterialFloatArray(aiMaterial, AI_MATKEY_ROUGHNESS_FACTOR, aiTextureType_NONE, 0, roughnessArr, pMax);
-            if (result != aiReturn_SUCCESS) {
-                roughnessArr.put(0, 1.0f);
-            }
-
-            return new MaterialData(modelName + "-mat-" + pos, diffuseTexture, normalTexture, metallicRoughTexture, diffuse,
-                    roughnessArr.get(0), metallicArr.get(0));
+        float[] metallicArr = new float[]{0.0f};
+        int[] pMax = new int[]{1};
+        result = aiGetMaterialFloatArray(aiMaterial, AI_MATKEY_METALLIC_FACTOR, aiTextureType_NONE, 0, metallicArr, pMax);
+        if (result != aiReturn_SUCCESS) {
+            metallicArr[0] = 0.0f;
         }
+
+        float[] roughnessArr = new float[]{0.0f};
+        result = aiGetMaterialFloatArray(aiMaterial, AI_MATKEY_ROUGHNESS_FACTOR, aiTextureType_NONE, 0, roughnessArr, pMax);
+        if (result != aiReturn_SUCCESS) {
+            roughnessArr[0] = 1.0f;
+        }
+
+        return new MaterialData(modelName + "-mat-" + pos, diffuseTexture, normalTexture, metallicRoughTexture, diffuse,
+                roughnessArr[0], metallicArr[0]);
     }
 
     private MeshData processMesh(AIMesh aiMesh, List<MaterialData> materialList, int meshPosition,

@@ -1,16 +1,12 @@
 # Chapter 09 - Visual improvements and camera support
 
-This is a transition chapter. We will add small improvements and present some new concepts to prepare more relevant changes in the next
-chapters (therefore, it will be a shorter chapter). We will improve the visuals by adding support for transparent objects and mipmaps.
-We will also add support for a camera to move inside the 3D scene.
+This is transition chapter. We will add small improvements and present some new concepts to prepare more relevant changes in the next chapters (therefore, it will be a shorter chapter). We will improve the visuals by adding support for transparent objects and mipmaps. We will also add support for a camera to move inside the 3D scene.
 
-You can find the complete source code for this chapter
-[here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-09).
+You can find the complete source code for this chapter [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-09).
 
 ## Transparent objects
 
-We need to add support to draw transparent objects by first modifying the pipeline. Specifically, we need to configure the color blending
-that we are using in the `Pipeline` class in this way:
+We need to add support to draw transparent objects by first modifying the pipeline. Specifically, we need to configure the color blending that we are using in the `Pipeline` class in this way:
 
 ```java
 public class Pipeline {
@@ -34,31 +30,17 @@ public class Pipeline {
 }
 ```
 
-We need to set up the blending by filling in a `VkPipelineColorBlendAttachmentState` structure. Until now, we had only set up the
-`colorWriteMask`. Now we need to set up the following attributes:
+We need to setup the blending by filing up a `VkPipelineColorBlendAttachmentState` structure. Up to now, we just had set up the `colorWriteMask`. Now we need to set up the following attributes:
 
-- `blendEnable`: We need to enable blending to support transparent objects. By setting this attribute to `true` the colors are mixed when
-rendering.
-- `colorBlendOp`: Defines the blending operation for the RGB components. In this case, we are adding source and destination colors, so the
-resulting color components will be calculated according to this formula:
-`R = Rs × Sr + Rd × Dr`, `G = Gs × Sg + Gd × Dg` and `B = Bs × Sb + Bd × Db`. As you can see, source and destination colors are added
-modulated by some factors (`Sx` for source colors and `Dx` for destination colors). Source color is the new color to be mixed, and
-destination color is the one already present in the color attachment.
-- `alphaBlendOp`: Defines the blending operation for the alpha components. In this case we are also adding source and destination
-alpha values: `As × Sa + Ad × Da`. As you can see, again, source and destination alpha values are added modulated by some factors (`Sa` for
-source and `Da` for destination).
-- `srcColorBlendFactor`: This controls the blend factor to be used for the RGB source factors (`Sr`, `Sg` and `Sb`). In our case we are
-using the `VK_BLEND_FACTOR_SRC_ALPHA` value, which sets those factors to the alpha value of the source color.
-- `dstColorBlendFactor`: This controls the blend factor to be used for the RGB destination factors (`Dr`, `Dg` and `Db`). In our case we
-are using the `VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA` value, which sets those factors to one minus the alpha value of the source color.
-- `srcAlphaBlendFactor`: This controls the blend factor to be used for the alpha source component (`Sa`). In our case, we set it to the
-value `VK_BLEND_FACTOR_SRC_ALPHA`.
-- `dstAlphaBlendFactor`: This controls the blend factor to be used for the alpha destination component (`Da`). In our case, we set it to the
-value `VK_BLEND_FACTOR_ZERO`, that is, it will have a zero, ignoring the alpha value of the destination color.
+- `blendEnable`: We need to enable blending to support transparent objects. By setting this attribute to `true` the colors are mixed when rendering.
+- `colorBlendOp`: Defines the blending operation for the RGB components. In this case, we are adding source and destination colors, so the resulting color components will be calculated according to this formula: `R = Rs0 × Sr + Rd × Dr`, `G = Gs0 × Sg + Gd × Dg` and `B = Bs0 × Sb + Bd × Db`. As you can see, source and destination colors are added modulated by some factors (`Sx` for source colors and `Dx` for destination colors). Source color is the new color to be mixed, and destination color is the one already present in the color attachment.
+- `alphaBlendOp`: Defines the blending operation for the alpha components. In this case we are also adding source and destination colors: `As0 × Sa + Ad × Da`. As you can see, again, source and destination colors are added modulated by some factors (`Sa` for source and `Da` for destination). 
+- `srcColorBlendFactor`: This controls the blend factor to be used for the RGB source factors (`Sr`, `Sg` and `Sb`). In our case we are using the `VK_BLEND_FACTOR_SRC_ALPHA` value, which sets those factors to the alpha value of the source color.
+- `destColorBlendFactor`: This controls the blend factor to be used for the RGB source factors (`Dr`, `Dg` and `Db`). In our case we are using the `VK_BLEND_FACTOR_ONE_MINUS_SRC_ALPHA` value, which sets those factors to one minus the alpha value of the destination color.
+- `srcAlphaBlendFactor`: This controls the blend factor to be used for the alpha source component (`Sa`). In our case, we set it to the value `VK_BLEND_FACTOR_ONE`, that is, it will have a one.
+- `dstAlphaBlendFactor`: This controls the blend factor to be used for the alpha destination component (`Da`). In our case, we set it to the value `VK_BLEND_FACTOR_ZERO`, that is, it will have a zero, ignoring the alpha value of the destination color.
 
-You can try different factors and operations to better match your needs, but, in principle, this is all that is needed to support color
-blending. This change requires also a modification of the `PipelineBuildInfo` class. We need to add a new attribute to activate / deactivate
-the blending named `useBlend`:
+You can try different factors and operations to better match your needs, but, in principle, this is all what is needed to support color blending. This change requires also a modification of the `PipelineBuildInfo` class. We need to add a new attribute to activate / deactivate the blending named `useBlend`:
 
 ```java
 public class PipelineBuildInfo {
@@ -81,18 +63,11 @@ public class PipelineBuildInfo {
 }
 ```
 
-However, if you rendered a scene with just these changes, you may experience strange artifacts. Depending on the order in which objects are
-rendered, you may have a transparent object closer to the camera that gets rendered before objects that are behind. This will cause the
-transparent object to be blended with the background, because the distant objects will be discarded in the depth test. The next figure shows
-this effect.
+However, if you rendered a scene with just these changes, you may experience strange artifacts. Depending on the order that objects are rendering, you may have a transparent object, closer to the camera that gets rendered first than objects that are behind. This will make that the transparent object gets blended with the background, because the distant objects will be discarded in the depth test. The next figure shows this effect.
 
 <img src="rc09-transparent-artifact.png" title="" alt="Screen Shot" data-align="center">
 
-In order to solve that, we apply an easy fix: we first draw non transparent objects to force transparent objects to blend with non
-transparent ones. This method still can make some artifacts (if we have many transparent objects that overlap with each other), but
-it is simple enough and produces good results. In order to apply that, we need first to have a way to check if an object is transparent or
-not. We will add this support in the `Texture` class. We will add a new attribute named `transparent` that will hold `true` if the texture
-has transparent values. We will set up this attribute in the constructor by calling a new method named `setTransparent`.
+In order to solve that, we are going to apply an easy fix, we will first draw non transparent objects to force transparent objects to blend with non transparent ones. This method still can make some artifacts (if we have may transparent objects that overlap between them), but it is simple enough and produces good results. In order to apply that, we need first to have a way to check if an object is transparent or not. We will add this support in the `Texture` class. We will add a new attribute named `transparent` that will hold `true` if the texture has transparent values. We will set up this attribute in the constructor by calling a new method named `setTransparent`.
 
 ```java
 public class Texture {
@@ -126,9 +101,7 @@ public class Texture {
 }
 ```
 
-This new method iterates over the image contents, checking if the alpha component has a value different than `255` (one in normalized color
-components). If so, we consider that the texture has transparencies. With that information, we will add a new field to the `VulkanMaterial`
-record which states if the material is transparent:
+This new method basically, iterates over the image contents, checking if the alpha component has a value different than `255` (one in normalized color components). If so, we consider that the texture has transparencies. With that information, we will add a new field to the `VulkanMaterial` class which states if the material is transparent:
 
 ```java
 package org.vulkanb.eng.graph;
@@ -147,10 +120,14 @@ public class MaterialsCache {
         ...
         for (int i = 0; i < numMaterials; i++) {
             ...
-            Float4 diffuse = material.diffuseColor() != null ? material.diffuseColor() : new Float4(1, 1, 1, 1);
-            ...
-            boolean isTransparent = texture != null ? texture.isTransparent() : diffuse.w() < 1.0f;
-            materialsMap.put(material.id(), new VulkanMaterial(material.id(), isTransparent));
+            boolean isTransparent;
+            if (hasTexture) {
+                Texture texture = textureCache.addTexture(vkCtx, texturePath, texturePath, VK_FORMAT_R8G8B8A8_SRGB);
+                isTransparent = texture.isTransparent();
+            } else {
+                isTransparent = material.diffuseColor().w < 1.0f;
+            }
+            VulkanMaterial vulkanMaterial = new VulkanMaterial(material.id(), isTransparent);
             ...
         }
         ...
@@ -159,35 +136,26 @@ public class MaterialsCache {
 }
 ```
 
-When rendering the models, we will render transparent materials last. We will see the changes later on.
+When rendering the models, we will render materials that are transparent in last place. We will see the changes later on.
 
 ## Mipmapping
 
-Mipmaps are a sequence of lower-scale versions of an original image frequently used in textures. They are used to increase performance:
-higher-resolution images are used when the objects are close to the camera and lower-resolution ones are used when the object is far away.
-Each of those versions is half the size of the previous one.
+Mipmaps are a sequence of lower scale versions of an original image frequently used in textures. They are used to increase performance, higher resolution images are used when the objects are close to the camera an lower resolution ones are used when the object is far away. Each of those versions is power of two smaller than the previous version.
 
-The following image shows a mipmap image (obtained from the
-[Wikipedia](https://en.wikipedia.org/wiki/File:MipMap_Example_STS101.jpg),
-Created by [en:User:Mulad](https://en.wikipedia.org/wiki/User:Mulad) based on
-[File:ISS from Atlantis - Sts101-714-016.jpg](https://commons.wikimedia.org/wiki/File:ISS_from_Atlantis_-_Sts101-714-016.jpg)).
+The following image shows a mipmap image (obtained from the [Wikipedia]([File:MipMap Example STS101.jpg - Wikipedia](https://en.wikipedia.org/wiki/File:MipMap_Example_STS101.jpg)), Created by [en:User:Mulad](https://en.wikipedia.org/wiki/User:Mulad) based on [File:ISS from Atlantis - Sts101-714-016.jpg](https://commons.wikimedia.org/wiki/File:ISS_from_Atlantis_-_Sts101-714-016.jpg)).
 
 <img src="MipMap_Example_STS101.jpg" title="" alt="" data-align="center">
 
-Usually, those mipmaps are pre-generated when creating the game assets using specific texture formats which allow the storage of mipmaps.
-The Khronos group has defined the [KTX](http://github.khronos.org/KTX-Specification/) file format which supports mipmaps and direct image
-compression in the GPU. However, there is no library at the moment for which LWJGL provides a binding that allows us to load these files
-in Java. Therefore, we will support the dynamic generation of mipmaps at application startup.
+Usually, those mipmaps are pre-generated when creating the game assets using specific texture formats which allow the storage of mipmaps. The Khronos group has defined the [KTX](http://github.khronos.org/KTX-Specification/) file format which supports mipmaps and direct image compression in the GPU. However, there's no library, at this moment, which LWJGL provides a binding to that allows us to load these files in Java. Therefore, we will support the dynamic generation of mipmaps at application startup.
 
-Let's go back to the `Texture` class constructor. The first thing we are going to do is calculate the number of mipmap levels that we need
-for a specific image:
+Let's go back to the `Texture` class constructor. This first we are going to do is calculate the number of mipmap levels that we need for a specific image:
 
 ```java
 public class Texture {
     ...
     public Texture(VkCtx vkCtx, String id, ImageSrc srcImage, int imageFormat) {
         ...
-        int mipLevels = 32 - Integer.numberOfLeadingZeros(Math.max(width, height));
+        int mipLevels = (int) Math.floor(log2(Math.min(width, height))) + 1;
         var imageData = new Image.ImageData().width(width).height(height).
                 usage(VK_IMAGE_USAGE_TRANSFER_SRC_BIT | VK_IMAGE_USAGE_TRANSFER_DST_BIT | VK_IMAGE_USAGE_SAMPLED_BIT).
                 format(imageFormat).mipLevels(mipLevels);
@@ -197,14 +165,14 @@ public class Texture {
         ...
     }
     ...
+    private double log2(int n) {
+        return Math.log(n) / Math.log(2);
+    }
+    ...
 }
 ```
 
-The number of levels is `floor(log2(max(width, height))) + 1`, which is the number of bits needed to represent the higher dimension. We
-compute it with `Integer.numberOfLeadingZeros`, which avoids floating-point rounding. Each level is half the size of the previous one. We
-will be generating reduced versions of the original image iteratively, using the last scaled image as the source for the next one. This is
-the reason why you will see that we are using another usage flag for the `Image`. We are setting the `VK_IMAGE_USAGE_TRANSFER_SRC_BIT`
-flag, since we will be using the image itself as a source to generate the different levels.
+Since the number of images get scaled down by the power of two, we use the logarithm in base `2` to calculate the number of levels using the minimum value of the width, height of the image. Java does not provide a method to calculate base `2` logarithms, so we calculate it using logarithms in base `10`. We will be generating reduced versions of the original image iteratively, using the last scaled image as the source for the next one. This is the reason why you will see that we are using another usage flag for the `Image`. We are setting the `VK_IMAGE_USAGE_TRANSFER_SRC_BIT` flag, since we will be using the image itself as a source to generate the different levels.
 
 The next step is to modify the `recordTextureTransition`:
 
@@ -229,8 +197,7 @@ public class Texture {
 }
 ```
 
-We have replaced the last transition after the buffer copy to a new method called `recordGenerateMipMaps`. This method will use the
-`vkCmdBlitImage` Vulkan command to copy and transform the different mipmap levels of the image. Let's analyze that method:
+We have replaced the last transition after the buffer copy to a new method called `recordGenerateMipMaps`. This method will use the `vkCmdBlitImage` Vulkan command to copy and transform the different mipmap levels of the image. Let's analyze that method:
 
 ```java
 public class Texture {
@@ -261,10 +228,7 @@ public class Texture {
 }
 ```
 
-First we define a `VkImageSubresourceRange` structure to define the range of the image that will be affected by the scaling operations. We
-will be modifying these values, but there are some of them that are common, such as the number of layers and levels. After that, we create
-a barrier to control the transition layouts, at this moment we just associate it to the image and the resource range. After this, we define
-the loop that will be generating the different levels:
+First we define a `VkImageSubresourceRange` structure to define the range of the image that will be affected by the scaling operations. We will be modifying these values, but there are some of them that are common, such as the number of layers and levels. After that, we create a barrier to control the transition layouts, at this moment we just associate it to the image and the resource range. After this, we define the loop that will be generating the different levels:
 
 ```java
 public class Texture {
@@ -289,11 +253,7 @@ public class Texture {
 }
 ```
 
-We set the barrier parameters to wait for the image to transition from `VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL` to
-`VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL` in order to read from it. Remember that first we transitioned the image to the
-`VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL`, we need now to read from that image to generate the different levels. The sub-resource range will
-refer to a specific mip level. In the first iteration, it will be set to mip level `0`. With that information we can record the transition
-by calling the `vkCmdPipelineBarrier2` function. Going back to the loop:
+We set the barrier parameters to wait for the image to transition from `VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL` to `VK_IMAGE_LAYOUT_TRANSFER_SRC_OPTIMAL` in order to read from it. Remember that first we transitioned the image to the `VK_IMAGE_LAYOUT_TRANSFER_DST_OPTIMAL`, we need now to read from that image to generate the different levels. The sub-resource range will refer to a specific mip level. In the first iteration, it will be set to mip level `0`. With that information we can record the transition by calling the `vkCmdPipelineBarrier2` function. Going back to the loop:
 
 ```java
 public class Texture {
@@ -330,37 +290,29 @@ public class Texture {
                     blit, VK_FILTER_LINEAR);
             ...
         }
-        ...
+        ....
     }
     ...
 }
 ```
 
-As we mentioned before, we are using the `vkCmdBlitImage` function to create the mip levels. This function copies regions of a source image
-into a destination image and is able to perform format conversions. The parameters are:
+As we mentioned before, we are using the `vkCmdBlitImage` function to create the mip levels. This function copies regions of a source image into a destination image and is able to perform format conversions. The parameters are:
 
-- The command buffer where this operation will be recorded.
+- The command buffer where will be recording this operation.
 - The source image.
-- The layout that the source image should be in.
+- The layout where that source image should be.
 - The destination image.
-- The layout that the destination image should be in. We are using the same image as a source and as a destination.
-- The regions to blit.
-- The filter to apply if the blit operation requires scaling. In our case, we select the `VK_FILTER_LINEAR` filter.
+- The layout where that destination image should be. We are using the same image as a source and as a destination. - The regions to blit.
+- The filter to apply if the blit operation requires scaling. In or case, we select the `VK_FILTER_LINEAR` filter.
 
-Before invoking the `vkCmdBlitImage` function we need to define the regions by defining a `VkImageBlit` buffer. This structure defines the
-following parameters:
+Prior to invoking the `vkCmdBlitImage` function we need to define the regions by defining a `VkImageBlit` buffer. This structure defines the following parameters:
 
-- `srcOffsets`: This parameter defines the boundaries to be used in the blit operation for the source image. In our case, in the first
-iteration is the width and height of the image. In the next executions of the loop it will be progressively divided by two. It shall contain
-two elements.
-- `srcSubresource`: It defines the sub-resource to blit from. In the first iteration it will be the base level, level `0`. Then it will be
-progressively incremented, using the level constructed in the previous iteration as the source for the current one.
-- `dstOffsets`: This parameter defines the boundaries to be used in the blit operation for the destination image. As you can see, it is the
-same size as the source image divided by two.
-- `dstSubresource`: It defines the sub-resource to blit to.
+- `srcOffsets`: This parameter defines the boundaries to be used in the blit operation for the source image. In our case, in the first iteration is the width and height of the image. In the next executions of the loop it will be progressively divided by two. It shall contain two elements.
+- `srcSubresource`: It defines the sub-resource to blit from. In the first iteration it will be the base level, the level `0`. Then it will be progressively augmented, using the level constructed in the previous iteration as the source for the current one. in its `srcSubresource` the sub-resource to blit from into the sub-resource defined by the `dstSubresource
+- `dstOffsets`: This parameter defines the boundaries to be used in the blit operation for the destination image. As you can see is the same size as the source image divided by two.
+- `dstSubresource`: t defines the sub-resource to blit to.
 
-To finalize the loop, we transition the image to the `VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL` in order to be able to access that from a
-shader:
+To finalize the loop, we transition the image to the `VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL` in order to be able to access that from a shader:
 
 ```java
 public class Texture {
@@ -393,7 +345,7 @@ When we finalize the loop we need to transition the layout of the last mip level
 ```java
 public class Texture {
     ...
-    private void recordGenerateMipMaps(MemoryStack stack, CmdBuffer cmd) {
+    private void recordGenerateMipMaps(MemoryStack stack, CommandBuffer cmd) {
         ...
         barrier.subresourceRange(it -> it
                         .baseMipLevel(mipLevels - 1))
@@ -410,48 +362,6 @@ public class Texture {
 }
 ```
 
-Generating the levels is not enough: the sampler decides which level is read. Since all textures share the same sampler, the `maxLod`
-attribute when creating the `TextureSampler` must be high enough to cover the mip levels of any texture, so we pass a large value
-(`TextureCache.MAX_MIP_LEVELS`, that is, `16`), which acts as an upper clamp. Transitions between levels are smoothed by using
-`VK_SAMPLER_MIPMAP_MODE_LINEAR` as the mipmap mode, while `magFilter` and `minFilter` remain `VK_FILTER_NEAREST`:
-
-```java
-public class TextureSampler {
-    ...
-    public TextureSampler(VkCtx vkCtx, TextureSamplerInfo textureSamplerInfo) {
-        try (var stack = MemoryStack.stackPush()) {
-            var samplerInfo = VkSamplerCreateInfo.calloc(stack)
-                    .sType$Default()
-                    .magFilter(VK_FILTER_NEAREST)
-                    .minFilter(VK_FILTER_NEAREST)
-                    ...
-                    .mipmapMode(VK_SAMPLER_MIPMAP_MODE_LINEAR)
-                    .minLod(0.0f)
-                    .maxLod(textureSamplerInfo.mipLevels())
-                    .mipLodBias(0.0f);
-            ...
-        }
-    }
-    ...
-}
-```
-
-In `ScnRender`, we pass that constant instead of `1` when constructing the `TextureSamplerInfo` (previously, with a single mip level, `maxLod` was `1`):
-
-```java
-public class ScnRender {
-    ...
-    public ScnRender(VkCtx vkCtx, EngCtx engCtx) {
-        ...
-        var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
-                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, true);
-        textureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
-        ...
-    }
-    ...
-}
-```
-
 ## Camera
 
 We will create a new class named `Camera` to support moving around the scene. The definition is quite simple:
@@ -459,107 +369,95 @@ We will create a new class named `Camera` to support moving around the scene. Th
 ```java
 package org.vulkanb.eng.scene;
 
-import org.joml2.*;
+import org.joml.*;
 
 public class Camera {
 
-    private Float3 position;
-    private Float2 rotation;
-    private Float4x4 viewMatrix;
+    private final Vector3f direction;
+    private final Vector3f position;
+    private final Vector3f right;
+    private final Vector2f rotation;
+    private final Vector3f up;
+    private final Matrix4f viewMatrix;
 
     public Camera() {
-        position = new Float3();
-        viewMatrix = new Float4x4();
-        rotation = new Float2();
+        direction = new Vector3f();
+        right = new Vector3f();
+        up = new Vector3f();
+        position = new Vector3f();
+        viewMatrix = new Matrix4f();
+        rotation = new Vector2f();
     }
 
     public void addRotation(float x, float y) {
-        rotation = rotation.add(x, y);
+        rotation.add(x, y);
         recalculate();
     }
 
-    private Float3 forward() {
-        float pitch = rotation.x();
-        float yaw = rotation.y();
-        return new Float3((float) (java.lang.Math.cos(pitch) * java.lang.Math.sin(yaw)),
-                (float) -java.lang.Math.sin(pitch),
-                (float) (-java.lang.Math.cos(pitch) * java.lang.Math.cos(yaw)));
-    }
-
-    public Float3 getPosition() {
+    public Vector3f getPosition() {
         return position;
     }
 
-    public Float4x4 getViewMatrix() {
+    public Matrix4f getViewMatrix() {
         return viewMatrix;
     }
 
     public void moveBackwards(float inc) {
-        position = position.sub(forward().mul(inc));
+        viewMatrix.positiveZ(direction).negate().mul(inc);
+        position.sub(direction);
         recalculate();
     }
 
     public void moveDown(float inc) {
-        position = position.sub(up().mul(inc));
+        viewMatrix.positiveY(up).mul(inc);
+        position.sub(up);
         recalculate();
     }
 
     public void moveForward(float inc) {
-        position = position.add(forward().mul(inc));
+        viewMatrix.positiveZ(direction).negate().mul(inc);
+        position.add(direction);
         recalculate();
     }
 
     public void moveLeft(float inc) {
-        position = position.sub(right().mul(inc));
+        viewMatrix.positiveX(right).mul(inc);
+        position.sub(right);
         recalculate();
     }
 
     public void moveRight(float inc) {
-        position = position.add(right().mul(inc));
+        viewMatrix.positiveX(right).mul(inc);
+        position.add(right);
         recalculate();
     }
 
     public void moveUp(float inc) {
-        position = position.add(up().mul(inc));
+        viewMatrix.positiveY(up).mul(inc);
+        position.add(up);
         recalculate();
     }
 
     private void recalculate() {
-        viewMatrix = Float4x4.IDENTITY
-                .rotateX(rotation.x())
-                .rotateY(rotation.y())
-                .translate(-position.x(), -position.y(), -position.z());
-    }
-
-    private Float3 right() {
-        float yaw = rotation.y();
-        return new Float3((float) java.lang.Math.cos(yaw), 0.0f, (float) java.lang.Math.sin(yaw));
+        viewMatrix.identity()
+                .rotateX(rotation.x)
+                .rotateY(rotation.y)
+                .translate(-position.x, -position.y, -position.z);
     }
 
     public void setPosition(float x, float y, float z) {
-        position = new Float3(x, y, z);
+        position.set(x, y, z);
         recalculate();
     }
 
     public void setRotation(float x, float y) {
-        rotation = new Float2(x, y);
+        rotation.set(x, y);
         recalculate();
-    }
-
-    private Float3 up() {
-        float pitch = rotation.x();
-        float yaw = rotation.y();
-        return new Float3((float) (java.lang.Math.sin(pitch) * java.lang.Math.sin(yaw)),
-                (float) java.lang.Math.cos(pitch),
-                (float) (-java.lang.Math.sin(pitch) * java.lang.Math.cos(yaw)));
     }
 }
 ```
 
-This class, in essence, stores the view matrix, which can be modified by the different methods that it provides to change its position, to
-apply rotation or to displace around the scene. It uses JOML's `Float3`, `Float2` and `Float4x4` types: the `forward`, `right` and `up`
-displacement vectors are computed from the pitch and yaw angles with trigonometric functions, and `recalculate` builds the view matrix with
-JOML's `rotateX`, `rotateY` and `translate` methods.
+This class, in essence, stores the view matrix, which can be modified by the different methods that it provides to change its position, to apply rotation or to displace around the scene. It uses the JOML library to calculate up and forward vectors to displace.
 
 The camera is now part of the scene:
 
@@ -584,14 +482,14 @@ We will see later on how to use the camera while recording the render commands.
 
 ## Completing the changes
 
-Now it is time to modify the `ScnRender` class. We start by defining new attributes for the data associated to the camera. We will use a new
+Now it is time to modify the `ScnRender` class. We start by defining new attributes for the data associated to the camera. We will new
 camera view matrix in the vertex shader:
 
 ```java
 public class ScnRender {
     ...
     private static final String DESC_ID_VIEW = "SCN_DESC_ID_VIEW";
-    ...
+    ....
     private final VkBuffer[] buffViewMatrices;
     ...
     public ScnRender(VkCtx vkCtx, EngCtx engCtx) {
@@ -612,9 +510,9 @@ public class ScnRender {
 }
 ```
 
-We will need a buffer per frame in flight to store view matrices. Unlike the projection matrix, the contents of the view matrix will change
-from frame to frame, so to avoid modifying the data while we render, we need this array. We also need to include these buffers in the
-`cleanup` method. The `createHostVisibleBuffs` is similar to the `createHostVisibleBuff` but returns an array of buffers and creates a
+We will need a buffer per swap chain image to store view matrices. Unlike the projection matrix, the contents of the view matrix will change
+from frame to frame so to avoid modifying the data while we render, we need this array. We need to included these buffers also in the
+`cleanup` method. The `createHostVisibleBuffs` is similar to the  `createHostVisibleBuff` but returning an array of buffers and creating a
 descriptor set for each of them:
 
 ```java
@@ -679,7 +577,7 @@ public class ScnRender {
                     VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT,
                     VK_ACCESS_2_NONE, VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT,
                     VK_IMAGE_ASPECT_COLOR_BIT);
-            VkUtils.imageBarrier(stack, cmdHandle, attDepth[imageIndex].getImage().getVkImage(),
+            VkUtils.imageBarrier(stack, cmdHandle, depthAttachments[imageIndex].getImage().getVkImage(),
                     VK_IMAGE_LAYOUT_UNDEFINED, VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL,
                     VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
                     VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
@@ -733,13 +631,13 @@ public class ScnRender {
 }
 ```
 
-You can see that we get the buffer associated to the correct frame to copy the view matrix, and include the associated descriptor set in
+You can see that we get the buffer associated to the correct frame to dump the view matrix, and include the associated descriptor set in
 the list of bindings. You may notice that we are using the `getDescSet` method that requires an index to retrieve the proper descriptor set
-(remember that we created a list of them). The recording of drawing commands for the entities has now been extracted to the `renderEntities`
-method, whose last parameter is a flag to control which entities we draw: the ones that have transparent materials or the ones that do not.
+(remember that we created a list of them). The recording of drawing commands for the entities has now been extract to the `renderEntities`
+which last parameters is a flag to control which entities we draw, the ones hat have transparent materials or the ones that not.
 
-The `renderEntities` code is similar to the one used in the previous chapter; we simply filter entities according to this transparency
-criterion:
+The `renderEntities` code is similar to the one used in previous chapter, we simply just filter entities according to this transparency
+criteria:
 
 ```java
 public class ScnRender {
@@ -760,7 +658,7 @@ public class ScnRender {
                 int numMeshes = vulkanMeshList.size();
                 for (int j = 0; j < numMeshes; j++) {
                     var vulkanMesh = vulkanMeshList.get(j);
-                    String materialId = vulkanMesh.materialId();
+                    String materialId = vulkanMesh.materialdId();
                     int materialIdx = materialsCache.getPosition(materialId);
                     VulkanMaterial vulkanMaterial = materialsCache.getMaterial(materialId);
                     if (vulkanMaterial == null) {
@@ -809,7 +707,7 @@ void main()
 }
 ```
 
-The fragment shader (`scn_frg.glsl`) needs to be updated because we need to update descriptor sets numbers:
+The fragment shader (`fwd_fragment.glsl`) needs to be updated because we need to update descriptor sets numbers:
 ```glsl
 #version 450
 
@@ -824,8 +722,7 @@ struct Material {
     vec4 diffuseColor;
     uint hasTexture;
     uint textureIdx;
-    uint padding1;
-    uint padding2;
+    uint padding[2];
 };
 
 layout(set = 2, binding = 0) readonly buffer MaterialUniform {
@@ -863,9 +760,7 @@ public class Render {
 }
 ```
 
-The last step is to change the `Main` class to use the camera and a new model. In this case we will be using the famous Sponza model (we are
-using the models from [GitHub - KhronosGroup/glTF-Sample-Models: glTF Sample Models](https://github.com/KhronosGroup/glTF-Sample-Models)).
-We have modified `input` method to update the camera position with the mouse movement when pressing the right button:
+The last step is to change the `Main` class to use the camera and a new model. In this case we will be using the famous Sponza model (we are using the models from [GitHub - KhronosGroup/glTF-Sample-Models: glTF Sample Models](https://github.com/KhronosGroup/glTF-Sample-Models)). We have modified the `input` to update the camera position with the mouse movement when pressing the right button:
 
 ```java
 public class Main implements IGameLogic {
@@ -899,9 +794,9 @@ public class Main implements IGameLogic {
 
         MouseInput mi = window.getMouseInput();
         if (mi.isRightButtonPressed()) {
-            Float2 deltaPos = mi.getDeltaPos();
-            camera.addRotation((float) Math.toRadians(-deltaPos.y() * MOUSE_SENSITIVITY),
-                    (float) Math.toRadians(-deltaPos.x() * MOUSE_SENSITIVITY));
+            Vector2f deltaPos = mi.getDeltaPos();
+            camera.addRotation((float) Math.toRadians(-deltaPos.y * MOUSE_SENSITIVITY),
+                    (float) Math.toRadians(-deltaPos.x * MOUSE_SENSITIVITY));
         }
     }
     ...
@@ -920,7 +815,7 @@ public class Main implements IGameLogic {
 
         ModelData sponzaModel = ModelLoader.loadModel("resources/models/sponza/Sponza.json");
         models.add(sponzaModel);
-        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Float3(0.0f, 0.0f, 0.0f));
+        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Vector3f(0.0f, 0.0f, 0.0f));
         scene.addEntity(sponzaEntity);
 
         List<MaterialData> materials = new ArrayList<>(ModelLoader.loadMaterials("resources/models/sponza/Sponza_mat.json"));
@@ -940,8 +835,7 @@ public class Main implements IGameLogic {
 }
 ```
 
-With all of these changes you will be able to see the Sponza model. You will be able to move around the scene, and you can check that
-transparent objects are properly rendered.
+With all of these changes you will be able to see the Sponza model. You will be able to move around the scene, and you can check that transparent objects are properly rendered.
 
 <img src="rc09-screen-shot.png" title="" alt="Screen Shot" data-align="center">
 

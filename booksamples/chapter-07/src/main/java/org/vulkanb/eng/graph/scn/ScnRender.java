@@ -1,6 +1,6 @@
 package org.vulkanb.eng.graph.scn;
 
-import org.joml2.Float4x4;
+import org.joml.Matrix4f;
 import org.lwjgl.system.*;
 import org.lwjgl.util.shaderc.Shaderc;
 import org.lwjgl.vulkan.*;
@@ -36,7 +36,7 @@ public class ScnRender {
     public ScnRender(VkCtx vkCtx) {
         clrValueColor = VkClearValue.calloc().color(
                 c -> c.float32(0, 0.0f).float32(1, 0.0f).float32(2, 0.0f).float32(3, 0.0f));
-        clrValueDepth = VkClearValue.calloc().depthStencil(ds -> ds.depth(1.0f));
+        clrValueDepth = VkClearValue.calloc().color(c -> c.float32(0, 1.0f));
         attDepth = createDepthAttachments(vkCtx);
         attInfoColor = createColorAttachmentsInfo(vkCtx, clrValueColor);
         attInfoDepth = createDepthAttachmentsInfo(vkCtx, attDepth, clrValueDepth);
@@ -90,7 +90,7 @@ public class ScnRender {
             var attachments = VkRenderingAttachmentInfo.calloc()
                     .sType$Default()
                     .imageView(depthAttachments[i].getImageView().getVkImageView())
-                    .imageLayout(VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL)
+                    .imageLayout(VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)
                     .loadOp(VK_ATTACHMENT_LOAD_OP_CLEAR)
                     .storeOp(VK_ATTACHMENT_STORE_OP_DONT_CARE)
                     .clearValue(clearValue);
@@ -137,10 +137,7 @@ public class ScnRender {
     }
 
     private static ShaderModule[] createShaderModules(VkCtx vkCtx) {
-        boolean compile = EngCfg.getInstance().isShaderRecompilation()
-                || !new java.io.File(VERTEX_SHADER_FILE_SPV).exists()
-                || !new java.io.File(FRAGMENT_SHADER_FILE_SPV).exists();
-        if (compile) {
+        if (EngCfg.getInstance().isShaderRecompilation()) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }
@@ -242,9 +239,9 @@ public class ScnRender {
         renderInfo = createRenderInfo(vkCtx, attInfoColor, attInfoDepth);
     }
 
-    private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 projMatrix, Float4x4 modelMatrix) {
-        projMatrix.storeCM(pushConstBuff);
-        modelMatrix.storeCMAbsolute(VkUtils.MAT4X4_SIZE, pushConstBuff);
+    private void setPushConstants(VkCommandBuffer cmdHandle, Matrix4f projMatrix, Matrix4f modelMatrix) {
+        projMatrix.get(pushConstBuff);
+        modelMatrix.get(VkUtils.MAT4X4_SIZE, pushConstBuff);
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0, pushConstBuff);
     }
 }

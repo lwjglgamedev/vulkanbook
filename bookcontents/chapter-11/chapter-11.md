@@ -1,32 +1,28 @@
 # Chapter 11 - Post processing
 
-In this chapter we will implement a post-processing stage. We will render to a buffer instead of directly rendering to a swap chain image
-and once we have finished we will apply some effects such as FXAA filtering and gamma correction.
+In this chapter we will implement a post-processing stage. We will render to a buffer instead of directly rendering to a swap chain image and once we have finished we
+will apply some effects such as FXAA filtering and gamma correction.
 
-You can find the complete source code for this chapter
-[here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-11).
+You can find the complete source code for this chapter [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-11).
 
 ## Specialization constants
 
-We will first introduce a new concept, specialization constants, which are a way to update constants in shaders at module loading time. That
-is, we can modify the value of a constant without the need to recompile the shader. We will use this concept in some of the shaders in this
-chapter. This is an example of a specialization constant defined in GLSL:
+We will first introduce a new concept, specialization constants, which are a way to update constants in shaders at module loading time. That is, we can
+modify the value of a constant without the need to recompile the shader. We will use this concept in some of the shaders in this chapter. This is an example
+of a specialization constant defined in GLSL
 
 ```glsl
 layout (constant_id = 0) const int SAMPLE_CONSTANT = 33;
 ```
 
-We can modify the value above when creating the pipeline, without recompiling the shader. If we do not set the values for the specialization
-constants we will just use the value assigned in the shader.
+We can modify the value above when creating the pipeline, without recompiling the shader. If we do not set the values for the specialization constants we will
+just use the value assigned in the shader.
 
-Specialization constants, for a shader, are defined by using the `VkSpecializationInfo` structure which basically defines the following
-fields:
-
-- `pData`: a pointer to a buffer which will hold the data for the specialization constants.
+Specialization constants, for a shader, are defined by using the `VkSpecializationInfo` structure which basically defines the following fields:
+- `pData`:  a Pointer to a buffer which will hold the data for the specialization constants.
 - `pMapEntries`: A map of entries, having one entry per specialization constant.
 
 Each entry is modeled by the `VkSpecializationMapEntry` struct which has the following fields:
-
 - `constantID`: The identifier of the constant in the SPIR-V file (The number associated to the `constant_id` field).
 - `offset`: The byte offset of the specialization constant value within the supplied data buffer.
 - `size`: The size in bytes of the constant.
@@ -50,7 +46,7 @@ public class ShaderModule {
 }
 ```
 
-We need to modify the `Pipeline` class to use `VkSpecializationInfo` when creating the shader stages:
+We need to modify the `Pipeline` class to use the `VkSpecializationInfo` information when creating the shader stages:
 
 ```java
 public class Pipeline {
@@ -79,8 +75,8 @@ public class Pipeline {
 
 ## Rendering to an attachment
 
-We will start by modifying the `ScnRender` class to use its own attachment for color output instead of using swap chain images. If you
-recall, we already had attachments for depth information. The changes in the `ScnRender` class start like this:
+We will start by modifying the `ScnRender` class to use its own attachment for color output instead of using swap chain images. If you recall we already did have
+attachments for depth information. The changes in the `ScnRender` class start like this:
 
 ```java
 public class ScnRender {
@@ -96,7 +92,7 @@ public class ScnRender {
     public ScnRender(VkCtx vkCtx, EngCtx engCtx) {
         clrValueColor = VkClearValue.calloc().color(
                 c -> c.float32(0, 0.0f).float32(1, 0.0f).float32(2, 0.0f).float32(3, 0.0f));
-        clrValueDepth = VkClearValue.calloc().depthStencil(ds -> ds.depth(1.0f));
+        clrValueDepth = VkClearValue.calloc().color(c -> c.float32(0, 1.0f));
         attColor = createColorAttachment(vkCtx);
         attDepth = createDepthAttachment(vkCtx);
         attInfoColor = createColorAttachmentInfo(attColor, clrValueColor);
@@ -108,9 +104,9 @@ public class ScnRender {
 }
 ```
 
-We will now have two attachments, one for the color data and one for the depth data. We will not have separate instances per swap chain
-image to avoid wasting too much memory; we will manage synchronization differently. We now need to create an Attachment (image and image
-view) for outputting color, therefore we need a `createColorAttachment` method:
+We will have now two attachments, one for the color data and one for the depth data. We will not have separate instances per swap chain images
+to avoid waisting too much memory, we will manage synchronization differently. We now need to create an Attachment (image and image view) for outputting color,
+therefore we need a `createColorAttachment` method:
 
 ```java
 public class ScnRender {
@@ -125,8 +121,7 @@ public class ScnRender {
 }
 ```
 
-The method just creates an attachment whose dimensions are equal to the swap chain images. The `createColorAttachmentInfo` method needs to
-be updated:
+The method just creates an attachment which dimensions are equal to the swap chain images. The `createColorAttachmentInfo` method needs to be updated:
 
 ```java
 public class ScnRender {
@@ -144,9 +139,9 @@ public class ScnRender {
 }
 ```
 
-In addition to just having a single `VkRenderingAttachmentInfo.Buffer`, the `imageLayout` is now `VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL`
-instead of being `VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL_KHR` since the image is not related to the swap chain now. The methods
-`createDepthAttachment` and `createDepthAttachmentInfo` are like this:
+In addition to just having a single `VkRenderingAttachmentInfo.Buffer`, the `imageLayout` is now `VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL` instead of being
+`VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL_KHR` since the image is not related to the swap chain now. The methods `createDepthAttachment` and `createDepthAttachmentInfo` are
+like this:
 
 ```java
 public class ScnRender {
@@ -171,7 +166,7 @@ public class ScnRender {
 }
 ```
 
-The `createRenderInfo` method also needs to be simplified since we do not have arrays of rendering information:
+The `createRenderInfo` method needs also to be simplified since we do not have arrays of rendering information:
 
 ```java
 public class ScnRender {
@@ -198,8 +193,7 @@ public class ScnRender {
 }
 ```
 
-The `createPipeline` method needs to be updated to set the color format to the one used by the `ScnRender` class, instead of using the one
-used in the swap chain:
+The `createPipeline` method needs to be updated to set the color format to the one used by `ScnRender` class, instead of using the one used by in the swap chain:
 
 ```java
 public class ScnRender {
@@ -229,10 +223,7 @@ The `createShaderModules` method needs to be updated due to the specialization c
 public class ScnRender {
     ...
     private static ShaderModule[] createShaderModules(VkCtx vkCtx) {
-        boolean compile = EngCfg.getInstance().isShaderRecompilation()
-                || !new java.io.File(VERTEX_SHADER_FILE_SPV).exists()
-                || !new java.io.File(FRAGMENT_SHADER_FILE_SPV).exists();
-        if (compile) {
+        if (EngCfg.getInstance().isShaderRecompilation()) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }
@@ -245,7 +236,7 @@ public class ScnRender {
 }
 ```
 
-We need to update the `cleanup` method and add a *getter* for the color attachment (we will use it in new render classes).
+We need to update the `cleanup` method and add a *getter* for the color attachment (we will use it in new render classes)
 
 ```java
 public class ScnRender {
@@ -267,7 +258,7 @@ public class ScnRender {
 }
 ```
 
-We also need to update the `render` method to use the color attachment that we have created:
+We need also to update the `render` method to use the color attachment that we have created:
 
 ```java
 public class ScnRender {
@@ -330,11 +321,11 @@ public class ScnRender {
 }
 ```
 
-You can see that we no longer need the `imageIndex` attribute, nor do we need to index render information by it. There is, however, one
-relevant change. We no longer need the final barrier to set the layout to presentation mode. We will not use the color attachment to present
-it. Instead, we will use it to post-process it and finally, copy it to the swap chain image.
+You can see that we no longer need the `imageIndex` attribute and no need to index render information by it. There is, however, one relevant change.
+We no longer need the final barrier to set the layout to presentation model. We will not use the color attachment to present it. Instead,
+we will use it to post-process it and finally, copy it to the swap chain image.
 
-Finally, the `resize` method also needs to be updated due to the change in the attachments:
+Finally, the `resize` method needs also to be updated due to the change in the attachments:
 
 ```java
 public class ScnRender {
@@ -360,9 +351,9 @@ public class ScnRender {
 
 ## Post processing
 
-We will use a post-processing stage to filter the rendered results and to apply tone correction. We will perform this by rendering a quad to
-the screen using the attachment used for rendering in the `ScnRender` class as a texture to render to another image attachment applying the
-filtering and tone correction actions. This will be done in a new class named `PostRender`. The class starts like this:
+We will use a post processing stage to filter the rendered results and to apply tone correction. We will perform this by rendering a quad to the screen using
+the attachment used for rendering in the `ScnRender` class as a texture to render to another image attachment applying the filtering and tone correction actions.
+This will be done in a new class named `PostRender`. The class starts like this:
 
 ```java
 package org.vulkanb.eng.graph.post;
@@ -431,10 +422,9 @@ public class PostRender {
 }
 ```
 
-As you can see, it is quite similar to the other render class. In this case we just create a color attachment (no need for depth
-attachment). We will need a texture sampler to access the output attachment coming from the `ScnRender` class, which is received as a
-parameter in the `srcAttachment` variable. We will need a descriptor set to access that texture and another one to store screen dimensions.
-We have added a new constant in the `VkUtils` class to model the size of a `vec2`.
+As you can see is quite similar to the other render class. In this case we just create a color attachment (no need for depth attachment). We will need a texture
+sampler to access the output attachment coming from the `ScnRender` class, which is received as a parameter in the `srcAttachment` variable. We will need a descriptor
+set to access that texture and another one to store screen dimensions. We have added a new constant in the `VkUtils` class to model the size of a `vec2`.
 
 
 ```java
@@ -445,8 +435,8 @@ public class VkUtils {
 }
 ```
 
-Back to the `PostRender` class, the methods associated with the creation of the output attachment, pipeline and render information are
-similar to the ones used in the `ScnRender` class:
+Back to the `PostRender` class, the methods associated to the creation of the output attachment, pipeline and render information are similar to the ones used in the
+`ScnRender` class:
 
 ```java
 public class PostRender {
@@ -496,7 +486,7 @@ public class PostRender {
 }
 ```
 
-You may have noticed that, when creating the pipeline, we are using a new class named `EmptyVtxBuffStruct`. This class is defined like this:
+You may have noticed that, when creating the pipeline we are using a new class named `EmptyVtxBuffStruct`. This class is defined like this:
 
 ```java
 package org.vulkanb.eng.graph.vk;
@@ -522,11 +512,10 @@ public class EmptyVtxBuffStruct {
 }
 ```
 
-We just define an empty structure. Remember that we will just be drawing a quad, and in order to do so, we do not even need to bind any
-vertex or index buffer. We will see how this is done in the shader.
+We just define an empty structure. Remember that we will just be drawing a quad, and in order to do so, we do not even need to bind to some vertices or indices
+buffer. We will see how this is done in the shader.
 
-As mentioned before, we will need a descriptor set to use a uniform which will store screen size (created in the constructor using
-`frgUniformDescSetLayout`). The `createAttDescSet` method is where we create the descriptor set used to access the source attachment:
+As mentioned before, we will need a descriptor set to use a uniform which will store screen size. The `createAttDescSet` method is where this is done:
 
 ```java
 public class PostRender {
@@ -542,8 +531,7 @@ public class PostRender {
 }
 ```
 
-We will use a specialization constant to control whether we apply FXAA filtering or not. You may have noticed that we defined a
-`SpecConstants` class to set this up:
+We will use a specialization constant to control if we apply FXAA filtering or not. You may have noticed that we defined a `SpecConstants` class to set this up:
 
 ```java
 package org.vulkanb.eng.graph.post;
@@ -590,10 +578,8 @@ public class SpecConstants {
 }
 ```
 
-We just create one entry, which uses a buffer to host one integer, which will model a flag to use FXAA or not. We just get the value of the
-flag from a new configuration parameter of the `EngCfg` class. Please notice that we need to keep track of the buffer and the
-`VkSpecializationInfo` data until we have created the pipeline that uses the shader modules associated with the specialization constants.
-The new configuration parameter is defined like this:
+We just crate one entry, which uses a buffer to host one integer, which will model a flag to use FXAA or not. We just get the value of the flag from a new configuration
+parameter of the `EngCfg` class. Please notice that we need to keep track of the buffer and the `VkSpecializationInfo` data until we have created the pipeline which uses the shader modules associated to the specialization constants. The new configuration parameter is defined like this:
 
 ```java
 public class EngCfg {
@@ -612,16 +598,13 @@ public class EngCfg {
 }
 ```
 
-Back to the `PostRender` class, we need to pass an instance of `SpecConstants` to the `ShaderModule` constructor of the fragment shader.
+Back to the `PostRender` class, we need to pass the instance to `SpecConstants` in the `ShaderModule` constructor of the fragment shader.
 
 ```java
 public class PostRender {
     ...
     private static ShaderModule[] createShaderModules(VkCtx vkCtx, SpecConstants specConstants) {
-        boolean compile = EngCfg.getInstance().isShaderRecompilation()
-                || !new java.io.File(VERTEX_SHADER_FILE_SPV).exists()
-                || !new java.io.File(FRAGMENT_SHADER_FILE_SPV).exists();
-        if (compile) {
+        if (EngCfg.getInstance().isShaderRecompilation()) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }
@@ -719,17 +702,15 @@ public class PostRender {
 }
 ```
 
-First, we transition the output attachment used by the `ScnRender` class to `VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL`, since we will be
-using this attachment as a source and will not be modifying it. We need this to happen when we reach
-`VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT` stage and to access it in read-only mode (`VK_ACCESS_2_SHADER_READ_BIT`). This is achieved with
-the first barrier. We also need to ensure that the output attachment of this class is in `VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL` layout
-by setting the second barrier. After that, we just bind the pipeline, set the viewport and scissor, bind the descriptor sets and perform a
-call to `vkCmdDraw`. With this call we just draw 3 vertices without needing to bind any vertex or index buffer. Remember that we will just
-need to render a quad in clip space, so we do not even need the coordinates; we will generate them in the vertex shader. We will not even
-use two triangles to render a quad, one single triangle is enough for us to achieve the same effect. We will see how it is done in the
-vertex shader.
+First, we transition the output attachment used by the `ScnRender` class to `VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL`, since we will be using this attachment
+as a source, we will not be modifying it. We need this to happen when we reach `VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT` stage and to access in read only mode
+(`VK_ACCESS_2_SHADER_READ_BIT`). This is achieved with the first barrier. We need also to ensure that the output attachment of this class is in
+`VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL` layout by setting the second barrier. After that, we just bind the pipeline, set the view port and scissors, bind
+the descriptor sets and perform a call to `vkCmdDraw`. With this call we just draw 3 vertices without needing to bind any vertex or index buffer. Remember
+that we will just need to render a quad in clip space, so we do not need even the coordinates, we will generate them using the vertex fragment. We will not 
+even using two triangles to render a quad, one single triangle is enough for us to achieve the same effect. We will see how it is done in the  vertex shader.
 
-We need to define the method to set the screen size dimensions to the associated buffer and to create a `resize` method:
+We to define the method to set the screen size dimensions to the associated buffer and to create a `resize` method:
 
 ```java
 public class PostRender {
@@ -751,7 +732,7 @@ public class PostRender {
 
     private void setScrSizeBuffer(VkCtx vkCtx) {
         long mappedMemory = scrSizeBuff.map(vkCtx);
-        FloatBuffer dataBuff = MemoryUtil.memFloatBuffer(mappedMemory, (int) (scrSizeBuff.getRequestedSize() / VkUtils.FLOAT_SIZE));
+        FloatBuffer dataBuff = MemoryUtil.memFloatBuffer(mappedMemory, (int) scrSizeBuff.getRequestedSize());
         VkExtent2D swapChainExtent = vkCtx.getSwapChain().getSwapChainExtent();
         dataBuff.put(0, swapChainExtent.width());
         dataBuff.put(1, swapChainExtent.height());
@@ -760,7 +741,7 @@ public class PostRender {
 }
 ```
 
-Now it is the turn for the vertex shader `post_vtx.glsl`:
+Now it is turn for the vertex shader `post_vtx.glsl`:
 
 ```glsl
 #version 450
@@ -776,26 +757,22 @@ void main()
 
 So let's dissect what `outTextCoord` will be depending on the value of `gl_VertexIndex`:
 
-- For the first vertex, `gl_VertexIndex` will have the value `0`, shifting one position to the left will just be also `0` and performing an
-AND operation with `2` (`0b10`)
+- For the first vertex, `gl_VertexIndex` will have the value `0`, shifting one position to the left will just be also `0` and performing an AND operation with `2` (`0b10`)
 will just be also `0` for the `x` coordinate of `outTextCoord`. The `y` coordinate will be also `0`. So we will have (`0`, `0`).
-- For the second vertex, `gl_VertexIndex` will have the value `1` (`0b01`), shifting one position will be `2` (`0b10`) and performing an
-AND operation with `2` (`0b10`) will
-be `2` (`0b10`) for the `x` coordinate of `outTextCoord`. The `y` coordinate will be `0`. So we will have (`2`, `0`).
-- For the third vertex, `gl_VertexIndex` will have the value `2` (`0b10`), shifting one position will be `4` (`0b100`) and performing an
-AND operation with `2` (`0b10`) will
-be `0` (`0b00`) for the `x` coordinate of `outTextCoord`. The `y` coordinate will be `2`. So we will have (`0`, `2`).
+- For the second vertex, `gl_VertexIndex` will have the value `1` (`0b01`), shifting one position will be `1` (`0b10`) and performing an AND operation with `2` (`0b10`) will
+be `2` (`0b10`) for the `x` coordinate of `outTextCoord`. The `y`coordinate will be `0`. So we will have (`2`, `0`).
+- For the second vertex, `gl_VertexIndex` will have the value `2` (`0b10`), shifting one position will be `0` (`0b00`) and performing an AND operation with `2` (`0b10`) will
+be `2` (`0b00`) for the `x` coordinate of `outTextCoord`. The `y`coordinate will be `2`. So we will have (`0`, `2`).
 
-Now, let's review what the value of `gl_Position` will be depending on the value of `outTextCoord`:
+Now, let's review what will be the value of `gl_Position` will be depending on the value of `outTextCoord`:
 - For the first vertex, we will have (`0`, `0`) for `outTextCoord`, so `gl_Position` will be (`-1`, `1`, `0`, `1`).
 - For the second vertex, we will have (`2`, `0`) for `outTextCoord`, so `gl_Position` will be (`3`, `1`, `0`, `1`).
 - For the third vertex, we will have (`0`, `2`) for `outTextCoord`, so `gl_Position` will be (`-1`, `-3`, `0`, `1`).
 
-The next figure shows the resulting triangle with texture coordinates in red and position in green and, with a dashed line, the quad that is
-within clip space coordinates ([-1,1], [1, -1]). As you can see by drawing a triangle we get a quad within clip space that we will use to
-generate the post-processing image.
+The next figure shows the resulting triangle with texture coordinates in red and position in green and with dashed line the quad that is within clip space coordinates
+([-1,1], [1, -1]). As you can see by drawing a triangle we get a quad within clip space that we will use to generate the post-processing image.
 
-![quad](./rc11-quad.svg)
+[quad](./rc11-quad.svg)
 
 The fragment shader is defined like this:
 
@@ -882,20 +859,18 @@ void main() {
 }
 ```
 
-We use the specialization constant flag that enables / disables FXAA filtering. As you can see, the `inputTexture` descriptor set is the
-result of the scene rendering stage. FXAA implementation has been obtained from [here](https://mini.gmshaders.com/p/gm-shaders-mini-fxaa).
+We use the specialization constant flag that enables / disables FXAA filtering. As you can see the `inputTexture` descriptor set is the result of the scene rendering
+stage. FXAA implementation has been obtained from [here](https://mini.gmshaders.com/p/gm-shaders-mini-fxaa).
 
 ## Copying to the swap chain
 
 In order to copy the processed image to the swap chain, we have two possibilities:
-- We can just use the post-processing image as an input attachment and render a quad to copy each fragment.
-- We can copy the image using `vkCmdBlitImage` and `vkCmdCopyImage`.
+- We can just use the post processing image as an input attachment and render a quad to copy each fragment.
+- We can copy the image using `vkCmdBlitImage` and `vkCmdCopyImage` to copy the post processing image contents.
 
-We will choose the first option, since it seems to be equally performant and does not impose any restrictions in terms of differences in
-sampling between images.
+We will chose the first option, since it seems to be equally performant and does not impose any restriction sin terms in difference on sampling between images.
 
-The process will be similar to the post-processing stage but much simpler. We will just create a class named `SwapChainRender` which is
-defined like this:
+The process will be similar to post processing stage but much more simpler. We will just create a class named `SwapChainRender` which is defined like this:
 
 ```java
 package org.vulkanb.eng.graph.swap;
@@ -910,6 +885,7 @@ import java.nio.LongBuffer;
 import java.util.Arrays;
 
 import static org.lwjgl.vulkan.KHRSwapchain.VK_IMAGE_LAYOUT_PRESENT_SRC_KHR;
+import static org.lwjgl.vulkan.KHRSynchronization2.VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL_KHR;
 import static org.lwjgl.vulkan.VK13.*;
 
 public class SwapChainRender {
@@ -966,7 +942,7 @@ public class SwapChainRender {
             attachments.get(0)
                     .sType$Default()
                     .imageView(swapChain.getImageView(i).getVkImageView())
-                    .imageLayout(VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL)
+                    .imageLayout(VK_IMAGE_LAYOUT_ATTACHMENT_OPTIMAL_KHR)
                     .loadOp(VK_ATTACHMENT_LOAD_OP_CLEAR)
                     .storeOp(VK_ATTACHMENT_STORE_OP_STORE)
                     .clearValue(clearValue);
@@ -1007,10 +983,7 @@ public class SwapChainRender {
     }
 
     private static ShaderModule[] createShaderModules(VkCtx vkCtx) {
-        boolean compile = EngCfg.getInstance().isShaderRecompilation()
-                || !new java.io.File(VERTEX_SHADER_FILE_SPV).exists()
-                || !new java.io.File(FRAGMENT_SHADER_FILE_SPV).exists();
-        if (compile) {
+        if (EngCfg.getInstance().isShaderRecompilation()) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }
@@ -1100,8 +1073,8 @@ public class SwapChainRender {
 }
 ```
 
-In this case, we need to use the memory barriers to first set the swap chain image to `VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL` layout
-and, after the render is finished, to the `VK_IMAGE_LAYOUT_PRESENT_SRC_KHR` layout so it is ready to be presented.
+In this case, we need to use the memory barriers to first set the swap chain image in `VK_IMAGE_LAYOUT_COLOR_ATTACHMENT_OPTIMAL` layout and after the render is finished in
+the `VK_IMAGE_LAYOUT_PRESENT_SRC_KHR` layout to be ready to be presented.
 
 The vertex shader (`swap_vtx.glsl`) is identical to the one used in the post-processing stage:
 
@@ -1172,12 +1145,11 @@ public class Render {
         postRender.render(vkCtx, cmdBuffer, scnRender.getAttColor());
 
         int imageIndex;
-        boolean needsResize = resize || engCtx.window().isResized();
-        if (needsResize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame])) < 0) {
-            recordingStop(cmdBuffer);
+        if (resize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame])) < 0) {
             resize(engCtx);
             return;
         }
+
         swapChainRender.render(vkCtx, cmdBuffer, postRender.getAttachment(), imageIndex);
 
         recordingStop(cmdBuffer);
@@ -1197,13 +1169,12 @@ public class Render {
 }
 ```
 
-As you can see, since we are not rendering now to swap chain images, we can record the render commands for the `ScnRender` and `PostRender`
-classes prior to acquiring the current swap chain image.
+As you can see, since we are not rendering now to swap chain images, we can record the render commands for the `ScnRender` and `PostRender` classes prior to 
+acquiring current swap chain image.
 
-There is also a key change that we need to perform. When setting the surface format, previously we tended to use `VK_FORMAT_B8G8R8A8_SRGB`
-which performed automatic gamma correction. Now, we will be doing gamma correction manually in the post-processing stage (this will prevent
-issues when using other stages, such as GUI drawing, that also apply gamma correction). Therefore, we need to change that format to this
-one: `VK_FORMAT_B8G8R8A8_UNORM`:
+There is also a key important change that we need to perform. When setting the surface format, previously we tended to use `VK_FORMAT_B8G8R8A8_SRGB` which preformed
+automatic gamma correction automatically. Now, we will be doing gamma correction manually in the post-processing stage (this will prevent to have issues when
+using other stages, such as GUI drawing, that apply also gamma correction). Therefore, we need to change that format to this one: `VK_FORMAT_B8G8R8A8_UNORM`:
 
 ```java
 public class Surface {
@@ -1227,7 +1198,7 @@ public class Surface {
 }
 ```
 
-Finally, we also need to modify the `Image` class to store image dimensions and provide the associated *getters*:
+Finally, we need also to modify the `Image` class to store image dimensions and provide the associated *getters*:
 
 ```java
 public class Image {

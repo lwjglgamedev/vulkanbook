@@ -20,7 +20,7 @@ public class LightRender {
     private static final int COLOR_FORMAT = VK_FORMAT_R32G32B32A32_SFLOAT;
     private static final String DESC_ID_ATT = "LIGHT_DESC_ID_ATT";
     private static final String DESC_ID_LIGHTS = "LIGHT_DESC_ID_LIGHTS";
-    private static final String DESC_ID_SCENE = "LIGHT_DESC_ID_SCENE";
+    private static final String DESC_ID_SCENE = "LIGHT_DESC_ID_SCENE ";
     private static final String DESC_ID_SHADOW_MATRICES = "LIGHT_DESC_ID_SHADOW_MATRICES";
     private static final String FRAGMENT_SHADER_FILE_GLSL = "resources/shaders/light_frg.glsl";
     private static final String FRAGMENT_SHADER_FILE_SPV = FRAGMENT_SHADER_FILE_GLSL + ".spv";
@@ -52,8 +52,8 @@ public class LightRender {
         lightSpecConsts = new LightSpecConsts();
         ShaderModule[] shaderModules = createShaderModules(vkCtx, lightSpecConsts);
 
-        var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, false);
+        var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
+                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, true);
         textureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
         int numAttachments = attachments.size();
         DescSetLayout.LayoutInfo[] descSetLayouts = new DescSetLayout.LayoutInfo[numAttachments + 1];
@@ -138,10 +138,7 @@ public class LightRender {
     }
 
     private static ShaderModule[] createShaderModules(VkCtx vkCtx, LightSpecConsts lightSpecConsts) {
-        boolean compile = EngCfg.getInstance().isShaderRecompilation()
-                || !new java.io.File(VERTEX_SHADER_FILE_SPV).exists()
-                || !new java.io.File(FRAGMENT_SHADER_FILE_SPV).exists();
-        if (compile) {
+        if (EngCfg.getInstance().isShaderRecompilation()) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }
@@ -212,9 +209,8 @@ public class LightRender {
             }
             VkUtils.imageBarrier(stack, cmdHandle, mrtAttachments.getDepthAttachment().getImage().getVkImage(),
                     VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                    VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
-                    VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-                    VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_ACCESS_2_SHADER_READ_BIT,
+                    VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                    VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_2_SHADER_READ_BIT,
                     VK_IMAGE_ASPECT_DEPTH_BIT);
 
             VkUtils.imageBarrier(stack, cmdHandle, shadowAttachment.getImage().getVkImage(),
@@ -288,7 +284,7 @@ public class LightRender {
         int numCascades = cascadeDataList.size();
         for (int i = 0; i < numCascades; i++) {
             CascadeData cascadeData = cascadeDataList.get(i);
-            cascadeData.getProjViewMatrix().storeCMAbsolute(offset, dataBuff);
+            cascadeData.getProjViewMatrix().get(offset, dataBuff);
             dataBuff.putFloat(offset + VkUtils.MAT4X4_SIZE, cascadeData.getSplitDistance());
             offset += VkUtils.MAT4X4_SIZE + VkUtils.VEC4_SIZE;
         }
@@ -305,13 +301,13 @@ public class LightRender {
         int numLights = lights != null ? lights.length : 0;
         for (int i = 0; i < numLights; i++) {
             Light light = lights[i];
-            light.getPosition().storeAbsolute(offset, dataBuff);
+            light.getPosition().get(offset, dataBuff);
             offset += VkUtils.VEC3_SIZE;
             dataBuff.putInt(offset, light.isDirectional() ? 1 : 0);
             offset += VkUtils.INT_SIZE;
             dataBuff.putFloat(offset, light.getIntensity());
             offset += VkUtils.FLOAT_SIZE;
-            light.getColor().storeAbsolute(offset, dataBuff);
+            light.getColor().get(offset, dataBuff);
             offset += VkUtils.VEC3_SIZE;
         }
 
@@ -324,13 +320,13 @@ public class LightRender {
         ByteBuffer dataBuff = MemoryUtil.memByteBuffer(mappedMemory, (int) buff.getRequestedSize());
 
         int offset = 0;
-        scene.getCamera().getPosition().storeAbsolute(offset, dataBuff);
+        scene.getCamera().getPosition().get(offset, dataBuff);
         offset += VkUtils.VEC3_SIZE;
 
         dataBuff.putFloat(offset, scene.getAmbientLightIntensity());
         offset += VkUtils.FLOAT_SIZE;
 
-        scene.getAmbientLightColor().storeAbsolute(offset, dataBuff);
+        scene.getAmbientLightColor().get(offset, dataBuff);
         offset += VkUtils.VEC3_SIZE;
 
         Light[] lights = scene.getLights();
@@ -338,7 +334,7 @@ public class LightRender {
         dataBuff.putInt(offset, numLights);
         offset += VkUtils.INT_SIZE;
 
-        scene.getCamera().getViewMatrix().storeCMAbsolute(offset, dataBuff);
+        scene.getCamera().getViewMatrix().get(offset, dataBuff);
 
         buff.unMap(vkCtx);
     }

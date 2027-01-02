@@ -4,7 +4,6 @@ import org.lwjgl.system.*;
 import org.lwjgl.util.shaderc.Shaderc;
 import org.lwjgl.vulkan.*;
 import org.vulkanb.eng.EngCfg;
-import org.vulkanb.eng.graph.TextureCache;
 import org.vulkanb.eng.graph.vk.*;
 
 import java.nio.*;
@@ -113,10 +112,7 @@ public class PostRender {
     }
 
     private static ShaderModule[] createShaderModules(VkCtx vkCtx, SpecConstants specConstants) {
-        boolean compile = EngCfg.getInstance().isShaderRecompilation()
-                || !new java.io.File(VERTEX_SHADER_FILE_SPV).exists()
-                || !new java.io.File(FRAGMENT_SHADER_FILE_SPV).exists();
-        if (compile) {
+        if (EngCfg.getInstance().isShaderRecompilation()) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }
@@ -212,7 +208,7 @@ public class PostRender {
 
     private void setScrSizeBuffer(VkCtx vkCtx) {
         long mappedMemory = scrSizeBuff.map(vkCtx);
-        FloatBuffer dataBuff = MemoryUtil.memFloatBuffer(mappedMemory, (int) (scrSizeBuff.getRequestedSize() / VkUtils.FLOAT_SIZE));
+        FloatBuffer dataBuff = MemoryUtil.memFloatBuffer(mappedMemory, (int) scrSizeBuff.getRequestedSize());
         VkExtent2D swapChainExtent = vkCtx.getSwapChain().getSwapChainExtent();
         dataBuff.put(0, swapChainExtent.width());
         dataBuff.put(1, swapChainExtent.height());

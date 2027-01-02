@@ -1,7 +1,7 @@
 [
   {
-    "id": "wall-model-mat-0",
-    "texture_path": "resources/models/wall/wall.png",
+    "id": "box-mat-0",
+    "texture_path": "resources/models/box/BoxTexture.png",
     "normal_map_path": "",
     "metal_rough_map": "",
     "diffuse_color": {
@@ -10,11 +10,11 @@
       "z": 1.0,
       "w": 1.0
     },
-    "roughness_factor": 0.5,
+    "roughness_factor": 0.0,
     "metallic_factor": 0.0
   },
   {
-    "id": "wall-model-mat-1",
+    "id": "box-mat-1",
     "texture_path": "",
     "normal_map_path": "",
     "metal_rough_map": "",

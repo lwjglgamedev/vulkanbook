@@ -1,6 +1,6 @@
 package org.vulkanb.eng.graph.vk;
 
-import org.joml2.Float4x4;
+import org.joml.Matrix4f;
 import org.lwjgl.system.*;
 import org.lwjgl.vulkan.*;
 
@@ -23,15 +23,15 @@ public class VkUtils {
         // Utility class
     }
 
-    public static void copyMatrixToBuffer(VkCtx vkCtx, VkBuffer vkBuffer, Float4x4 matrix, int offset) {
+    public static void copyMatrixToBuffer(VkCtx vkCtx, VkBuffer vkBuffer, Matrix4f matrix, int offset) {
         long mappedMemory = vkBuffer.map(vkCtx);
         ByteBuffer matrixBuffer = MemoryUtil.memByteBuffer(mappedMemory, (int) vkBuffer.getRequestedSize());
-        matrix.storeCMAbsolute(offset, matrixBuffer);
+        matrix.get(offset, matrixBuffer);
         vkBuffer.unMap(vkCtx);
     }
 
     public static VkBuffer createHostVisibleBuff(VkCtx vkCtx, long buffSize, int usage, String id, DescSetLayout layout) {
-        var buff = new VkBuffer(vkCtx, buffSize, usage, VMA_MEMORY_USAGE_AUTO,
+        var buff = new VkBuffer(vkCtx, buffSize, usage, VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
                 VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
         Device device = vkCtx.getDevice();
         DescSet descSet = vkCtx.getDescAllocator().addDescSet(device, id, layout);
@@ -48,7 +48,7 @@ public class VkUtils {
         descAllocator.addDescSets(device, id, numBuffs, layout);
         DescSetLayout.LayoutInfo layoutInfo = layout.getLayoutInfo();
         for (int i = 0; i < numBuffs; i++) {
-            result[i] = new VkBuffer(vkCtx, buffSize, usage, VMA_MEMORY_USAGE_AUTO,
+            result[i] = new VkBuffer(vkCtx, buffSize, usage, VMA_MEMORY_USAGE_AUTO_PREFER_DEVICE,
                     VMA_ALLOCATION_CREATE_HOST_ACCESS_SEQUENTIAL_WRITE_BIT, VK_MEMORY_PROPERTY_HOST_VISIBLE_BIT);
             DescSet descSet = descAllocator.getDescSet(id, i);
             descSet.setBuffer(device, result[i], result[i].getRequestedSize(), layoutInfo.binding(), layoutInfo.descType());
@@ -95,6 +95,22 @@ public class VkUtils {
                 .pImageMemoryBarriers(imageBarrier);
 
         vkCmdPipelineBarrier2(cmdHandle, depInfo);
+    }
+
+    public static int memoryTypeFromProperties(VkCtx vkCtx, int typeBits, int reqsMask) {
+        int result = -1;
+        VkMemoryType.Buffer memoryTypes = vkCtx.getPhysDevice().getVkMemoryProperties().memoryTypes();
+        for (int i = 0; i < VK_MAX_MEMORY_TYPES; i++) {
+            if ((typeBits & 1) == 1 && (memoryTypes.get(i).propertyFlags() & reqsMask) == reqsMask) {
+                result = i;
+                break;
+            }
+            typeBits >>= 1;
+        }
+        if (result < 0) {
+            throw new RuntimeException("Failed to find memoryType");
+        }
+        return result;
     }
 
     public static void vkCheck(int err, String errMsg) {

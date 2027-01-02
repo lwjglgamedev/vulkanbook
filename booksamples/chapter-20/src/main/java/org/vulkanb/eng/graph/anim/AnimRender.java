@@ -28,6 +28,7 @@ public class AnimRender {
     private final Map<String, Integer> grpSizeMap;
     private final ComputePipeline pipeline;
     private final ByteBuffer pushConstBuff;
+    private final DescSetLayout stDescSetLayout;
 
     public AnimRender(VkCtx vkCtx) {
         fence = new Fence(vkCtx, true);
@@ -36,11 +37,14 @@ public class AnimRender {
         cmdPool = new CmdPool(vkCtx, computeQueue.getQueueFamilyIndex(), false);
         cmdBuffer = new CmdBuffer(vkCtx, cmdPool, true, true);
 
+        stDescSetLayout = new DescSetLayout(vkCtx, new DescSetLayout.LayoutInfo(VK_DESCRIPTOR_TYPE_STORAGE_BUFFER,
+                0, 1, VK_SHADER_STAGE_COMPUTE_BIT));
+
         ShaderModule shaderModule = createShaderModule(vkCtx);
         pushConstBuff = MemoryUtil.memAlloc(PUSH_CONSTANTS_SIZE);
 
-        CompPipelineBuildInfo buildInfo = new CompPipelineBuildInfo(shaderModule, new DescSetLayout[]{},
-                PUSH_CONSTANTS_SIZE);
+        CompPipelineBuildInfo buildInfo = new CompPipelineBuildInfo(shaderModule, new DescSetLayout[]{
+                stDescSetLayout, stDescSetLayout, stDescSetLayout, stDescSetLayout}, PUSH_CONSTANTS_SIZE);
         pipeline = new ComputePipeline(vkCtx, buildInfo);
         shaderModule.cleanup(vkCtx);
         grpSizeMap = new HashMap<>();
@@ -56,6 +60,7 @@ public class AnimRender {
     public void cleanup(VkCtx vkCtx) {
         MemoryUtil.memFree(pushConstBuff);
         pipeline.cleanup(vkCtx);
+        stDescSetLayout.cleanup(vkCtx);
         fence.cleanup(vkCtx);
         cmdBuffer.cleanup(vkCtx, cmdPool);
         cmdPool.cleanup(vkCtx);

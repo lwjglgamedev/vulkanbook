@@ -2,7 +2,7 @@ package org.vulkanb;
 
 import imgui.*;
 import imgui.flag.ImGuiCond;
-import org.joml2.*;
+import org.joml.*;
 import org.tinylog.Logger;
 import org.vulkanb.eng.*;
 import org.vulkanb.eng.model.*;
@@ -34,17 +34,18 @@ public class Main implements IGameLogic {
         // To be implemented
     }
 
-    private void  handleGui(EngCtx engCtx) {
+    private boolean handleGui(EngCtx engCtx) {
         ImGuiIO imGuiIO = ImGui.getIO();
         MouseInput mouseInput = engCtx.window().getMouseInput();
-        Float2 mousePos = mouseInput.getCurrentPos();
-        imGuiIO.addMousePosEvent(mousePos.x(), mousePos.y());
+        Vector2f mousePos = mouseInput.getCurrentPos();
+        imGuiIO.addMousePosEvent(mousePos.x, mousePos.y);
         imGuiIO.addMouseButtonEvent(0, mouseInput.isLeftButtonPressed());
         imGuiIO.addMouseButtonEvent(1, mouseInput.isRightButtonPressed());
 
         if (defaultGui) {
             ImGui.newFrame();
             ImGui.showDemoWindow();
+            ImGui.endFrame();
             ImGui.render();
         } else {
             ImGui.newFrame();
@@ -53,8 +54,11 @@ public class Main implements IGameLogic {
             ImGui.begin("Test Window");
             ImGui.image(guiTexture.id(), new ImVec2(300, 300));
             ImGui.end();
+            ImGui.endFrame();
             ImGui.render();
         }
+
+        return imGuiIO.getWantCaptureKeyboard();
     }
 
     @Override
@@ -64,7 +68,7 @@ public class Main implements IGameLogic {
 
         ModelData sponzaModel = ModelLoader.loadModel("resources/models/sponza/Sponza.json");
         models.add(sponzaModel);
-        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Float3(0.0f, 0.0f, 0.0f));
+        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Vector3f(0.0f, 0.0f, 0.0f));
         scene.addEntity(sponzaEntity);
 
         List<MaterialData> materials = new ArrayList<>(ModelLoader.loadMaterials("resources/models/sponza/Sponza_mat.json"));
@@ -82,44 +86,43 @@ public class Main implements IGameLogic {
 
     @Override
     public void input(EngCtx engCtx, long diffTimeMillis) {
+        if (handleGui(engCtx)) {
+            return;
+        }
+
         Scene scene = engCtx.scene();
         Window window = engCtx.window();
+
+        KeyboardInput ki = window.getKeyboardInput();
+        float move = diffTimeMillis * MOVEMENT_SPEED;
         Camera camera = scene.getCamera();
-
-        handleGui(engCtx);
-        ImGuiIO io = ImGui.getIO();
-        if (!io.getWantCaptureKeyboard()) {
-            KeyboardInput ki = window.getKeyboardInput();
-            float move = diffTimeMillis * MOVEMENT_SPEED;
-            if (ki.keyPressed(GLFW_KEY_W)) {
-                camera.moveForward(move);
-            } else if (ki.keyPressed(GLFW_KEY_S)) {
-                camera.moveBackwards(move);
-            }
-            if (ki.keyPressed(GLFW_KEY_A)) {
-                camera.moveLeft(move);
-            } else if (ki.keyPressed(GLFW_KEY_D)) {
-                camera.moveRight(move);
-            }
-            if (ki.keyPressed(GLFW_KEY_UP)) {
-                camera.moveUp(move);
-            } else if (ki.keyPressed(GLFW_KEY_DOWN)) {
-                camera.moveDown(move);
-            }
-
-            if (ki.keyPressed(GLFW_KEY_1)) {
-                defaultGui = true;
-            } else if (ki.keyPressed(GLFW_KEY_2)) {
-                defaultGui = false;
-            }
+        if (ki.keyPressed(GLFW_KEY_W)) {
+            camera.moveForward(move);
+        } else if (ki.keyPressed(GLFW_KEY_S)) {
+            camera.moveBackwards(move);
         }
-        if (!io.getWantCaptureMouse()) {
-            MouseInput mi = window.getMouseInput();
-            if (mi.isRightButtonPressed()) {
-                Float2 deltaPos = mi.getDeltaPos();
-                camera.addRotation((float) Math.toRadians(-deltaPos.y() * MOUSE_SENSITIVITY),
-                        (float) Math.toRadians(-deltaPos.x() * MOUSE_SENSITIVITY));
-            }
+        if (ki.keyPressed(GLFW_KEY_A)) {
+            camera.moveLeft(move);
+        } else if (ki.keyPressed(GLFW_KEY_D)) {
+            camera.moveRight(move);
+        }
+        if (ki.keyPressed(GLFW_KEY_UP)) {
+            camera.moveUp(move);
+        } else if (ki.keyPressed(GLFW_KEY_DOWN)) {
+            camera.moveDown(move);
+        }
+
+        if (ki.keyPressed(GLFW_KEY_1)) {
+            defaultGui = true;
+        } else if (ki.keyPressed(GLFW_KEY_2)) {
+            defaultGui = false;
+        }
+
+        MouseInput mi = window.getMouseInput();
+        if (mi.isRightButtonPressed()) {
+            Vector2f deltaPos = mi.getDeltaPos();
+            camera.addRotation((float) Math.toRadians(-deltaPos.y * MOUSE_SENSITIVITY),
+                    (float) Math.toRadians(-deltaPos.x * MOUSE_SENSITIVITY));
         }
     }
 

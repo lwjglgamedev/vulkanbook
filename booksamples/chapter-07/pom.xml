@@ -59,7 +59,7 @@
         </dependency>
         <dependency>
             <groupId>org.joml</groupId>
-            <artifactId>joml2-records</artifactId>
+            <artifactId>joml</artifactId>
             <version>${joml.version}</version>
         </dependency>
 

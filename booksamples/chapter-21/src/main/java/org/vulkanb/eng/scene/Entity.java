@@ -1,25 +1,25 @@
 package org.vulkanb.eng.scene;
 
-import org.joml2.*;
+import org.joml.*;
 
 public class Entity {
 
     private final String id;
     private final String modelId;
-    private Float4x4 modelMatrix;
-    private Float3 position;
-    private FloatQuat rotation;
+    private final Matrix4f modelMatrix;
+    private final Vector3f position;
+    private final Quaternionf rotation;
     private EntityAnimation entityAnimation;
     private float scale;
     private long updateTime;
 
-    public Entity(String id, String modelId, Float3 position) {
+    public Entity(String id, String modelId, Vector3f position) {
         this.id = id;
         this.modelId = modelId;
         this.position = position;
         scale = 1;
-        rotation = new FloatQuat();
-        modelMatrix = new Float4x4();
+        rotation = new Quaternionf();
+        modelMatrix = new Matrix4f();
         updateModelMatrix();
     }
 
@@ -35,15 +35,15 @@ public class Entity {
         return modelId;
     }
 
-    public Float4x4 getModelMatrix() {
+    public Matrix4f getModelMatrix() {
         return modelMatrix;
     }
 
-    public Float3 getPosition() {
+    public Vector3f getPosition() {
         return position;
     }
 
-    public FloatQuat getRotation() {
+    public Quaternionf getRotation() {
         return rotation;
     }
 
@@ -56,7 +56,10 @@ public class Entity {
     }
 
     public void resetRotation() {
-        rotation = new FloatQuat();
+        rotation.x = 0.0f;
+        rotation.y = 0.0f;
+        rotation.z = 0.0f;
+        rotation.w = 1.0f;
     }
 
     public void setEntityAnimation(EntityAnimation entityAnimation) {
@@ -64,18 +67,19 @@ public class Entity {
     }
 
     public final void setPosition(float x, float y, float z) {
-        position = new Float3(x, y, z);
-    }
-
-    public void setRotation(FloatQuat rotation) {
-        this.rotation = rotation;
+        position.x = x;
+        position.y = y;
+        position.z = z;
+        updateModelMatrix();
     }
 
     public void setScale(float scale) {
         this.scale = scale;
+        updateModelMatrix();
     }
 
     public void updateModelMatrix() {
-        modelMatrix = Float4x4.composeTRS(position, rotation, new Float3(scale, scale, scale));
+        modelMatrix.translationRotateScale(position, rotation, scale);
+        updateTime = System.nanoTime();
     }
 }

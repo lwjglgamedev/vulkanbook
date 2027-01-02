@@ -1,18 +1,11 @@
 # Chapter 07 - Going 3D
 
-In this chapter we will be rendering a 3D model, a spinning cube. Although our models already had a z-coordinate, the output attachments we
-are using only deal with colors, depth values were not handled at all. We need to define a new attachment to store depth information, a
-depth image. In addition to that, we will add support for window resizing.
-
-You can find the complete source code for this chapter
-[here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-07).
+In this chapter we will be rendering a 3D model, a spinning cube. Although our models did already have a z-coordinate, the output attachments we are using only deal with colors, depth values were not handled at all. We need to define a new attachment to store depth information, a depth image. In addition to that, we will add support for window resizing.
+You can find the complete source code for this chapter [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-07).
 
 ## Depth Image
 
-The first thing we must do is create a depth image. In the case of the swap chain, images were already there, we just used an image view to
-access them. This case is different, we need to allocate the images by ourselves. In order to handle that task we will create a new class
-named `Image`. Since image creation parameters can be lengthy, we will create first an inner class named `ImageData`, which will act as
-builder helper class using a fluent style API.
+The first thing we must do is create a depth image. In the case of the swap chain, images were already there, we just used an image view to access them. This case is different, we need to allocate the images by ourselves. In order to handle that task we will create a new class named `Image`. Since image creation parameters can be lengthy, we will create first an inner class named `ImageData`, which will act as build helper class using a fluent style API.
 
 ```java
 package org.vulkanb.eng.graph.vk;
@@ -75,10 +68,10 @@ public class Image {
 The attributes for creating an image are:
 
 - `width` and `height`: The size of the image.
-- `format`: Describes the format of the texel blocks that compose the image.
-- `usage`: Describes the intended usage that this image will have.
-- `mipLevels`: Describes the levels of detail available for this image (more on this in later chapters).
-- `sampleCount`: Specifies the number of samples per texel (more on this in later chapters).
+- `format`:  Describes the format of the texel blocks that compose the image.
+- `usage`:  Describes the intended usage that this image will have.
+- `mipLevels`:  Describes the levels of detail available for this image (more on this in later chapters).
+- `sampleCount`:  Specifies the number of texels per sample (more on this in later chapters).
 - `arrayLayers`: Specifies the number of layers of an image (more on this in later chapters).
 
 
@@ -132,26 +125,17 @@ public class Image {
 ```
 
 
-Besides storing some parameters as attributes of the class, the first thing we do is instantiate a structure needed to create an image named
-`VkImageCreateInfo`. The attributes that we are using are:
+Besides storing some parameters as attributes of the class, the first thing we do is instantiate a structure needed to create an image named `VkImageCreateInfo`. The attributes that we are using are:
 
-- `imageType`:  It specifies the dimensions of the image. In our case we will be using regular 2D dimensions, so we set it to the value:
-`VK_IMAGE_TYPE_2D`. Three-dimensional images (`VK_IMAGE_TYPE_3D`) are like a set of slices of 2D textures and are used for volumetric
-effects or for scientific or medical visualizations (like MRIs). One-dimensional textures are defined by the value `VK_IMAGE_TYPE_1D`.
+- `imageType`:  It specifies the dimensions of the image. In our case we will be using regular 2D dimensions, so we set to the value: `VK_IMAGE_TYPE_2D`. Three dimensions images (`VK_IMAGE_TYPE_3D`) are like a set of slices of 2D textures and are used for volumetric effects or for scientific or medical visualizations (like MRIs). One dimension textures are define by the value `VK_IMAGE_TYPE_1D`.
 - `format`: Described above, format of the texel blocks that compose the image.
-- `extent`:  It is the size of the image. In this case, the structure needs to support 3D images, so it includes the depth. For 2D images we
-just set it to `1`.
-- `mipLevels`:  Already described above.
-- `arrayLayers`:  Images can be an array of layers. This is different than a 3D image. A 3D image contains data that is referred to the
-three axis. An array of layers is a set of 2D images indexed by a layer number. 
+- `extent`:  It is the size of the image. In this case, the structure needs to support 3D images, so it includes the depth. For 2D images we just set it to `1`.
+- `mipLevels`:  Already described in the constructor's parameters description.
+- `arrayLayers`:  Images can be an array of layers. This is different than a 3D image. A 3D image contains data that is referred to the three axis. An array of layers are a set of 2D images indexed by a layer number. 
 - `samples`: Already described in the constructor's parameters description (`sampleCount`).
-- `initialLayout`:  This is the initial layout of the image. We just set it to `VK_IMAGE_LAYOUT_UNDEFINED`. If a transition to another
-layout is required it will need to be done later on. (This depends on the use case for the image, this is why we do not perform the
-transition here).
-- `sharingMode`: It specifies if this resource will be shared by more than a single queue family at a time (`VK_SHARING_MODE_CONCURRENT`) or
-not (`VK_SHARING_MODE_EXCLUSIVE`).
-- `tiling`: It specifies the tiling arrangement of the texel blocks in memory. In our case, we chose to use the optimal value, so that the
-texels are laid out in the best format for each GPU.
+- `initialLayout`:  This is the initial layout of the image. We just set it to `VK_IMAGE_LAYOUT_UNDEFINED`. If a transition to another layout is required it will need to be done later on. (This depends on the use case for the image, this is why we do not perform the transition here).
+- `sharingMode`: It specifies if this resource will be shared by more than a single queue family at a time (`VK_SHARING_MODE_CONCURRENT`) or not (`VK_SHARING_MODE_EXCLUSIVE`).
+- `tiling`: It specifies the tiling arrangement of the texel blocks in memory. In our case, we chose to use the optimal value, so that the texels are laid out in the best format for each GPU.
 - `usage`: Already described in the constructor's parameters description.
 
 Now we can create the image by invoking the `vkCreateImage` Vulkan function:
@@ -172,9 +156,7 @@ public class Image {
 }
 ```
 
-After that we need to allocate the memory associated to that image. As in the case of buffers, that image is just a handle, we need to
-manually allocate the memory that will host the contents for the image. The first step is to get the memory requirements by calling the
-`vkGetImageMemoryRequirements` function:
+After that we need to allocate the memory associated to that image. As in the case of buffers, that image is just a handle, we need to manually allocate the memory that will host the contents for the image by ourselves. The first step is to get the memory requirements by calling the `vkGetImageMemoryRequirements` function:
 
 ```java
 public class Image {
@@ -203,7 +185,7 @@ public class Image {
                     .sType$Default()
                     .allocationSize(memReqs.size())
                     .memoryTypeIndex(VkUtils.memoryTypeFromProperties(vkCtx,
-                            memReqs.memoryTypeBits(), VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT));
+                            memReqs.memoryTypeBits(), 0));
             ...
         ...
     }
@@ -211,9 +193,7 @@ public class Image {
 }
 ```
 
-Again, the code is similar to the one used with the buffers, once we have got the requirements, we set the memory size and select the
-adequate memory type index (obtained by calling the `memoryTypeFromProperties` from the `VkUtils` class). After that we can finally
-allocate the memory and bind it to the image:
+Again, the code is similar as the one used with the buffers, once we have got the requirements, we set the memory size and select the adequate memory type index (obtained by calling the `memoryTypeFromProperties` from the `VulkanUtils` class). After that we can finally allocate the memory and bind it to the image:
 
 ```java
 public class Image {
@@ -232,8 +212,7 @@ public class Image {
 }
 ```
 
-The rest of the methods of this class are the `cleanup` to free resources and some *getters* to obtain the image handle, the format and the
-mip leveles:
+The rest of the methods of this class are the `cleanup` to free resources and some *getters* to obtain the image handle and the format.
 
 ```java
 public class Image {
@@ -260,10 +239,7 @@ public class Image {
 
 ## Attachment
 
-In order to use the depth image we will also need to set up an `ImageView`. Both the depth `Image` and the associated `ImageView` will
-constitute an attachment, a depth attachment. Since we will handle both objects together, we will create a new class, named
-`Attachment`, that will handle their creation and will be handy for next chapters. The definition is quite simple:
-
+In order to use the depth image we will also to setup an `ImageView`. Both the depth `Image` and the associated `ImageView` will constitute an attachment, a depth attachment. Since we will handle both objects together, we will create a new class, named `Attachment`, that will handle their creation and will be handy for next chapters. The definition is quite simple:
 ```java
 package org.vulkanb.eng.graph.vk;
 
@@ -312,18 +288,11 @@ public class Attachment {
     }
 }
 ```
-
-We just create an image and the associated image view. Depending on the type of image (color or depth image), we set up the aspect mask
-accordingly. We also have defined a `boolean` attribute, named `depthAttachment` to identify if it is a depth attachment or not. The
-`VK_IMAGE_USAGE_SAMPLED_BIT` is added to the usage attribute so the image can be read in later chapters.
+We just create an image and the associated image view. Depending on the type of image (color or depth image), we setup the aspect mask accordingly. We also have defined a `boolean` attribute, named `depthAttachment` to identify if it is a depth attachment or not.
 
 ## Changing vertices structure
 
-In the previous chapter, we defined the structure of our vertices, which basically stated that our vertices were composed by `x`, `y` and
-`z` positions. Therefore, we would not need anything more to display 3D models. However, displaying a 3D model just using a single color
-(without shadows or light effects), makes it difficult to verify if the model is being loaded properly. So, we will add extra components:
-texture coordinates. Although we will not be handling textures in this chapter, we can use those components to pass some color information
-(at least for two color channels). We need to modify the `VtxBuffStruct` class in this way:
+In the previous chapter, we defined the structure of our vertices, which basically stated that our vertices were composed by x, y and z positions. Therefore, we would not need anything more to display 3D models. However, displaying a 3D model just using a single color (without shadows or light effects), makes difficult to verify if the model is being loaded property. So, we will add extra components that we will reuse in next chapters, we will add texture coordinates. Although we will not be handling textures in this chapter, we can use those components to pass some color information (at lest for two color channels). We need to modify the `VtxBuffStruct` class in this way:
 
 ```java
 public class VtxBuffStruct {
@@ -368,11 +337,7 @@ public class VtxBuffStruct {
 }
 ```
 
-We define a new constant named `TEXT_COORD_COMPONENTS` which states that the texture coordinates will be composed by two elements
-(two floats). The number of attributes of each vertex will be now two (defined by the constant `NUMBER_OF_ATTRIBUTES`), one for the position
-components and another one for the texture coordinates. We need to define another attribute for the texture coordinates, therefore the
-buffer of `VkVertexInputAttributeDescription` will have an extra element. The attribute definition itself is quite similar to the one used
-for the positions, in this case, the format is two floats. Finally, the stride needs to be updated due to the length increase.
+We define a new constant named `TEXT_COORD_COMPONENTS`  which states that the texture coordinates will be composed by two elements (two floats). The number of attributes of each vertex will be now two (defined by the constant `NUMBER_OF_ATTRIBUTES`), one for the position components and another one for the texture coordinates. We need to define another attribute for the texture coordinates, therefore the buffer of `VkVertexInputAttributeDescription` will have an extra element. The attribute definition itself is quite similar to the one used for the positions, in this case, the size will be for two floats. Finally, the stride need to be update due to the length increase.
 
 We need to modify the `MeshData` class to include texture coordinates:
 
@@ -403,7 +368,7 @@ public class ModelsCache {
                 VK_BUFFER_USAGE_TRANSFER_DST_BIT | VK_BUFFER_USAGE_VERTEX_BUFFER_BIT, VK_MEMORY_PROPERTY_DEVICE_LOCAL_BIT);
 
         long mappedMemory = srcBuffer.map(vkCtx);
-        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, numElements);
+        FloatBuffer data = MemoryUtil.memFloatBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
 
         int rows = positions.length / 3;
         for (int row = 0; row < rows; row++) {
@@ -424,24 +389,21 @@ public class ModelsCache {
 }
 ```
 
-We need to interleave positions and texture coordinates. Each vertex defines three float components for the positions and two float
-components for the texture coordinates.
+We need to interleave the texture coordinates between the positions. Each vertex defines three float components for the positions and two float components for the texture coordinates.
 
 ## Scene changes
 
-If we are going to represent 3D scenes, we need to project from the 3D world into a 2D space (the screen). We will need to use a perspective
-projection matrix in order to avoid distortions and to represent far away objects smaller than closer ones. We will create a new class that
-will support its creation and update (due to windows resizing) named `Projection`, which is defined like this:
+If we are going to represent 3D scenes, we need to project from the 3D world into a 2D space (the screen). We will need to use a perspective projection matrix in order to avoid distortions and to represent far away objects smaller than closer ones. We will create a new class that will support its creation and update (due to windows resizing) named `Projection`, which is defined like this:
 
 ```java
 package org.vulkanb.eng.scene;
 
-import org.joml2.*;
+import org.joml.Matrix4f;
 
 public class Projection {
 
     private final float fov;
-    private Float4x4 projectionMatrix;
+    private final Matrix4f projectionMatrix;
     private final float zFar;
     private final float zNear;
 
@@ -449,7 +411,7 @@ public class Projection {
         this.fov = fov;
         this.zNear = zNear;
         this.zFar = zFar;
-        projectionMatrix = Float4x4.makeIdentity();
+        projectionMatrix = new Matrix4f();
         resize(width, height);
     }
 
@@ -457,7 +419,7 @@ public class Projection {
         return fov;
     }
 
-    public Float4x4 getProjectionMatrix() {
+    public Matrix4f getProjectionMatrix() {
         return projectionMatrix;
     }
 
@@ -470,24 +432,15 @@ public class Projection {
     }
 
     public void resize(int width, int height) {
-        projectionMatrix = Float4x4.makeIdentity()
-                .perspective(fov, (float) width / (float) height, zNear, zFar, DepthRange.ZERO_TO_ONE);
+        projectionMatrix.identity();
+        projectionMatrix.perspective(fov, (float) width / (float) height, zNear, zFar, true);
     }
 }
 ```
 
-We are using the [JOML](https://github.com/JOML-CI/JOML) library to create a `Float4x4` which will hold the projection matrix. The `resize`
-method is called from the constructor and every time the window size changes, to initialize the matrix with the correct parameters
-(by invoking `perspective(...)`). The `perspective(...)` method receives the usual arguments: the field of view (in radians), the aspect
-ratio and the near and far planes. You may notice that it also receives an extra argument, `DepthRange.ZERO_TO_ONE`. We have already
-mentioned that Vulkan uses a different coordinate system where the `y` axis points downwards. Vulkan also defines a different range for `z`
-coordinates. The Normalized Device Coordinates (NDC), in OpenGL use the range [-1, 1] to represent screen coordinates and also for the `z`
-value. Anything outside that range is considered to be out of the field of view and will not be presented. In Vulkan, and also in
-Direct3D, the NDC range used for the `z` coordinates is `[0, 1]`. We need to use `DepthRange.ZERO_TO_ONE` to be compliant with Vulkan's
-coordinate system.
+We are using the [JOML](https://github.com/JOML-CI/JOML) library to create a `Matrix4f` which will hold the projection matrix. The `resize`should be called, at least once, to initialize the parameters of the matrix with the correct parameters (by invoking the `Matrix4f` `Projection`method). The `Projection` method receives the usual arguments, the field of view (in  radians), the aspect ratio and the near and far planes. You may have noticed that it receives an extra argument, which in JOML documentation is named `zZeroToOne`. We have already talked about that Vulkan uses a different coordinate System where y axis point downwards. Vulkan also defines a different range for z coordinates. The Normalized Device Coordinates (NDC), in OpenGL use the range [-1, 1] to represent screen coordinates and also for the z value. Anything outside that range is considered to be out of the field of view and will not be presented. In Vulkan, and also in Direct3D, the NDC range used for the z coordinates is [0, 1]. We need to set the `zZeroToOne` parameter to true to be compliant with Vulkan coordinates System.
 
 The parameters of the perspective matrix can be configured in the `eng.properties` file, so we need to update the `EngCfg` class:
-
 ```java
 public class EngCfg {
     ...
@@ -500,7 +453,7 @@ public class EngCfg {
         ...
             fov = (float) Math.toRadians(Float.parseFloat(props.getOrDefault("fov", 60.0f).toString()));
             zNear = Float.parseFloat(props.getOrDefault("zNear", 1.0f).toString());
-            zFar = Float.parseFloat(props.getOrDefault("zFar", 100.0f).toString());
+            zFar = Float.parseFloat(props.getOrDefault("zFar", 100.f).toString());
        ...
     }
     ...
@@ -519,32 +472,29 @@ public class EngCfg {
 }
 ```
 
-We are going also to introduce a new concept for the engine that will allow to define game entities and use the same model to render
-multiple elements. Instead of directly rendering models, we will have entities which have some properties, such as their scale, position
-and rotation and will be associated to a model. They can model a player, NPCs or scene objects and will be managed by a class named
-`Entity`, which is defined like this:
+We are going also to introduce a new concept for the engine that will allow to define game entities and use the same `Model` to render multiple elements. Instead of directly rendering models, we will have entities which have some properties, such as their scale, position and rotation and will be associated to a model. They can model a player, NPCs or scene objects and will be managed by a class named `Entity`, which is defined like this:
 
 ```java
 package org.vulkanb.eng.scene;
 
-import org.joml2.*;
+import org.joml.*;
 
 public class Entity {
 
     private final String id;
     private final String modelId;
-    private Float4x4 modelMatrix;
-    private Float3 position;
-    private FloatQuat rotation;
+    private final Matrix4f modelMatrix;
+    private final Vector3f position;
+    private final Quaternionf rotation;
     private float scale;
 
-    public Entity(String id, String modelId, Float3 position) {
+    public Entity(String id, String modelId, Vector3f position) {
         this.id = id;
         this.modelId = modelId;
         this.position = position;
         scale = 1;
-        rotation = FloatQuat.makeIdentity();
-        modelMatrix = Float4x4.makeIdentity();
+        rotation = new Quaternionf();
+        modelMatrix = new Matrix4f();
         updateModelMatrix();
     }
 
@@ -552,19 +502,19 @@ public class Entity {
         return id;
     }
 
-    public Float4x4 getModelMatrix() {
-        return modelMatrix;
-    }
-
     public String getModelId() {
         return modelId;
     }
 
-    public Float3 getPosition() {
+    public Matrix4f getModelMatrix() {
+        return modelMatrix;
+    }
+
+    public Vector3f getPosition() {
         return position;
     }
 
-    public FloatQuat getRotation() {
+    public Quaternionf getRotation() {
         return rotation;
     }
 
@@ -573,34 +523,33 @@ public class Entity {
     }
 
     public void resetRotation() {
-        rotation = FloatQuat.makeIdentity();
+        rotation.x = 0.0f;
+        rotation.y = 0.0f;
+        rotation.z = 0.0f;
+        rotation.w = 1.0f;
     }
 
     public final void setPosition(float x, float y, float z) {
-        position = new Float3(x, y, z);
-    }
-
-    public void setRotation(FloatQuat rotation) {
-        this.rotation = rotation;
+        position.x = x;
+        position.y = y;
+        position.z = z;
+        updateModelMatrix();
     }
 
     public void setScale(float scale) {
         this.scale = scale;
+        updateModelMatrix();
     }
 
     public void updateModelMatrix() {
-        modelMatrix = Float4x4.composeTRS(position, rotation, new Float3(scale));
+        modelMatrix.translationRotateScale(position, rotation, scale);
     }
 }
 ```
 
-Each `Entity` shall have an identifier which should be unique. It is also linked to the model that will be used to render it through the
-`modelId` attribute. An `Entity` will have also a position, a rotation (modeled using a quaternion) and a scale. With all that information
-we can build its model matrix using `Float4x4.composeTRS(...)`. The `updateModelMatrix()` method should be called each time the position,
-rotation or scale changes.
+Each `Entity` shall have an identifier which should be unique. It is also linked to the model that will be used to render it through the `modelId` attribute. An `Entity` will have also a position, a rotation (modeled using a quaternion) and a scale. With all that information we are able to construct a model matrix by calling the `updateModelMatrix` from the `Matrix4f` class. The `updateModelMatrix` should be called, each time the position, rotation or scale changes.
 
-Now we can set up the required infrastructure to put the `Projection` and `Entity` classes into work. We will add this to an empty class
-which has been there since the beginning, the `Scene` class. The class definition starts like this:
+Now we can setup the required infrastructure to put the `Projection` and `Entity` classes into work. We will add this to an empty class which has been there since the beginning, the  `Scene` class. The class definition starts like this:
 
 ```java
 public class Scene {
@@ -618,9 +567,8 @@ public class Scene {
 }
 ```
 
-The constructor receives a `Window` instance and creates a list to store `Entity` instances. It also creates an instance of the `Projection`
-class, which will hold the perspective matrix. The next methods will be used to add and remove entities and provide getters to access them
-and the projection instance:
+The constructor receives the a `Window` instance and creates a `Map` of `List`s which will contain `Entity` instances. That map will organized the entities by its `modelId`. The constructor initializes that map and also creates an instance of the `Projection` class, which will hold the perspective matrix. The next methods will be used to add and remove entities and some *getters* to access them and
+the projection instance:
 
 ```java
 public class Scene {
@@ -650,8 +598,7 @@ public class Scene {
 
 ## Enable depth testing
 
-We need also to modify the pipeline to actually use the depth image for depth testing. Since we may have pipelines that do not use depth
-testing at all, we will indicate if it is required in the `PipelineBuildInfo` class:
+We need also to modify the pipeline to actually use the depth image for depth testing. Since we may have pipelines that do not use depth testing at all, we will indicate if it's required in the `PipelineBuildInfo` class:
 
 ```java
 public class PipelineBuildInfo {
@@ -684,9 +631,7 @@ public class PipelineBuildInfo {
 }
 ```
 
-You may see also that there's another attribute, named `pushConstRanges`. We will explain its usage later on. Now, in the `Pipeline` class
-constructor we need to enable the depth stencil state if the `depthFormat` attribute from the `PipelineBuildInfo` class is not equal to
-`VK_FORMAT_UNDEFINED`.
+You may see also that there's another attribute, named `pushConstRanges`. We will explain its usage later on. Now, in the `Pipeline` class constructor we need to enable the depth stencil state if the `depthFormat` attribute from the `PipelineBuildInfo` class is not equal to `VK_FORMAT_UNDEFINED`.
 
 ```java
 public class Pipeline {
@@ -711,16 +656,11 @@ public class Pipeline {
 
 We need to instantiate a `VkPipelineDepthStencilStateCreateInfo` structure which has the following attributes:
 
-- `depthTestEnable`: It controls if depth testing is enabled or not (when rendering it is used to discard fragments which are behind already
-rendered fragments, values which do not fulfill the test operation will be discarded). This is what we need, so we set it  to `true`. 
-- `depthWriteEnable`: This controls if depth writing to the depth attachment is enabled or not. You could enable depth testing but do not
-want to write depth values, for example if the depth image used as a depth attachment has already been created by another task. This is not
-our case, we want the depth image to be written while rendering, so we set it to `true`.
-- `depthCompareOp`: It defines the operator used for the depth test. In our case, we use the `VK_COMPARE_OP_LESS_OR_EQUAL`, which means that
-only depth values that are less or equal than the existing value will pass the test. 
-- `depthBoundsTestEnable`: It tests whether the value stored in the depth buffer lies within `[minDepthBounds, maxDepthBounds]`, and needs
-the depthBounds feature. We are not using this now, so we set it to `false`.
-- `stencilTestEnable`: This enables stencil test. Since we are not using stencils at this moment, we set it to `false`.
+- `depthTestEnable`: It controls if depth testing is enabled or not (when rendering it is used to discard fragments which are behind already rendered fragments, values which do not fulfill the test operation will be discarded). This is what we need, so we set it  to `true`. 
+- `depthWriteEnable`: This controls if depth writing to the depth attachment is enabled or not. You could enable depth testing but do not want to write depth values, for example if the depth image used as a depth attachment has already been created by another task. This is not our case, we want the depth image to be written while rendering, so we set it to `true`.
+- `depthCompareOp`: It defines the operator used for the depth test. In our case, we use the `VK_COMPARE_OP_LESS_OR_EQUAL`, which means that only depth values that are less or equal than the existing value will pass the test. 
+- `depthBoundsTestEnable`: This controls if depth values are also tested against a minimum and a maximum bound. This is used to avoid rendering far away objects, that may not be hidden by nearest objects but that it is useless to render.  We are not using this now, so we set it to `false`.
+- `stencilTestEnable`: This enables stencil test. Since we are not using stencils at this moment, we set it to false.
 
 This structure will be used later on while creating the pipeline:
 
@@ -749,25 +689,13 @@ public class Pipeline {
 
 ## Passing data to the shaders
 
-We have already talked about defining a projection matrix and creating the model matrices, but we have not addressed how to pass that data
-to the shaders. In OpenGL this is usually done using uniform buffers, but in Vulkan we have other options also. Vulkan defines several ways
-to pass this varying data to the shaders, including uniforms. However, using uniforms requires the definition of new concepts such as
-descriptor pools and descriptor sets, which require careful explanation. Nevertheless, Vulkan introduces a new way to pass data to the
-shaders which can be used for small sets of data and which is quite easy to set up. These are the so called push constants.
+We have already talked about defining a projection matrix and creating the model matrices, but we have not addressed how to pass that data to the shaders. In OpenGL this is usually done using uniform buffers, but in Vulkan we have other options also. Vulkan defines several ways to pass this varying data to the shaders, including uniforms. However, using uniforms requires the definition of new concepts such as descriptor pools and descriptor sets, which require careful explanation. Nevertheless, Vulkan introduces a new way to pass data to the buffers which can be used for small sets of data and which is quite easy to set up. These are the so called push constants.
 
-Push constants are small sets of data that can be set while recording command buffers. They do not require creating an underlying
-buffer, nor do they require the descriptors used in uniforms. They are a simple mechanism to push data to the shaders in a supposedly fast
-way. How fast they are depends on the hardware. The mechanisms used by the GPU to handle this data are opaque to us, so different vendors
-choose different strategies which in the end affects the performance. The maximum amount of data that we can push is very limited: 128
-bytes. This is the minimum required by the specification, some GPUs extend that limit, but, in our case, we will work using that limit.
+Push constants are small sets of data that can be set while recording command buffers. They do not require to create an underlying buffer nor they require the descriptors used in uniforms. They are a simple mechanism to push data to the shaders in a supposed fast way. How fast they are depends on the hardware. The mechanisms used by the GPU to handle this data are opaque to us, so different vendors choose different strategies which at end affects the performance. The maximum amount of data that we can push is very limited: 128 bytes. This is the minimum required by the specification, some GPUs extend that limit, but, in our case, we will work using that limit.
 
-As it has been said before, push constants are intended to pass small amounts of data that can change very frequently. As you can see, 128
-bytes is quite small, but we can store there the model matrix for each entity (64 bytes). This will be the regular use case for push
-constants here. But, we also need to pass the projection matrix (another 64 bytes). In later chapters we will pass that information through
-uniforms. However, since we have not coded yet the mechanisms required to support uniforms, we will use the available space of push
-constants to pass also this information. Keep in mind that this is a temporary solution, we will change that in next chapters.
+As it has been said before, push constants are intended to pass small amount of data that can change very frequently. As you can see, 128 bytes is quite small, but we can store there the model matrices for each entity (64 bytes). This will be the regular use case for push constants here. But, we also need to pass the projection matrix (another 64 bytes). In later chapters we will pass that information through uniforms. However, since we have not coded yet the mechanisms required to support uniforms, we will use the available space of push constants to pass also this information. Keep in mind that this is a temporary solution, we will change that in next chapters.
 
-We will first define the `PushConstRange` record:
+We will first define the `PushConstRange` class:
 
 ```java
 package org.vulkanb.eng.graph.vk;
@@ -780,14 +708,12 @@ This class will allow to define what will be the push constants that are going t
 already included in the `PipelineBuildInfo` class). We basically define the `stage` where it will be used (vertex, fragment), the
 `offset` from the start of the buffer and its size.
 
-We need to include that support in the pipeline layout definition. So, we need to include that in the constructor of the `Pipeline` class
-like this:
+We need to include that support in the pipeline layout definition. So, we need to included that in the constructor of the `Pipeline` class like this:
 
 ```java
 public class Pipeline {
     ...
-    public Pipeline(VkCtx vkCtx, PipelineBuildInfo buildInfo) {
-        ...
+    public Pipeline(VkCtx vkCtx, PipelineBuildInfo buildInfo) {        ...
             VkPushConstantRange.Buffer vpcr = null;
             PushConstRange[] pushConstRanges = buildInfo.getPushConstRanges();
             int numPushConstants = pushConstRanges != null ? pushConstRanges.length : 0;
@@ -811,22 +737,17 @@ public class Pipeline {
 }
 ```
 
-We need to create a push constant range, defined by the structure `VkPushConstantRange`. This will only be done if the
-`pushConstRanges` attribute of the `PipelineBuildInfo` class contains at least one range. The attributes of `VkPushConstantRange` are:
+We need to create a push constant range, defined by the structure `VkPushConstantRange`. This will only be done if the new  `pushConstantsSize` attribute of the `PipeLineCreationInfo` class is higher than `0`. The attributes of the `VkPushConstantRange` are:
 
-- `stageFlags`: It is a combination of flags that states the shader stages that will access this range of push constants. We will use this
-in the vertex shader, so we pass the `VK_SHADER_STAGE_VERTEX_BIT` value.
-- `offset`:  This is the offset from the start where this range starts. In our case, we will simplify this. We provide support for just one
-push constant range and always start at `0`. 
+- `stageFlags`: It is a combination of flags that states the shader stages that will access this range of push constants. We will use this in the vertex buffer so we pass  the `VK_SHADER_STAGE_VERTEX_BIT` value.
+- `offset`:  This is the offset from the start where this range starts. In our case, we will simplify this. We provide support for just one push constant and always start on `0`. 
 - `size`:  This is the size for this range in bytes. 
 
 Once we have created the ranges, we can include them in the `VkPipelineLayoutCreateInfo` structure using the `pPushConstantRanges`  attribute.
 
-## Putting it all together
+## Putting it all up together
 
-We have coded all the elements required to support the proper rendering of 3D models and pass transformation matrices to the shaders. We now
-can use them and also support another missing feature: resizing support. Let's start with the changes required in the `Render` class to
-support resizing.
+We have coded all the elements required to support the proper rendering of 3D models and pass transformation matrices to the shaders. We now can use them and also support another missing feature: resizing support. Let's start with the changes required in the `Render` class to support resizing.
 
 ```java
 ...
@@ -851,12 +772,11 @@ public class Render {
         recordingStart(cmdPool, cmdBuffer);
 
         int imageIndex;
-        boolean needsResize = resize || engCtx.window().isResized();
-        if (needsResize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame])) < 0) {
-            recordingStop(cmdBuffer);
+        if (resize || (imageIndex = swapChain.acquireNextImage(vkCtx.getDevice(), presCompleteSemphs[currentFrame])) < 0) {
             resize(engCtx);
             return;
         }
+
         scnRender.render(engCtx, vkCtx, cmdBuffer, modelsCache, imageIndex);
 
         recordingStop(cmdBuffer);
@@ -870,11 +790,10 @@ public class Render {
 
     private void resize(EngCtx engCtx) {
         Window window = engCtx.window();
-        if (window.getWidth() == 0 || window.getHeight() == 0) {
+        if (window.getWidth() == 0 && window.getHeight() == 0) {
             return;
         }
         resize = false;
-        window.resetResized();
         vkCtx.getDevice().waitIdle();
 
         vkCtx.resize(window);
@@ -896,17 +815,14 @@ public class Render {
 }
 ```
 
-In the `render` method, prior to acquiring the swap chain image we check if a resize is needed. This can happen for two reasons: the
-`Window` class has detected a framebuffer size change (through the GLFW callback we set in chapter 1), or `presentImage` has reported
-that the swap chain is out of date. If no resize is pending, we try to acquire the image. If acquisition fails, or a resize is needed,
-we handle the window resize and call the `resize` method. We check the window flag in addition to Vulkan out-of-date/suboptimal results
-because some platforms or drivers do not report `VK_ERROR_OUT_OF_DATE_KHR` on window resize (for example, they may return
-`VK_SUBOPTIMAL_KHR`, which is common on Wayland). You may also notice that the `ScnRender` class now receives an instance of `EngCtx`.
+In the `render` method, prior to acquiring the swap chain image we check if the `resize` flag has been set to true. This
+can happen if presenting the  image fails. If it is not true, we try to acquire the image. If this fails, or  `resize` is `true`
+this will mean that we need to handle window resizing and call the `resize` method. You may notice also that the `ScnRender` class
+now receives an instance of `EngCtx` also.
 
-The new `resize` method first checks if either window dimension is zero. This will mean that the window is minimized and makes no sense
-in continuing. In that case we keep the window `resized` flag set, so the resize will be performed when the window is restored. After
-that, it resets the `resize` flag, clears the window resized flag and waits for the device to be idle, calls resize over the `VkCtx`
-instance and cleans up the synchronization semaphores and creates new ones. It also calls the `resize` method over `ScnRender` class.
+The new `resize` method first checks if the window size is equal to zero. This will mean that the window is minimized and makes no sense
+in continuing. After that, it resets the `resize` flag and  waits for the device to be idle, calls resize over `VkCtx` instance
+and clean ups the synchronization semaphores and creates new ones. It also calls the `resize` method over `ScnRender` class.
 
 Let's view the changes in the `VkCtx` class:
 
@@ -923,7 +839,7 @@ public class VkCtx {
 }   
 ```
 
-When resizing, we just clean up the swap chain and surface and recreate them.
+When resizing just we clean up the swap chain and surface and recreate them again.
 
 Let's review the changes in the `ScnRender` class:
 
@@ -941,7 +857,7 @@ public class ScnRender {
     ...
     public ScnRender(VkCtx vkCtx) {
         ...
-        clrValueDepth = VkClearValue.calloc().depthStencil(ds -> ds.depth(1.0f));
+        clrValueDepth = VkClearValue.calloc().color(c -> c.float32(0, 1.0f));
         attDepth = createDepthAttachments(vkCtx);
         attInfoColor = createColorAttachmentsInfo(vkCtx, clrValueColor);
         attInfoDepth = createDepthAttachmentsInfo(vkCtx, attDepth, clrValueDepth);
@@ -956,22 +872,14 @@ public class ScnRender {
 
 We need to create new attributes:
 
-- `clrValueDepth`: It will contain the values to clear the depth attachments. It will be initialized to `1.0f` in the constructor (maximum
-depth value).
+- `clrValueDepth`: It will contain the values to clear the depth attachments. It will be initialized to `1.0f` in the constructor (maximum depth value)
 - `pushConstBuff`: It will be a buffer that will contain the data used in the push constant (the projection and model
 matrices in our case).
 - `attDepth`: The attachments that will contain depth data (image view and image). We will need as many attachments as
 swap chain images.
 - `attInfoDepth`: Rendering information for depth attachments to be used in the dynamic rendering process.
 
-In some other tutorials, you will see that they use a single image and image view for the depth data. The argument used to justify this
-is, in some cases, that since the depth images are only used internally, while rendering, there's no need to use separate resources. This
-argument is not correct, render operations in different frames may overlap, so we need to use separate resources or use the proper
-synchronization mechanisms to prevent that. Probably, the samples used in those tutorials work, because they have a different
-synchronization scheme that prevents this from happening, but the argument to justify that is not correct. There's an excellent analysis of
-this in this
-[Stack Overflow](https://stackoverflow.com/questions/62371266/why-is-a-single-depth-buffer-sufficient-for-this-vulkan-swapchain-render-loop)
-question.
+In some other tutorials, you will see that they use a single image and image view for the depth data. The argument used to justify this is, in some cases, that since the depth images are only used internally, while rendering, there's no need to use separate resources. This argument is not correct, render operations in different frames may overlap, so we need to use separate resources or use the proper synchronization mechanisms to prevent that. Probably, the samples used in those tutorial work, because they have a different synchronizations schema that prevent this form happening, but the argument to justify that is not correct. There's an excellent analysis of this in this [Stack overflow](https://stackoverflow.com/questions/62371266/why-is-a-single-depth-buffer-sufficient-for-this-vulkan-swapchain-render-loop) question.
 
 
 Those attributes are initialized in the constructor by using some new utility methods. Let's review them.
@@ -994,9 +902,8 @@ public class ScnRender {
 }
 ```
 
-We create as many depth attachments (as many images and image views) as there are images in the swap chain. We use the format
-`VK_FORMAT_D16_UNORM` for the depth values (16-bit unsigned normalized format that has a single 16-bit depth component). We need also to
-create rendering information for these attachments:
+We create as many depth attachments (as many images and image views) as images are in the swap chain. We use the format `VK_FORMAT_D16_UNORM` for the depth values (16-bit unsigned normalized format that has a single 16-bit depth component).
+We need also to create rendering information for these attachments:
 
 ```java
 public class ScnRender {
@@ -1010,7 +917,7 @@ public class ScnRender {
             var attachments = VkRenderingAttachmentInfo.calloc()
                     .sType$Default()
                     .imageView(depthAttachments[i].getImageView().getVkImageView())
-                    .imageLayout(VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL)
+                    .imageLayout(VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)
                     .loadOp(VK_ATTACHMENT_LOAD_OP_CLEAR)
                     .storeOp(VK_ATTACHMENT_STORE_OP_DONT_CARE)
                     .clearValue(clearValue);
@@ -1022,8 +929,7 @@ public class ScnRender {
 }
 ```
 
-The code is quite similar to the one used for color attachments, but the layout is different:
-`VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL` to state that it is for depth values. In this case the store operation can be
+The code is quite similar as the one used for color attachments, but the layout is different: `VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL` to state that is for depth values. In this case the store operation can be
 `VK_ATTACHMENT_STORE_OP_DONT_CARE` instead of `VK_ATTACHMENT_STORE_OP_STORE` because we do not need to store the results, we just
 need a depth attachment to perform depth tests. We do not need to access those results later on.
 
@@ -1093,7 +999,7 @@ public class ScnRender {
 }
 ```
 
-The `cleanup` method needs also to be modified to free the new resources:
+The `cleanup`method needs also to be modified to free the new resources:
 
 ```java
 public class ScnRender {
@@ -1191,9 +1097,7 @@ public class ScnRender {
 ```
 
 We need first to add a new image layout transition using a memory barrier for the depth image. It is quite similar to the one
-used for swap chain images, but the stages to consider are now:
-`VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT` and the access flags shall be specifically set
-for depth attachments:
+used for swap chain images, but the stages to consider are now: `VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT` and the access flags shall be specifically set for depth attachments:
 `VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_READ_BIT` and `VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT`.
 
 Instead of looping through the models, we iterate over the entities, and getting the associated model through the `ModelsCache`
@@ -1201,7 +1105,7 @@ instance. For each of the entities, we set, as push constants the model matrix a
 It is not very efficient to update the projection matrix for each entity, but we will change this later on. The drawing commands
 are exactly the same, for each entity, though its model, we iterate over their meshes in order to render them.
 
-You may have noticed that we do not add another image barrier for the depth attachment once we have finished drawing the meshes.
+You may have notices that we do not add another image barrier for the depth attachment once we have finished drawing the meshes.
 This is because we do not need to present that. Depth attachments will be used to perform depth comparisons and discard
 fragments that are not visible. Therefore, we do not need to perform any layout transition to presentation mode.
 
@@ -1210,21 +1114,19 @@ Let's examine the `setPushConstants` method:
 ```java
 public class ScnRender {
     ...
-    private void setPushConstants(VkCommandBuffer cmdHandle, Float4x4 projMatrix, Float4x4 modelMatrix) {
-        projMatrix.storeCM(pushConstBuff);
-        modelMatrix.storeCMAbsolute(VkUtils.MAT4X4_SIZE, pushConstBuff);
+    private void setPushConstants(VkCommandBuffer cmdHandle, Matrix4f projMatrix, Matrix4f modelMatrix) {
+        projMatrix.get(pushConstBuff);
+        modelMatrix.get(VkUtils.MAT4X4_SIZE, pushConstBuff);
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0, pushConstBuff);
     }
     ...
 }
 ```
 
-The method receives the projection and model matrices and it just copies the data contained in those matrices into the `pushConstBuff`. Then
-we call the `vkCmdPushConstants` function to update the values of the push constants.
+The method receives the projection and model matrices and It just copies the data contained in those matrices into the `pushConstBuff`. Then we call the `vkCmdPushConstants` function to update the values of the push constants.
 
-Finally, in the `resize` method, we just clean render info attributes, depth attachments and recreate them again due to the change in size
+Finally, in the `resize` method, we just clean render info attributes and recreate them again due to the change in size
 of the underlying images.
-
 ```java
 public class ScnRender {
     ...
@@ -1242,12 +1144,12 @@ public class ScnRender {
 }
 ```
 
-The next step missing now is to modify the `init` method in our `Main` class:
+The next step missing now is to modify the `init` method in or `Main` class:
 
 ```java
 public class Main implements IGameLogic {
     ...
-    private final Float3 rotatingAngle = new Float3(1, 1, 1).normalize();
+    private final Vector3f rotatingAngle = new Vector3f(1, 1, 1);
     private float angle = 0;
     private Entity cubeEntity;
     ...    
@@ -1296,7 +1198,7 @@ public class Main implements IGameLogic {
         List<ModelData> models = new ArrayList<>();
         models.add(modelData);
 
-        cubeEntity = new Entity("CubeEntity", modelId, new Float3(0.0f, 0.0f, -2.0f));
+        cubeEntity = new Entity("CubeEntity", modelId, new Vector3f(0.0f, 0.0f, -2.0f));
         engCtx.scene().addEntity(cubeEntity);
 
         return new InitData(models);
@@ -1305,9 +1207,7 @@ public class Main implements IGameLogic {
 }
 ```
 
-We are defining the coordinates of a cube, and setting some arbitrary texture coordinates to see some changes in the color. After that, we
-need to create also a new `Entity` instance in order to render the cube. We want the cube to spin, so we use the `update` method, that will
-be invoked periodically to update that angle:
+We are defining the coordinates of a cube, and setting some random texture coordinates to see some changes in the color. After that, we need to create also a new `Entity` instance in order to render the cube. We want the cube to spin, so we use the `update` method, that will be invoked periodically to update that angle:
 
 ```java
 public class Main implements IGameLogic {
@@ -1318,15 +1218,13 @@ public class Main implements IGameLogic {
         if (angle >= 360) {
             angle = angle - 360;
         }
-        cubeEntity.setRotation(FloatQuat.makeIdentity().rotateAxis((float) Math.toRadians(angle), rotatingAngle));
+        cubeEntity.getRotation().identity().rotateAxis((float) Math.toRadians(angle), rotatingAngle);
         cubeEntity.updateModelMatrix();
     }
 }
 ```
 
-The final step is to modify the shaders. The vertex shader will now use the push constants, which are composed of two matrices, to transform
-the entity position from the model coordinate system to the world coordinate system. We also pass the texture coordinates to the fragment
-shader.
+The final step is to modify the shaders. The vertex shader will now use the push constants, which is composed by two matrices and use them to transform the entity position from model coordinates system to word coordinate systems (by multiplying by the model matrix) and from world coordinates to normalized screen coordinates by multiplying by the projection matrix. We also pass the texture coordinates to the fragment shader.
 
 ```glsl
 #version 450

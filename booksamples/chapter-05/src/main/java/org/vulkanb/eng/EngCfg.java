@@ -11,7 +11,6 @@ public class EngCfg {
     private static EngCfg instance;
     private String physDeviceName;
     private int requestedImages;
-    private boolean syncValidate;
     private int ups;
     private boolean vSync;
     private boolean vkValidate;
@@ -22,7 +21,6 @@ public class EngCfg {
 
         try (InputStream stream = EngCfg.class.getResourceAsStream("/" + FILENAME)) {
             props.load(stream);
-            syncValidate = Boolean.parseBoolean(props.getOrDefault("syncValidate", false).toString());
             ups = Integer.parseInt(props.getOrDefault("ups", DEFAULT_UPS).toString());
             vkValidate = Boolean.parseBoolean(props.getOrDefault("vkValidate", false).toString());
             physDeviceName = props.getProperty("physDeviceName");
@@ -46,10 +44,6 @@ public class EngCfg {
 
     public int getRequestedImages() {
         return requestedImages;
-    }
-
-    public boolean isSyncValidate() {
-        return syncValidate;
     }
 
     public int getUps() {

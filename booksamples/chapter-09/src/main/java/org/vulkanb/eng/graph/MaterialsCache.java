@@ -1,6 +1,5 @@
 package org.vulkanb.eng.graph;
 
-import org.joml2.Float4;
 import org.lwjgl.system.MemoryUtil;
 import org.tinylog.Logger;
 import org.vulkanb.eng.graph.vk.*;
@@ -25,7 +24,6 @@ public class MaterialsCache {
         if (materialsBuffer != null) {
             materialsBuffer.cleanup(vkCtx);
         }
-        materialsMap.clear();
     }
 
     public VulkanMaterial getMaterial(String id) {
@@ -37,21 +35,17 @@ public class MaterialsCache {
     }
 
     public int getPosition(String id) {
-        int result = id != null ? materialsMap.getIndexOf(id) : -1;
-        if (result < 0) {
+        int result = -1;
+        if (id != null) {
+            result = materialsMap.getIndexOf(id);
+        } else {
             Logger.warn("Could not find material with id [{}]", id);
         }
         return result;
     }
-
+	
     public void loadMaterials(VkCtx vkCtx, List<MaterialData> materials, TextureCache textureCache, CmdPool cmdPool,
                               Queue queue) {
-        if (materialsBuffer != null) {
-            throw new IllegalStateException("Materials have already been loaded");
-        }
-        if (materials.isEmpty()) {
-            materials = List.of(new MaterialData("default-mat", "", new Float4(1, 1, 1, 1)));
-        }
         int numMaterials = materials.size();
         int bufferSize = MATERIAL_SIZE * numMaterials;
 
@@ -65,37 +59,26 @@ public class MaterialsCache {
 
         TransferBuffer transferBuffer = new TransferBuffer(srcBuffer, materialsBuffer);
         long mappedMemory = srcBuffer.map(vkCtx);
-        ByteBuffer data = MemoryUtil.memByteBuffer(mappedMemory, bufferSize);
+        ByteBuffer data = MemoryUtil.memByteBuffer(mappedMemory, (int) srcBuffer.getRequestedSize());
 
         int offset = 0;
         for (int i = 0; i < numMaterials; i++) {
             var material = materials.get(i);
-            Float4 diffuse = material.diffuseColor() != null ? material.diffuseColor() : new Float4(1, 1, 1, 1);
-
-            boolean hasTexture = false;
-            int textureIdx = 0;
-            Texture texture = null;
             String texturePath = material.texturePath();
-            if (texturePath != null && !texturePath.isEmpty()) {
-                texture = textureCache.addTexture(vkCtx, texturePath, texturePath, VK_FORMAT_R8G8B8A8_SRGB);
-                if (texture != null) {
-                    hasTexture = true;
-                    textureIdx = textureCache.getPosition(texturePath);
-                } else {
-                    Logger.warn("Material [{}] will use its diffuse color, texture [{}] could not be loaded",
-                            material.id(), texturePath);
-                }
+            boolean hasTexture = texturePath != null && !texturePath.isEmpty();
+            boolean isTransparent;
+            if (hasTexture) {
+                Texture texture = textureCache.addTexture(vkCtx, texturePath, texturePath, VK_FORMAT_R8G8B8A8_SRGB);
+                isTransparent = texture.isTransparent();
+            } else {
+                isTransparent = material.diffuseColor().w < 1.0f;
             }
-            boolean isTransparent = texture != null ? texture.isTransparent() : diffuse.w() < 1.0f;
-            materialsMap.put(material.id(), new VulkanMaterial(material.id(), isTransparent));
+            VulkanMaterial vulkanMaterial = new VulkanMaterial(material.id(), isTransparent);
+            materialsMap.put(vulkanMaterial.id(), vulkanMaterial);
 
-            data.putFloat(offset, diffuse.x());
-            data.putFloat(offset + Float.BYTES, diffuse.y());
-            data.putFloat(offset + Float.BYTES * 2, diffuse.z());
-            data.putFloat(offset + Float.BYTES * 3, diffuse.w());
-
+            material.diffuseColor().get(offset, data);
             data.putInt(offset + VkUtils.VEC4_SIZE, hasTexture ? 1 : 0);
-            data.putInt(offset + VkUtils.VEC4_SIZE + VkUtils.INT_SIZE, textureIdx);
+            data.putInt(offset + VkUtils.VEC4_SIZE + VkUtils.INT_SIZE, textureCache.getPosition(texturePath));
 
             // Padding
             data.putInt(offset + VkUtils.VEC4_SIZE + VkUtils.INT_SIZE * 2, 0);

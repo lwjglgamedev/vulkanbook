@@ -34,17 +34,17 @@ public class PlayerController {
             col--;
             keyPressed = true;
             playerEntity.resetRotation();
-            playerEntity.setRotation(playerEntity.getRotation().rotateY((float) Math.toRadians(-90.0f)));
+            playerEntity.getRotation().rotateY((float) Math.toRadians(-90.0f));
         } else if (ki.keyPressed(GLFW_KEY_RIGHT)) {
             col++;
             keyPressed = true;
             playerEntity.resetRotation();
-            playerEntity.setRotation(playerEntity.getRotation().rotateY((float) Math.toRadians(90.0f)));
+            playerEntity.getRotation().rotateY((float) Math.toRadians(90.0f));
         } else if (ki.keyPressed(GLFW_KEY_UP)) {
             row--;
             keyPressed = true;
             playerEntity.resetRotation();
-            playerEntity.setRotation(playerEntity.getRotation().rotateY((float) Math.toRadians(180.0f)));
+            playerEntity.getRotation().rotateY((float) Math.toRadians(180.0f));
         } else if (ki.keyPressed(GLFW_KEY_DOWN)) {
             row++;
             keyPressed = true;

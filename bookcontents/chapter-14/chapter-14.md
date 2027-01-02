@@ -1,40 +1,32 @@
 # Chapter 14 - Deferred Rendering (I)
 
-In this chapter we will lay the groundwork for implementing deferred shading. We will split the rendering into two phases, one to render the
-geometry and relevant parameters of the scene and another one to apply lighting. In this chapter we will only lay the groundwork, leaving
-the changes required to apply lighting for the next chapter. We will not be introducing new Vulkan concepts, just combine the ones we have
-described previously to support deferred shading. Therefore, you will see larger chunks of code with an explanatory overview, focusing on
-the key concepts of Vulkan that need to be applied to implement deferred shading.
+In this chapter we will setup the basis to implement deferred shading. We will split the rendering into two phases, one to render the geometry and relevant parameters of the
+scene and another one to apply lighting. In this chapter we will only setup the basis, leaving the changes required to apply lighting for the next chapter. We will not be
+introducing new Vulkan concepts, just combine the ones we have described previously to support deferred shading. Therefore, you will see larger chunks of code with an
+explanatory overview, focusing on the key concepts of Vulkan that need to be applied to implement deferred shading.
 
-You can find the complete source code for this chapter
-[here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-14).
+You can find the complete source code for this chapter [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-14).
 
 ## Deferred shading
 
-Up to now the way that we are rendering a 3D scene is called forward rendering. Deferred rendering is frequently used when having multiple
-lights and usually consists of two phases. In the first phase, data that is required for shading computation is generated (depth
-values, albedo colors, material properties, etc.). In the second phase, taking all that information as input, lighting is applied to each
-fragment. 
+Up to now the way that we are rendering a 3D scene is called forward rendering. Deferred rendering is frequently used when having multiple lights and usually consists of two phases. In the first phase data that is required for shading computation is generated (depth values, albedo colors, material properties, etc.). In the second phase, taking all that information as inputs lighting is applied to each fragment. 
 
-Hence, with deferred shading we perform two rendering phases. The first one is the geometry pass, where we render the scene to several
-attachments that will contain the following information:
+Hence, with deferred shading we perform two rendering phases. The first one, is the geometry pass, where we render the scene to several attachments that will contain the following information:
 
 - The diffuse colors for each position. We call this the albedo.
 - The normals at each position.
 - Depth values.
-- Other material information.
+- Other materials information,
 
-All that information is stored in attachments, like the depth attachment used in previous chapters.
+All that information is stored in attachments, as the depth attachment used in previous chapters.
 
-The second pass is called the lighting phase. This phase takes a shape that fills the whole screen and generates the final color
-information, using lighting, for each fragment using as inputs the attachment outputs generated in the previous phase. When performing the
-lighting pass, the depth test in the geometry phase will have already removed all the scene data that will not be seen. Hence, the number of
-operations to be done is restricted to what will be displayed on the screen.
+The second pass is called the lighting phase. This phase takes a shape that fills up all the screen and generates the final color information, using lighting, for each
+fragment using as inputs the attachment outputs generated in the previous phase. When performing the lighting pass, the depth test in the geometry phase will have already
+removed all the scene data that is not be seen. Hence, the number of operations to be done are restricted to what will be displayed on the screen.
 
 ## Attachments
 
-We will start by encapsulating the attachments that we will use as outputs in the scene render stage and as inputs in the lighting pass. We
-will do this in a new class named `MrtAttachments` which is defined like this:
+We will start by encapsulating the attachments that we will use as outputs in the scene render stage and as inputs in the lighting pass. We will do this in a new class named `MrtAttachments` which is defined like this:
 
 ```java
 package org.vulkanb.eng.graph.scn;
@@ -51,7 +43,7 @@ public class MrtAttachments {
     public static final int ALBEDO_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT;
     public static final int DEPTH_FORMAT = VK_FORMAT_D16_UNORM;
     private final List<Attachment> colorAttachments;
-    private final Attachment depthAttachment;
+    private final Attachment deptAttachment;
     private final int height;
     private final int width;
 
@@ -66,17 +58,17 @@ public class MrtAttachments {
         colorAttachments.add(attachment);
 
         // Depth attachment
-        depthAttachment = new Attachment(vkCtx, width, height, DEPTH_FORMAT, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
+        deptAttachment = new Attachment(vkCtx, width, height, DEPTH_FORMAT, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
     }
 
     public void cleanup(VkCtx vkCtx) {
         colorAttachments.forEach(a -> a.cleanup(vkCtx));
-        depthAttachment.cleanup(vkCtx);
+        deptAttachment.cleanup(vkCtx);
     }
 
     public List<Attachment> getAllAttachments() {
         List<Attachment> result = new ArrayList<>(colorAttachments);
-        result.add(depthAttachment);
+        result.add(deptAttachment);
         return result;
     }
 
@@ -85,7 +77,7 @@ public class MrtAttachments {
     }
 
     public Attachment getDepthAttachment() {
-        return depthAttachment;
+        return deptAttachment;
     }
 
     public int getHeight() {
@@ -98,15 +90,12 @@ public class MrtAttachments {
 }
 ```
 
-As you can see, we initialize an list of color `Attachment` instances plus a depth attachment, made up of the following elements:
+As you can see, we initialize an array of `Attachment` instances which is composed by the following elements:
 
-- The first attachment will store the albedo of the scene. We will store that information using an image of `VK_FORMAT_R16G16B16A16_SFLOAT`
-format (16 bits per RGBA channel). We state that this is a color attachment by using the `VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT` flag.
-- The second and last attachment (for now) just stores the depth information, and uses the same formats as the depth attachment used in
-previous chapters.
+- The first attachment will store the albedo of the scene. We will store that information using an image of `VK_FORMAT_R16G16B16A16_SFLOAT` format (16 bits per each RGBA channel). We state that this a color attachment by using the `VK_IMAGE_USAGE_COLOR_ATTACHMENT_BIT` flag.
+- The second and last attachment (by now) just stores the depth information, and uses the same formats as the depth attachment used in previous chapters.
 
-The class provides methods to access the attachments, to get their size, to free the resources and to get the reference to the depth
-attachment.
+The class provides methods to access the attachments, to get the size of them, to free the resources and to get the reference to the depth attachment.
 
 We will need to sample the attachments where we render the scene, therefore we will modify the `Attachment` class to support this:
 
@@ -134,7 +123,7 @@ public class Attachment {
 
 ## Scene render modifications
 
-We need to modify the `ScnRender` class to use the `MrtAttachments` class:
+We need to modify the `SceneRender` class to use the `MrtAttachment` class:
 
 ```java
 public class ScnRender {
@@ -166,8 +155,8 @@ public class ScnRender {
 }
 ```
 
-We will not be creating the color and depth attachments but using the `MrtAttachments`. In the next chapters we will see that we will need
-more than the color (albedo) and depth attachment but also one for normals, etc. We need to modify several methods to adapt to this change:
+We will not be creating the color and depth attachments but using the `MrtAttachments`. In next chapters we will see that we will need more than color (albedo)
+and depth attachment but one also for normals, etc. We need to modify several methods to adapt to this change:
 
 ```java
 public class ScnRender {
@@ -192,9 +181,9 @@ public class ScnRender {
         return VkRenderingAttachmentInfo.calloc()
                 .sType$Default()
                 .imageView(mrtAttachments.getDepthAttachment().getImageView().getVkImageView())
-                .imageLayout(VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL)
+                .imageLayout(VK_IMAGE_LAYOUT_DEPTH_STENCIL_ATTACHMENT_OPTIMAL)
                 .loadOp(VK_ATTACHMENT_LOAD_OP_CLEAR)
-                .storeOp(VK_ATTACHMENT_STORE_OP_STORE)
+                .storeOp(VK_ATTACHMENT_STORE_OP_DONT_CARE)
                 .clearValue(clearValue);
     }
 
@@ -233,10 +222,9 @@ public class ScnRender {
 }
 ```
 
-We are preparing the `createColorAttachmentsInfo` method to use more than one attachment. For now, we will be using just one for the color
-(albedo). The `createPipeline` also needs to be slightly modified because the output formats are now defined as constants in the
-`MrtAttachments` class. We also need to update the `cleanup` method to take into consideration the changes and will provide a *getter* to
-access the attachments:
+We are preparing the `createColorAttachmentsInfo` to use more than one attachments. By now, we will be using just one for the color (albedo). The `createPipeline` needs
+also to be slightly modify because the output formats are now defined as constants in the `MrtAttachments` class. We need tup date also the `cleanup`method to take into
+consideration the changes and will provide a *getter* to access the attachments:
 
 ```java
 public class ScnRender {
@@ -265,7 +253,7 @@ public class ScnRender {
 }
 ```
 
-The `render` method also needs to be modified:
+The `render` method needs also to be modified:
 ```java
 public class ScnRender {
     ...
@@ -299,9 +287,9 @@ public class ScnRender {
     ...
 }
 ```
-Changes are minimal, we just change how we set image barriers, because the attachments are now retrieved through the `MrtAttachments`
-class. We also prepare the method to handle more than one color attachment (although for now we will have just one). The resize method also
-needs to be updated:
+ Changes are minimal, we just change how we set image barriers, because the attachments are now retrieved through `MrtAttachments` class.
+ We also prepare the method to handle more than one color attachment (although by now we will have just one). The resize method also needs
+ to be updated:
 
 ```java
 public class ScnRender {
@@ -323,7 +311,7 @@ public class ScnRender {
 }
 ```
 
-The vertex shader does not need to be changed; however the fragment shader (`scn_frg.glsl`) is slightly modified:
+The vertex shader, does not need to be changed, however the fragment shader (`scn_frg.glsl`) is slightly modified:
 
 ```glsl
 #version 450
@@ -339,8 +327,7 @@ struct Material {
     vec4 diffuseColor;
     uint hasTexture;
     uint textureIdx;
-    uint padding1;
-    uint padding2;
+    uint padding[2];
 };
 
 layout(set = 2, binding = 0) readonly buffer MaterialUniform {
@@ -364,12 +351,12 @@ void main()
 }
 ```
 
-The fragment shader is almost identical; we have changed the output attachment name to `outAlbedo`.
+The fragment shader is almost identical, we have changed the output attachment name by `outAlbedo`.
 
 ## Light render
 
-We are ready now to develop the code needed to support the lighting phase. The rendering tasks of the lighting phase will be done in a new
-class named `LightRender` which starts like this:
+We are ready now to develop the code needed to support the lighting phase. The rendering tasks of the lighting phase will be done in a new class named `LightRender` which
+starts like this:
 
 ```java
 public class LightRender {
@@ -399,8 +386,8 @@ public class LightRender {
 
         ShaderModule[] shaderModules = createShaderModules(vkCtx);
 
-        var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE,
-                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, false);
+        var textureSamplerInfo = new TextureSamplerInfo(VK_SAMPLER_ADDRESS_MODE_REPEAT,
+                VK_BORDER_COLOR_INT_OPAQUE_BLACK, 1, true);
         textureSampler = new TextureSampler(vkCtx, textureSamplerInfo);
         int numAttachments = attachments.size();
         DescSetLayout.LayoutInfo[] descSetLayouts = new DescSetLayout.LayoutInfo[numAttachments];
@@ -418,12 +405,8 @@ public class LightRender {
 }
 ```
 
-The constructor is similar to the one used in the `PostRender` class. We will be rendering to an image just dumping color. We will use a
-single triangle to cover the whole clip area and sample from the output attachments used while rendering the scene. This is why we
-create one descriptor set layout with one binding per attachment. For the texture sampler we use `VK_SAMPLER_ADDRESS_MODE_CLAMP_TO_EDGE`
-so that texture coordinates slightly outside the `[0, 1]` range at the screen edges do not wrap around to the opposite side of the screen.
-Since the attachments we sample only have a single mip level and we are doing a 1:1 screen-space pass, we pass `1` as the mip level limit and
-disable anisotropic filtering by passing `false`. The helper methods are:
+The constructor is similar to the one used in `PostRender` class. We will be rendering to an image just dumping color. We will use a quad to cover the whole clip area
+and sample from the output attachments used while rendering the scene. This is why we create as many descriptor set layouts as attachments we will have. Helper methods
 
 ```java
 public class LightRender {
@@ -483,10 +466,7 @@ public class LightRender {
     }
 
     private static ShaderModule[] createShaderModules(VkCtx vkCtx) {
-        boolean compile = EngCfg.getInstance().isShaderRecompilation()
-                || !new java.io.File(VERTEX_SHADER_FILE_SPV).exists()
-                || !new java.io.File(FRAGMENT_SHADER_FILE_SPV).exists();
-        if (compile) {
+        if (EngCfg.getInstance().isShaderRecompilation()) {
             ShaderCompiler.compileShaderIfChanged(VERTEX_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_vertex_shader);
             ShaderCompiler.compileShaderIfChanged(FRAGMENT_SHADER_FILE_GLSL, Shaderc.shaderc_glsl_fragment_shader);
         }
@@ -499,7 +479,7 @@ public class LightRender {
 }
 ```
 
-We also define a `cleanup` method and a *getter* to access the output attachment:
+We define also a `cleanup` method and a *getter* to access the output attachment:
 
 ```java
 public class LightRender {
@@ -521,7 +501,7 @@ public class LightRender {
 }
 ```
 
-The `render` method is also quite similar to the one used in the `GuiRender` class:
+The `render` method is quite similar also as the one used in the `GuiRender` class:
 
 ```java
 public class LightRender {
@@ -548,9 +528,8 @@ public class LightRender {
             }
             VkUtils.imageBarrier(stack, cmdHandle, mrtAttachments.getDepthAttachment().getImage().getVkImage(),
                     VK_IMAGE_LAYOUT_DEPTH_ATTACHMENT_OPTIMAL, VK_IMAGE_LAYOUT_SHADER_READ_ONLY_OPTIMAL,
-                    VK_PIPELINE_STAGE_2_EARLY_FRAGMENT_TESTS_BIT | VK_PIPELINE_STAGE_2_LATE_FRAGMENT_TESTS_BIT,
-                    VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
-                    VK_ACCESS_2_DEPTH_STENCIL_ATTACHMENT_WRITE_BIT, VK_ACCESS_2_SHADER_READ_BIT,
+                    VK_PIPELINE_STAGE_2_COLOR_ATTACHMENT_OUTPUT_BIT, VK_PIPELINE_STAGE_2_FRAGMENT_SHADER_BIT,
+                    VK_ACCESS_2_COLOR_ATTACHMENT_WRITE_BIT, VK_ACCESS_2_SHADER_READ_BIT,
                     VK_IMAGE_ASPECT_DEPTH_BIT);
                     
             vkCmdBeginRendering(cmdHandle, renderInfo);
@@ -589,11 +568,8 @@ public class LightRender {
 }
 ```
 
-We just set the barriers associated with the output attachments used while rendering the scene. We need all the previous commands to have
-finished writing to those images. Notice that, for the depth attachment, the source stage mask uses early and late fragment tests and the
-source access mask uses depth-stencil attachment writes, since those are the stages and accesses that write depth (unlike color attachments,
-which use color attachment output and color attachment writes). After that we just set up the viewport and the scissor and just draw a
-full-screen triangle like in the post-processing stage.
+We just set the barriers associated to the output attachments used while rendering the scene. We need all the previous commands to have finished writing to those images. 
+After that we just set up the view port and the scissor and just draw a quad as in the post processing stage.
 
 We also define a resize method:
 
@@ -617,7 +593,7 @@ public class LightRender {
 }
 ```
 
-Now let's look at the shaders used in the lighting phase. This is the vertex shader (`light_vtx.glsl`):
+It is the turn now to view the shaders used in the lighting phase, this is the vertex shader (`light_vtx.glsl`):
 
 ```glsl
 #version 450
@@ -631,7 +607,7 @@ void main()
 }
 ```
 
-You can see that it is identical to the one used in the post-processing stage. The fragment shader (`light_frg.glsl`) is defined like this:
+You can see that it is identical as the one used in the post processing stage. The fragment shader (`light_frg.glsl`) is defined like this:
 
 ```glsl
 #version 450
@@ -648,8 +624,7 @@ void main() {
 }
 ```
 
-For now we will not apply lighting, we will just return the albedo color associated with the current coordinates sampling the attachment that
-contains albedo information.
+By now we will not apply lighting, we will just return the albedo color associated to the current coordinates sampling the attachment that contains albedo information.
 
 Finally, we just need to update the `Render` class to use the new render class:
 
@@ -688,14 +663,14 @@ public class Render {
 }
 ```
 
-As you can see, the input attachment of the post-render class is now the output attachment used to render the light stage.
+As you can see, the input attachment of the GUI render class is now the output attachment used to render the light stage.
 
 In the `Main` class we just remove sound effects:
 
 ```java
 package org.vulkanb;
 
-import org.joml2.*;
+import org.joml.*;
 import org.tinylog.Logger;
 import org.vulkanb.eng.*;
 import org.vulkanb.eng.model.*;
@@ -731,7 +706,7 @@ public class Main implements IGameLogic {
 
         ModelData sponzaModel = ModelLoader.loadModel("resources/models/sponza/Sponza.json");
         models.add(sponzaModel);
-        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Float3(0.0f, 0.0f, 0.0f));
+        Entity sponzaEntity = new Entity("SponzaEntity", sponzaModel.id(), new Vector3f(0.0f, 0.0f, 0.0f));
         scene.addEntity(sponzaEntity);
 
         List<MaterialData> materials = new ArrayList<>(ModelLoader.loadMaterials("resources/models/sponza/Sponza_mat.json"));
@@ -769,9 +744,9 @@ public class Main implements IGameLogic {
 
         MouseInput mi = window.getMouseInput();
         if (mi.isRightButtonPressed()) {
-            Float2 deltaPos = mi.getDeltaPos();
-            camera.addRotation((float) Math.toRadians(-deltaPos.y() * MOUSE_SENSITIVITY),
-                    (float) Math.toRadians(-deltaPos.x() * MOUSE_SENSITIVITY));
+            Vector2f deltaPos = mi.getDeltaPos();
+            camera.addRotation((float) Math.toRadians(-deltaPos.y * MOUSE_SENSITIVITY),
+                    (float) Math.toRadians(-deltaPos.x * MOUSE_SENSITIVITY));
         }
     }
 
@@ -782,11 +757,10 @@ public class Main implements IGameLogic {
 }
 ```
 
-With all these changes, you will get something like this:
+With all these changes, you will get something  like this:
 
 <img src="./rc14-screen-shot.png" title="" alt="Screen Shot" data-align="center">
 
-Do not despair, it is exactly the same result as in the previous chapter. You will see in the next chapter how we will dramatically improve
-the visuals. In this chapter we have just laid the groundwork for deferred rendering.
+Do not despair, it is exactly the same result as in the previous chapter, you will see in next chapter how we will dramatically improve the visuals. In this chapter we have just set the basis for deferred rendering.
 
 [Next chapter](../chapter-15/chapter-15.md)

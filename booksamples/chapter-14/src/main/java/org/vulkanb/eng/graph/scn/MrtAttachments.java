@@ -12,7 +12,7 @@ public class MrtAttachments {
     public static final int ALBEDO_FORMAT = VK_FORMAT_R16G16B16A16_SFLOAT;
     public static final int DEPTH_FORMAT = VK_FORMAT_D16_UNORM;
     private final List<Attachment> colorAttachments;
-    private final Attachment depthAttachment;
+    private final Attachment deptAttachment;
     private final int height;
     private final int width;
 
@@ -27,17 +27,17 @@ public class MrtAttachments {
         colorAttachments.add(attachment);
 
         // Depth attachment
-        depthAttachment = new Attachment(vkCtx, width, height, DEPTH_FORMAT, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
+        deptAttachment = new Attachment(vkCtx, width, height, DEPTH_FORMAT, VK_IMAGE_USAGE_DEPTH_STENCIL_ATTACHMENT_BIT);
     }
 
     public void cleanup(VkCtx vkCtx) {
         colorAttachments.forEach(a -> a.cleanup(vkCtx));
-        depthAttachment.cleanup(vkCtx);
+        deptAttachment.cleanup(vkCtx);
     }
 
     public List<Attachment> getAllAttachments() {
         List<Attachment> result = new ArrayList<>(colorAttachments);
-        result.add(depthAttachment);
+        result.add(deptAttachment);
         return result;
     }
 
@@ -46,7 +46,7 @@ public class MrtAttachments {
     }
 
     public Attachment getDepthAttachment() {
-        return depthAttachment;
+        return deptAttachment;
     }
 
     public int getHeight() {

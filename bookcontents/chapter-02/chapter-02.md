@@ -27,7 +27,7 @@ public class Instance {
     private VkDebugUtilsMessengerCreateInfoEXT debugUtils;
     private long vkDebugHandle;
 
-    public Instance(boolean validate, boolean syncValidate) {
+    public Instance(boolean validate) {
         Logger.debug("Creating Vulkan instance");
         try (var stack = MemoryStack.stackPush()) {
             ...
@@ -101,7 +101,7 @@ Back to the constructor:
 ```java
 public class Instance {
     ...
-    public Instance(boolean validate, boolean syncValidate) {
+    public Instance(boolean validate) {
         ...
             // Create application information
             ByteBuffer appShortName = stack.UTF8("VulkanBook");
@@ -154,19 +154,16 @@ This can be turned off when our application is ready for delivery.
 
 > [!WARNING]  
 > **macOS** To enable validation layers on macOS, after installing the Vulkan SDK, you will need to configure LWJGL to use the Vulkan Loader.  
-> This can be done by setting the following VM parameters:
-> `-Dorg.lwjgl.librarypath=/usr/local/lib -Dorg.lwjgl.vulkan.libname=libvulkan.1.dylib`  
-> Details about MoltenVK and Vulkan Loader on macOS are
-> [here](https://vulkan.lunarg.com/doc/view/1.3.261.1/mac/getting_started.html#moltenvk)
+> This can be done by setting the following VM parameters: `-Dorg.lwjgl.librarypath=/usr/local/lib -Dorg.lwjgl.vulkan.libname=libvulkan.1.dylib`  
+> Details about MoltenVK and Vulkan Loader on macOS are [here](https://vulkan.lunarg.com/doc/view/1.3.261.1/mac/getting_started.html#moltenvk)
 
-Our `Instance` class constructor receives two boolean parameters: `validate`, which indicates whether validation should be enabled or not,
-and `syncValidate`, which indicates whether synchronization validation should be enabled.
-We first need to get the layers that are supported by our driver, so later we can apply the appropriate ones if validation is requested.
+Our `Instance` class constructor receives a boolean parameter indication whether validation should be enabled or not.
+We first need to get the ones that are supported by our driver, so later when can apply the appropriate ones if validation is requested.
 
 ```java
 public class Instance {
     ...
-    public Instance(boolean validate, boolean syncValidate) {
+    public Instance(boolean validate) {
         ...
             // Validation layers
             List<String> validationLayers = getSupportedValidationLayers();
@@ -177,23 +174,15 @@ public class Instance {
                 Logger.warn("Requested validation but no supported validation layers found. Falling back to no validation");
             }
             Logger.debug("Validation: {}", supportsValidation);
-            boolean supportsSyncValidation = syncValidate && supportsValidation;
-            if (supportsSyncValidation) {
-                Logger.debug("Synchronization validation enabled");
-            } else if (syncValidate) {
-                Logger.warn("Requested synchronization validation but validation is not enabled. Falling back to no synchronization validation");
-            }
         ...
     }
     ...
 }
 ```
 
-We will get the supported validation layers by invoking the `getSupportedValidationLayers`. If we have requested validation, but we have not
-found any layer that can help on this, we log a warning but continue the execution. Synchronization validation is not a separate layer, but
-an optional feature of `VK_LAYER_KHRONOS_validation`. Therefore, `supportsSyncValidation` is only set to `true` when synchronization
-validation has been requested (`syncValidate`) and validation layers are enabled (`supportsValidation`). Let's move out of the constructor
-code and check the contents of the `getSupportedValidationLayers`:
+We will get the supported validation layers by invoking the `getSupportedValidationLayers`.
+If we have requested validation, but we have not found any layer that can help on this, we log a warning but continue the execution.
+Let's move out of the constructor code and check the contents of the `getSupportedValidationLayers`:
 
 ```java
 public class Instance {
@@ -273,7 +262,7 @@ of null terminated String array:
 ```java
 public class Instance {
     ...
-    public Instance(boolean validate, boolean syncValidate) {
+    public Instance(boolean validate) {
         ...
             // Set required layers
             PointerBuffer requiredLayers = null;
@@ -330,7 +319,7 @@ public class Instance {
     ...
     private static final String PORTABILITY_EXTENSION = "VK_KHR_portability_enumeration";
     ...
-    public Instance(boolean validate, boolean syncValidate) {
+    public Instance(boolean validate) {
         ...
             Set<String> instanceExtensions = getInstanceExtensions();
             boolean usePortability = instanceExtensions.contains(PORTABILITY_EXTENSION) &&
@@ -352,9 +341,7 @@ We have created a method named `getOS` in `VkUtils` class to get the type of OS:
 ```java
 package org.vulkanb.eng.graph.vk;
 
-import java.util.Locale;
-
-import static org.lwjgl.vulkan.VK13.*;
+import static org.lwjgl.vulkan.VK11.VK_SUCCESS;
 
 public class VkUtils {
 
@@ -365,11 +352,11 @@ public class VkUtils {
     public static OSType getOS() {
         OSType result;
         String os = System.getProperty("os.name", "generic").toLowerCase(Locale.ENGLISH);
-        if ((os.contains("mac")) || (os.contains("darwin"))) {
+        if ((os.indexOf("mac") >= 0) || (os.indexOf("darwin") >= 0)) {
             result = OSType.MACOS;
-        } else if (os.contains("win")) {
+        } else if (os.indexOf("win") >= 0) {
             result = OSType.WINDOWS;
-        } else if (os.contains("nux")) {
+        } else if (os.indexOf("nux") >= 0) {
             result = OSType.LINUX;
         } else {
             result = OSType.OTHER;
@@ -377,8 +364,6 @@ public class VkUtils {
 
         return result;
     }
-
-    public enum OSType {WINDOWS, MACOS, LINUX, OTHER}
     ...
 }
 ```
@@ -386,23 +371,17 @@ public class VkUtils {
 
 Going back to the `Instance` constructor, depending on if we have enabled validation or not, we will need to add the extension used for
 debugging. We will use the `VK_EXT_debug_utils` extension (which should be used instead of an older debug extension such as
-`VK_EXT_debug_report` and `VK_EXT_debug_marker`). If we have also enabled synchronization validation, we need to add the
-`VK_EXT_validation_features` extension (which is also provided by `VK_LAYER_KHRONOS_validation`), because the Vulkan specification requires
-it to be enabled whenever a `VkValidationFeaturesEXT` structure is passed in `pNext`.
-In addition to that, if we are on macOS and the `VK_KHR_portability_enumeration` is
+`VK_EXT_debug_report` and `VK_EXT_debug_marker`). In addition to that, if we are on macOS and the `VK_KHR_portability_enumeration` is
 available we need to use that extension.
 
 ```java
 public class Instance {
     ...
-    public Instance(boolean validate, boolean syncValidate) {
+    public Instance(boolean validate) {
         ...
             var additionalExtensions = new ArrayList<ByteBuffer>();
             if (supportsValidation) {
                 additionalExtensions.add(stack.UTF8(EXTDebugUtils.VK_EXT_DEBUG_UTILS_EXTENSION_NAME));
-                if (supportsSyncValidation) {
-                    additionalExtensions.add(stack.UTF8(EXTValidationFeatures.VK_EXT_VALIDATION_FEATURES_EXTENSION_NAME));
-                }
             }
             if (usePortability) {
                 additionalExtensions.add(stack.UTF8(PORTABILITY_EXTENSION));
@@ -427,19 +406,12 @@ creating the instance to properly log errors while creating and destroying the i
 ```java
 public class Instance {
     ...
-    public Instance(boolean validate, boolean syncValidate) {
+    public Instance(boolean validate) {
         ...
             long extension = MemoryUtil.NULL;
             if (supportsValidation) {
                 debugUtils = createDebugCallBack();
                 extension = debugUtils.address();
-                if (supportsSyncValidation) {
-                    var validationFeatures = VkValidationFeaturesEXT.calloc(stack)
-                            .sType$Default()
-                            .pNext(extension)
-                            .pEnabledValidationFeatures(stack.ints(EXTValidationFeatures.VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT));
-                    extension = validationFeatures.address();
-                }
             }
         ...
     }
@@ -490,25 +462,10 @@ In this method, we instantiate a `VkDebugUtilsMessengerCreateInfoEXT` which is d
   `messageType` fields.
   In our case, we just log the message with the proper logging level according to the `messageSeverity` parameter.
 
-If synchronization validation is enabled, we also create a `VkValidationFeaturesEXT` structure and chain it in `pNext` in front of the
-debug messenger structure (its own `pNext` points to `debugUtils`, which already ends in `NULL`):
-- `pEnabledValidationFeatures`: A pointer to an array of `VkValidationFeatureEnableEXT` values to enable. LWJGL's setter takes an
-`IntBuffer` and automatically sets `enabledValidationFeatureCount` to the number of remaining elements. By passing `stack.ints(...)` we
-allocate that buffer in the `MemoryStack` and set `VK_VALIDATION_FEATURE_ENABLE_SYNCHRONIZATION_VALIDATION_EXT` as the feature to enable.
-
-Notice that `validationFeatures` is allocated in the stack (`VkValidationFeaturesEXT.calloc(stack)`), whereas `debugUtils` is allocated
-outside the stack and stored in a field. That is because `VkValidationFeaturesEXT` is only read during the `vkCreateInstance` call, while
-`debugUtils` is also needed afterwards to create the debug messenger and in the `cleanup` method.
-
-> [!NOTE]
-> Synchronization validation tracks resource accesses to detect hazards caused by missing or incorrect barriers, which adds significant
-> CPU overhead. That is why we control it independently of regular validation through `syncValidate` and leave it disabled by default.
-
 Finally, going back to the constructor, we have everything we need to create the Vulkan instance.
 To do so, we need to set up yet another structure: `VkInstanceCreateInfo`, which is defined as follows:
 
-- Next extension: The head of the `pNext` chain of extension configuration structures (validation features, if enabled, followed by the
-debug messenger configuration structure), or `NULL` if no validation is requested or supported.
+- Next extension: In our case, the debug extension configuration structure or `NULL` if no validation is requested or supported.
 - The application information structure that we created at the beginning of the chapter.
 - The enabled layers.
 - The extensions requested.
@@ -519,7 +476,7 @@ If we have enabled the portability extension, we need to set the `VK_INSTANCE_CR
 ```java
 public class Instance {
     ...
-    public Instance(boolean validate, boolean syncValidate) {
+    public Instance(boolean validate) {
         ...
             // Create instance info
             var instanceInfo = VkInstanceCreateInfo.calloc(stack)
@@ -542,13 +499,13 @@ public class Instance {
 ```
 
 The last step is to instantiate the debug extension. We have passed its configuration while creating the Vulkan instance, but this will
-only be used in the instance creation and destruction phases. For the rest of the code, we will create the messenger by calling the
+only be used in the instance creation and destruction phases. For the rest of the code, we will create the messenger by by calling the
 `vkCreateDebugUtilsMessengerEXT` Vulkan function.
 
 ```java
 public class Instance {
     ...
-    public Instance(boolean validate, boolean syncValidate) {
+    public Instance(boolean validate) {
         ...
             vkDebugHandle = VK_NULL_HANDLE;
             if (supportsValidation) {
@@ -635,7 +592,7 @@ public class VkCtx {
 
     public VkCtx() {
         var engCfg = EngCfg.getInstance();
-        instance = new Instance(engCfg.isVkValidate(), engCfg.isSyncValidate());
+        instance = new Instance(engCfg.isVkValidate());
     }
 
     public void cleanup() {
@@ -661,36 +618,29 @@ public class Render {
 }
 ```
 
-We have added two configuration variables to control if validation and synchronization validation should be used or not:
+We have added a new configuration variable to control if validation should be used or not:
 
 ```java
 public class EngCfg {
 ...
-    private boolean syncValidate;
     private boolean vkValidate;
 
     private EngCfg() {
         ...
-            syncValidate = Boolean.parseBoolean(props.getOrDefault("syncValidate", false).toString());
             vkValidate = Boolean.parseBoolean(props.getOrDefault("vkValidate", false).toString());
         ...
     }
     ...
-    public boolean isSyncValidate() {
-        return syncValidate;
-    }
-
     public boolean isVkValidate() {
         return vkValidate;
     }
 }
 ```
 
-Of course, you just need to add the new variables in the `eng.properties` file (located under `src/main/resources` folder):
+Of course, you just need to add a new variable in the `eng.properties` file (located under `src/main/resources` folder):
 
 ```
 ...
-syncValidate=false
 vkValidate=true
 ```
 

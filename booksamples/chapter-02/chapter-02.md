@@ -363,7 +363,7 @@ public class Instance {
     public Instance(boolean validate) {
         ...
             boolean usePortability = instanceExtensions.contains(PORTABILITY_EXTENSION) &&
-                    VkUtils.getOS() == VkUtils.OSType.MACOS;
+                    VulkanUtils.getOS() == VulkanUtils.OSType.MACOS;
             if (supportsValidation) {
                 ByteBuffer vkDebugUtilsExtension = stack.UTF8(EXTDebugUtils.VK_EXT_DEBUG_UTILS_EXTENSION_NAME);
                 int numExtensions = usePortability ? glfwExtensions.remaining() + 2 : glfwExtensions.remaining() + 1;
@@ -387,16 +387,16 @@ public class Instance {
 }
 ```
 
-We have created a method named `getOS` in `VkUtils` class to get the type of OS:
+We have created a method named `getOS` in `VulkanUtils` class to get the type of OS:
 
 ```java
 package org.vulkanb.eng.graph.vk;
 
 import static org.lwjgl.vulkan.VK11.VK_SUCCESS;
 
-public class VkUtils {
+public class VulkanUtils {
 
-    private VkUtils() {
+    private VulkanUtils() {
         // Utility class
     }
 
@@ -539,10 +539,10 @@ public class Instance {
 ```
 
 Most of the Vulkan functions return an `int` value that is used to check if the call as succeeded or not.
-To check this, a utility method has been defined in the `VkUtils` class that throws a `RuntimeException` if the call does not return `VK_SUCCESS`.
+To check this, a utility method has been defined in the `VulkanUtils` class that throws a `RuntimeException` if the call does not return `VK_SUCCESS`.
 
 ```java
-public class VkUtils {
+public class VulkanUtils {
     ...
     public static void vkCheck(int err, String errMsg) {
         if (err != VK_SUCCESS) {
@@ -596,11 +596,11 @@ public class Render {
 We have added a new configuration variable to control if validation should be used or not:
 
 ```java
-private EngCfg() {
+private EngineProperties() {
 ...
     private boolean validate;
 
-    private EngCfg() {
+    private EngineProperties() {
         ...
             validate = Boolean.parseBoolean(props.getOrDefault("vkValidate", false).toString());
         ...

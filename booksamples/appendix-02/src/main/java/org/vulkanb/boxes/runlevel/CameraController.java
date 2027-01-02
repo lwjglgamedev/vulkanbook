@@ -1,6 +1,6 @@
 package org.vulkanb.boxes.runlevel;
 
-import org.joml2.Float2;
+import org.joml.Vector2f;
 import org.vulkanb.eng.EngCtx;
 import org.vulkanb.eng.scene.Camera;
 import org.vulkanb.eng.wnd.*;
@@ -29,9 +29,9 @@ public class CameraController {
 
         MouseInput mouseInput = engCtx.window().getMouseInput();
         if (mouseInput.isRightButtonPressed()) {
-            Float2 displVec = mouseInput.getDeltaPos();
-            camera.addRotation((float) Math.toRadians(-displVec.x() * MOUSE_SENSITIVITY),
-                    (float) Math.toRadians(-displVec.y() * MOUSE_SENSITIVITY));
+            Vector2f displVec = mouseInput.getDeltaPos();
+            camera.addRotation((float) Math.toRadians(-displVec.x * MOUSE_SENSITIVITY),
+                    (float) Math.toRadians(-displVec.y * MOUSE_SENSITIVITY));
         }
     }
 }
