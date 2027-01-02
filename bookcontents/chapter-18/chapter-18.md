@@ -1,24 +1,23 @@
 # Chapter 18 - Buffer Device Address (BDA)
 
-In this chapter we will use Buffer device address, which will allow us to refer to buffer virtual addresses in shaders instead of using descriptor sets. This is very convenient
-to use a bind-less approach where we will access data  as pointers, and will simplify the code a lot. The drawback is that any miss-use in setting the addresses may cause the GPU to crash.
+In this chapter we will use Buffer device address, which will allow us to refer to buffer virtual addresses in shaders instead of using
+descriptor sets. This is very convenient to use a bind-less approach where we will access data  as pointers, and will simplify the code a
+lot. The drawback is that any miss-use in setting the addresses may cause the GPU to crash.
 
-You can find the complete source code for this chapter [here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-18).
-
+You can find the complete source code for this chapter
+[here](https://github.com/lwjglgamedev/vulkanbook/tree/master/booksamples/chapter-18).
 
 ## Enable BDA
 
-First we need to enable Buffer Device Address (BDA) feature in the `Device` class. Since we will be passing pointers to the shaders, which are 8 bytes long, we need also to enable `int64` feature. We also enable `multiview` (from the Vulkan 1.1 feature chain) for the shadow cascade rendering introduced in Chapter 16:
+First we need to enable Buffer Device Address (BDA) feature in the `Device` class. Since we will be passing pointers to the shaders, which
+are 8 bytes long, we need also to enable `int64` feature. We need also enable `multiview` (from the Vulkan 1.1 feature chain). This feature
+was already enabled in Chapter 16:
 
 ```java
 public class Device {
     ...
     public Device(PhysDevice physDevice) {
         ...
-            var features11 = VkPhysicalDeviceVulkan11Features.calloc(stack)
-                    .sType$Default()
-                    .multiview(true);
-
             var features12 = VkPhysicalDeviceVulkan12Features.calloc(stack)
                     .sType$Default()
                     .bufferDeviceAddress(true)
@@ -35,8 +34,8 @@ public class Device {
 }
 ```
 
-In order to get a device address from a buffer we need to use the `VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT` flag, in the `bufferUsage` constructor parameter. If a Vulkan
-buffer is created with that flag, we can store the address in a class attribute:
+In order to get a device address from a buffer we need to use the `VK_BUFFER_USAGE_SHADER_DEVICE_ADDRESS_BIT` flag, in the `bufferUsage`
+constructor parameter. If a Vulkan buffer is created with that flag, we can store the address in a class attribute:
 
 ```java
 public class VkBuffer {
@@ -54,8 +53,8 @@ public class VkBuffer {
 }
 ```
 
-The method to get the buffer device address is defined in the `VkUtils` class, which also defines a constant to define the size of bytes of buffer memory addresses (8 bytes).
-To get the address we just call the `vkGetBufferDeviceAddress` over a buffer handle:
+The method to get the buffer device address is defined in the `VkUtils` class, which also defines a constant to define the size of bytes of
+buffer memory addresses (8 bytes). To get the address we just call the `vkGetBufferDeviceAddress` over a buffer handle:
 
 ```java
 public class VkUtils {
@@ -76,7 +75,8 @@ public class VkUtils {
 }
 ```
 
-Back to the `VkBuffer` we will provide a *getter* that will return the address. If the buffer has not been created with the proper flag, it will raise an exception:
+Back to the `VkBuffer` we will provide a *getter* that will return the address. If the buffer has not been created with the proper flag, it
+will raise an exception:
 
 ```java
 public class VkBuffer {
@@ -91,8 +91,8 @@ public class VkBuffer {
 }
 ```
 
-Since we are allocating memory with [VMA](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator), we need to enable that feature in VMA allocator using the
-`VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT` flag:
+Since we are allocating memory with [VMA](https://github.com/GPUOpen-LibrariesAndSDKs/VulkanMemoryAllocator), we need to enable that feature
+in VMA allocator using the `VMA_ALLOCATOR_CREATE_BUFFER_DEVICE_ADDRESS_BIT` flag:
 
 ```java
 public class MemAlloc {
@@ -109,9 +109,9 @@ public class MemAlloc {
 
 ## Scene render changes
 
-Now we are ready to start using BDAs in our render stages, let's start with the scene render one. In order to understand the changes that need to be done, we will examine
-first the vertex shader. This will help us to understand how BDA works from the GPU side and the changes that are required in the Java Code. The vertex shader (`scn_vtx.glsl`)
-starts like this:
+Now we are ready to start using BDAs in our render stages, let's start with the scene render one. In order to understand the changes that
+need to be done, we will examine first the vertex shader. This will help us to understand how BDA works from the GPU side and the changes
+that are required in the Java Code. The vertex shader (`scn_vtx.glsl`) starts like this:
 
 ```glsl
 #version 450
@@ -120,8 +120,8 @@ starts like this:
 #extension GL_EXT_scalar_block_layout: require
 ...
 ```
-We first use several extensions required to use buffer addresses and to use scalar layouts for them. The next part is quite similar to the ones used before. We just define
-output values and the uniforms we will use to store projection and view matrices.
+We first use several extensions required to use buffer addresses and to use scalar layouts for them. The next part is quite similar to the
+ones used before. We just define output values and the uniforms we will use to store projection and view matrices.
 
 ```glsl
 ...
@@ -140,8 +140,8 @@ layout(set = 1, binding = 0) uniform ViewUniform {
 ...
 ```
 
-You may have noticed that we do not define the structure of vertex input attributes. We will not need that. Vertices information will be passed to the shader as a buffer
-reference (like a pointer). We can define the internal structure if that buffer as a GLS struct, like this:
+You may have noticed that we do not define the structure of vertex input attributes. We will not need that. Vertices information will be
+passed to the shader as a buffer reference (like a pointer). We can define the internal structure if that buffer as a GLS struct, like this:
 
 ```glsl
 ...
@@ -167,7 +167,8 @@ We define two buffer references:
 - VertexBuffer, which will contain vertices data.
 - IndexBuffer, which will contain the indices to be drawn.
 
-For the `VertexBuffer` we define a `Vertex` structure which defines how the data is organized in the buffer reference. The code continues like this:
+For the `VertexBuffer` we define a `Vertex` structure which defines how the data is organized in the buffer reference. The code continues
+like this:
 
 ```glsl
 ...
@@ -198,11 +199,13 @@ void main()
 }
 ```
 
-In the push constants, in addition to the model matrix, we are passing the addresses of the vertices and indices buffers. We can access those buffers, and access the 
-specific index by using the `gl_VertexIndex` built-in variable. This variable will contain  the index of the current vertex being processed by the vertex shader. With that
-value, we can get the specific vertex associated to that index and process vertices data as in previous examples.
+In the push constants, in addition to the model matrix, we are passing the addresses of the vertices and indices buffers. We can access
+those buffers, and access the specific index by using the `gl_VertexIndex` built-in variable. This variable will contain  the index of the
+current vertex being processed by the vertex shader. With that value, we can get the specific vertex associated to that index and process
+vertices data as in previous examples.
 
-Since we have modified vertex push constants, we need to update the offset associated to the push constants data used in the fragment shader (`scn_frg.glsl`):
+Since we have modified vertex push constants, we need to update the offset associated to the push constants data used in the fragment shader
+(`scn_frg.glsl`):
 
 ```glsl
 ...
@@ -238,10 +241,11 @@ public class ScnRender {
 }
 ```
 
-The size of the push constants has been changed, therefore we need to update the `PUSH_CONSTANTS_SIZE` constant and the size and offset associated to the push constants
-used in vertex and fragment shader. We do not need now to define the structure of the vertices information when creating the pipeline, this is already defined in the
-vertex shader (through the `Vertex` struct). Therefore, we will use the class `EmptyVtxBuffStruct` to model an empty place holder. Therefore, the `VtxBuffStruct` will
-no longer be required. The biggest change, however, is in the `renderEntities` method, which is now defined like this:
+The size of the push constants has been changed, therefore we need to update the `PUSH_CONSTANTS_SIZE` constant and the size and offset
+associated to the push constants used in vertex and fragment shader. We do not need now to define the structure of the vertices information
+when creating the pipeline, this is already defined in the vertex shader (through the `Vertex` struct). Therefore, we will use the class
+`EmptyVtxBuffStruct` to model an empty place holder. Therefore, the `VtxBuffStruct` will no longer be required. The biggest change, however,
+is in the `renderEntities` method, which is now defined like this:
 
 ```java
 public class ScnRender {
@@ -280,8 +284,9 @@ public class ScnRender {
 }
 ```
 
-As you can see there are no calls to `vkCmdBindVertexBuffers` and `vkCmdBindIndexBuffer` functions. Drawing is triggered by calling `vkCmdDraw` instead of calling
-`vkCmdDrawIndexed`. The `setPushConstants` needs also to be updated to pass the addresses of the buffers as push constants, instead of relying on binding them:
+As you can see there are no calls to `vkCmdBindVertexBuffers` and `vkCmdBindIndexBuffer` functions. Drawing is triggered by calling
+`vkCmdDraw` instead of calling `vkCmdDrawIndexed`. The `setPushConstants` needs also to be updated to pass the addresses of the buffers as
+push constants, instead of relying on binding them:
 
 ```java
 public class ScnRender {
@@ -300,7 +305,8 @@ public class ScnRender {
 
 ## Shadow render changes
 
-Changes in the shadow render stage are quite similar. We need to update the vertex shader (`shadow_vtx.glsl`) to use buffer references, while keeping the multiview projection set up in Chapter 16:
+Changes in the shadow render stage are quite similar. We need to update the vertex shader (`shadow_vtx.glsl`) to use buffer references,
+while keeping the multiview projection set up in Chapter 16:
 
 ```glsl
 #version 450
@@ -563,11 +569,13 @@ We will pass the addresses of the following buffers as push constants:
 - The size of the vertex buffer (`srcBuffFloatSize`).
 
 
-You may have noticed that we first check if we are accessing indices above the size of the vertices buffer (`srcBuffFloatSize`). This is very important when using
-BDA to prevent crashing the GPU by accessing illegal addresses. The rest of the code is quite similar, instead of relying in storage buffers, we access them through
-their references. 
+You may have noticed that we first check if we are accessing indices above the size of the vertices buffer (`srcBuffFloatSize`). This is
+very important when using BDA to prevent crashing the GPU by accessing illegal addresses. The rest of the code is quite similar, instead of
+relying in storage buffers, we access them through their references. 
 
-All these changes will simplify a lot the `AnimRender` class, since we do not need to create descriptor sets for all the potential buffer combinations per animated model and animated frames. We will need to create a buffer for push constants and properly set the push constants size when creating the pipeline:
+All these changes will simplify a lot the `AnimRender` class, since we do not need to create descriptor sets for all the potential buffer
+combinations per animated model and animated frames. We will need to create a buffer for push constants and properly set the push constants
+size when creating the pipeline:
 
 ```java
 public class AnimRender {
@@ -702,8 +710,8 @@ public class AnimRender {
 
 ## Final changes
 
-We still have one important change to apply, all the buffers that are passed as references need to be created with the `VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT` flag.
-This affects the `ModelsCache` class:
+We still have one important change to apply, all the buffers that are passed as references need to be created with the
+`VMA_ALLOCATION_CREATE_DEDICATED_MEMORY_BIT` flag. This affects the `ModelsCache` class:
 
 ```java
 public class ModelsCache {
@@ -794,7 +802,7 @@ public class Render {
 }
 ```
 
-And that's all! I hope you will appreciate how these changes simplify code. By getting rid of descriptor sets (or at least some of them) we already have an almost
-bind-less render.
+And that's all! I hope you will appreciate how these changes simplify code. By getting rid of descriptor sets (or at least some of them) we
+already have an almost bind-less render.
 
 [Next chapter](../chapter-19/chapter-19.md)
