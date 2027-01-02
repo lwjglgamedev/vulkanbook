@@ -161,7 +161,7 @@ public class ModelGenerator {
                                                      Node rootNode, Float4x4 globalInverseTransformation) {
         List<Animation> animations = new ArrayList<>();
 
-        int maxJointsMatricesLists = EngCfg.getInstance().getMaxJointsMatricesLists();
+        int numJoints = Math.max(1, boneList.size());
         // Process all animations
         int numAnimations = aiScene.mNumAnimations();
         PointerBuffer aiAnimations = aiScene.mAnimations();
@@ -174,7 +174,7 @@ public class ModelGenerator {
             animations.add(animation);
 
             for (int j = 0; j < maxFrames; j++) {
-                Float4x4[] jointMatrices = new Float4x4[maxJointsMatricesLists];
+                Float4x4[] jointMatrices = new Float4x4[numJoints];
                 Arrays.fill(jointMatrices, IDENTITY_MATRIX);
                 AnimatedFrame animatedFrame = new AnimatedFrame(jointMatrices);
                 buildFrameMatrices(aiAnimation, boneList, animatedFrame, j, rootNode,
@@ -211,9 +211,16 @@ public class ModelGenerator {
         PointerBuffer aiBones = aiMesh.mBones();
         for (int i = 0; i < numBones; i++) {
             AIBone aiBone = AIBone.create(aiBones.get(i));
-            int id = boneList.size();
-            Bone bone = new Bone(id, aiBone.mName().dataString(), toMatrix(aiBone.mOffsetMatrix()));
-            boneList.add(bone);
+            String name = aiBone.mName().dataString();
+            Float4x4 offset = toMatrix(aiBone.mOffsetMatrix());
+            Bone bone = boneList.stream()
+                    .filter(b -> b.boneName().equals(name) && b.offsetMatrix().equals(offset))
+                    .findFirst()
+                    .orElse(null);
+            if (bone == null) {
+                bone = new Bone(boneList.size(), name, offset);
+                boneList.add(bone);
+            }
             int numWeights = aiBone.mNumWeights();
             AIVertexWeight.Buffer aiWeights = aiBone.mWeights();
             for (int j = 0; j < numWeights; j++) {

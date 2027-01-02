@@ -165,9 +165,16 @@ public class ModelGenerator {
         PointerBuffer aiBones = aiMesh.mBones();
         for (int i = 0; i < numBones; i++) {
             AIBone aiBone = AIBone.create(aiBones.get(i));
-            int id = boneList.size();
-            Bone bone = new Bone(id, aiBone.mName().dataString(), toMatrix(aiBone.mOffsetMatrix()));
-            boneList.add(bone);
+            String name = aiBone.mName().dataString();
+            Float4x4 offset = toMatrix(aiBone.mOffsetMatrix());
+            Bone bone = boneList.stream()
+                    .filter(b -> b.boneName().equals(name) && b.offsetMatrix().equals(offset))
+                    .findFirst()
+                    .orElse(null);
+            if (bone == null) {
+                bone = new Bone(boneList.size(), name, offset);
+                boneList.add(bone);
+            }
             int numWeights = aiBone.mNumWeights();
             AIVertexWeight.Buffer aiWeights = aiBone.mWeights();
             for (int j = 0; j < numWeights; j++) {
@@ -204,9 +211,10 @@ public class ModelGenerator {
     ...
 }
 ```
-In that `processBones` method, we first construct a list of bones. Each bone will have an identifier which will be used later on to relate
-them to the weights to be applied for each vertex. That information is stored in the record `AnimMeshData`. The `Bone` and `VertexWeight`
-data are defined like this:
+In that `processBones` method, we construct the list of bones. Because the same bone (same name and offset matrix) can be referenced by
+different meshes, we first look it up in `boneList` and only create a new entry when it is not already present. Each bone will have an
+identifier which will be used later on to relate it to the weights to be applied for each vertex. That information is stored in the record
+`AnimMeshData`. The `Bone` and `VertexWeight` data are defined like this:
 
 ```java
 package org.vulkanb.eng.model;
@@ -301,7 +309,7 @@ public class ModelGenerator {
                                                      Node rootNode, Float4x4 globalInverseTransformation) {
         List<Animation> animations = new ArrayList<>();
 
-        int maxJointsMatricesLists = EngCfg.getInstance().getMaxJointsMatricesLists();
+        int numJoints = Math.max(1, boneList.size());
         // Process all animations
         int numAnimations = aiScene.mNumAnimations();
         PointerBuffer aiAnimations = aiScene.mAnimations();
@@ -314,7 +322,7 @@ public class ModelGenerator {
             animations.add(animation);
 
             for (int j = 0; j < maxFrames; j++) {
-                Float4x4[] jointMatrices = new Float4x4[maxJointsMatricesLists];
+                Float4x4[] jointMatrices = new Float4x4[numJoints];
                 Arrays.fill(jointMatrices, IDENTITY_MATRIX);
                 AnimatedFrame animatedFrame = new AnimatedFrame(jointMatrices);
                 buildFrameMatrices(aiAnimation, boneList, animatedFrame, j, rootNode,
@@ -505,24 +513,11 @@ public class ModelGenerator {
 }
 ```
 
-We needed to add a new configuration property in the `EngCfg` class to define the maximum number of joint matrices lists, here are the
-changes:
+In `EngCfg` we define a constant for the maximum number of weights that can affect a single vertex:
 
 ```java
 public class EngCfg {
     public static final int MAX_WEIGHTS = 4;
-    ...
-    private int maxJointsMatricesLists;
-    ...
-    private EngCfg() {
-        ...
-            maxJointsMatricesLists = Integer.parseInt(props.getOrDefault("maxJointsMatricesLists", 100).toString());
-        ...
-    }
-    ...
-    public int getMaxJointsMatricesLists() {
-        return maxJointsMatricesLists;
-    }
     ...
 }
 ```
