@@ -71,15 +71,18 @@ void main()
 
     vec3 inPos    = vertex.inPos;
     vec4 worldPos = modelMatrix * vec4(inPos, 1);
-    mat3 mModel   = mat3(push_constants.modelMatrix);
+    mat3 mModel   = mat3(modelMatrix);
     mat3 mNormal  = transpose(inverse(mModel));
 
     outPos         = worldPos;
     outNormal      = normalize(mNormal * vertex.inNormal);
     outTangent     = normalize(mModel * vertex.inTangent);
     outBitangent   = normalize(mModel * vertex.inBitangent);
+    outBitangent   = normalize(mModel * vertex.inBitangent);
     outTextCoords  = vertex.inTextCoords;
     outMaterialIdx = instanceData.materialIdx;
 
     gl_Position   = projUniform.matrix * viewUniform.matrix * worldPos;
+
+
 }
