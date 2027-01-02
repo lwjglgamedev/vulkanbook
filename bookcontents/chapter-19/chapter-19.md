@@ -67,7 +67,7 @@ The following figure shows the structures involved.
 We need to enable two features in the `Device` class:
 
 - `multiDrawIndirect`: Since we will be using draw indirect capability.
-- `drawIndirectFirstInstance`: When using draw indirect, we need to set up a proper instance ID for each of the involved draw call. We will
+- `drawIndirectFirstInstance`: When using draw indirect, we need to set up a proper instance ID for each of the involved draw calls. We will
 do it through the `firstInstance` attribute of the `VkDrawIndirectCommand` structure. We need to enable this for this to work.
 
 Changes in the `Device` class are like this (note that `multiview` is enabled through the Vulkan 1.1 features structure, not directly on
@@ -215,11 +215,11 @@ The buffers that we will use are:
 You may have noticed that we use array of buffers, we will have separate buffer instances per frame in flight. We then can update the
 contents of the buffers associated to current frame while the ones associated to a previous frame, which may still be in use, can be safely
 accessed by the GPU. We will be upsizing the buffers if we need more space. We will never shrink the buffers if the data to be used
-requires less space to avoid buffer recreation calls. This is why we need to keep track of the number of indirect command buffers to be
+requires less space to avoid buffer recreation calls. This is why we need to keep track of the number of indirect commands to be
 submitted, which is stored, per frame in flight, in the `drawCounts` array. We simply cannot use the size of the buffers stored in
 `buffIndirectDrawCmds`, since their size may be higher than the actual number of commands to be drawn.
 
-We will create a method named `createOrUpdateBuffers` which will be responsible of initializing the buffers in the array according to the
+We will create a method named `createOrUpdateBuffers` which will be responsible for initializing the buffers in the array according to the
 number of commands, entities or instances:
 
 ```java
@@ -275,7 +275,7 @@ public class GlobalBuffers {
         return buffInstanceData[currentFrame].getAddress();
     }
 
-    public long getAddrBufModeMatrices(int currentFrame) {
+    public long getAddrBufModelMatrices(int currentFrame) {
         return buffModelMatrices[currentFrame].getAddress();
     }
 
@@ -456,7 +456,7 @@ take care of selecting the proper vertices buffer that will hold the results of 
 
 ## Scene render changes
 
-In order to properly understand why we are doing the changes in this way, we will now see how do we use all of these structures when
+In order to properly understand why we are doing the changes in this way, we will now see how we use all of these structures when
 rendering the scene. We will see first the changes in the scene vertex shader (`scn_vtx.glsl`):
 
 ```glsl
@@ -638,7 +638,7 @@ void main()
 }
 ```
 
-Now it is turn to review the changes in the `ScnRender` class:
+Now it is time to review the changes in the `ScnRender` class:
 
 ```java
 public class ScnRender {
@@ -670,7 +670,7 @@ public class ScnRender {
         int offset = 0;
         pushConstBuff.putLong(offset, globalBuffers.getAddrBufInstanceData(currentFrame));
         offset += VkUtils.PTR_SIZE;
-        pushConstBuff.putLong(offset, globalBuffers.getAddrBufModeMatrices(currentFrame));
+        pushConstBuff.putLong(offset, globalBuffers.getAddrBufModelMatrices(currentFrame));
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0, pushConstBuff);
     }
 }
@@ -791,7 +791,7 @@ public class ShadowRender {
         int offset = 0;
         pushConstBuff.putLong(offset, globalBuffers.getAddrBufInstanceData(currentFrame));
         offset += VkUtils.PTR_SIZE;
-        pushConstBuff.putLong(offset, globalBuffers.getAddrBufModeMatrices(currentFrame));
+        pushConstBuff.putLong(offset, globalBuffers.getAddrBufModelMatrices(currentFrame));
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0, pushConstBuff);
     }
     ...
@@ -897,7 +897,7 @@ public class Render {
 
 With all these changes we have BDA plus indirect drawing. If you want to even create a more performant code, you could use a single buffer
 to hold vertices buffers for all the meshes of all the models. you will just need to update the offset fields when filling up the indirect
-command buffer. Depending if you use indexed render or not that offset would refer to the indices buffer or the vertices one (taking care of
-adapting indices to the fact that all the vertices are now in a single structure).
+command buffer. Depending on whether you use indexed render or not that offset would refer to the indices buffer or the vertices one (taking
+care of adapting indices to the fact that all the vertices are now in a single structure).
 
 [Next chapter](../chapter-20/chapter-20.md)

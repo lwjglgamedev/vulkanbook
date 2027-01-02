@@ -260,7 +260,7 @@ public class ScnRender {
         int offset = 0;
         pushConstBuff.putLong(offset, globalBuffers.getAddrBufInstanceData(currentFrame));
         offset += VkUtils.PTR_SIZE;
-        pushConstBuff.putLong(offset, globalBuffers.getAddrBufModeMatrices(currentFrame));
+        pushConstBuff.putLong(offset, globalBuffers.getAddrBufModelMatrices(currentFrame));
         vkCmdPushConstants(cmdHandle, pipeline.getVkPipelineLayout(), VK_SHADER_STAGE_VERTEX_BIT, 0, pushConstBuff);
     }
 }

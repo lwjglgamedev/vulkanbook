@@ -75,7 +75,7 @@ public class GlobalBuffers {
         return buffInstanceData[currentFrame].getAddress();
     }
 
-    public long getAddrBufModeMatrices(int currentFrame) {
+    public long getAddrBufModelMatrices(int currentFrame) {
         return buffModelMatrices[currentFrame].getAddress();
     }
 
