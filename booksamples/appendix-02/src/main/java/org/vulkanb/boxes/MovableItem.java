@@ -68,6 +68,7 @@ public class MovableItem {
         }
         float inc = diffMillis * speed;
         Float3 entityPos = entity.getPosition();
+        var changed = false;
         switch (moveDir) {
             case LEFT -> {
                 float posX = entityPos.x() - inc;
@@ -77,6 +78,7 @@ public class MovableItem {
                     moveDir = MoveDir.NONE;
                 }
                 entity.setPosition(posX, entityPos.y(), entityPos.z());
+                changed = true;
             }
             case RIGHT -> {
                 float posX = entityPos.x() + inc;
@@ -86,6 +88,7 @@ public class MovableItem {
                     moveDir = MoveDir.NONE;
                 }
                 entity.setPosition(posX, entityPos.y(), entityPos.z());
+                changed = true;
             }
             case UP -> {
                 float posZ = entityPos.z() - inc;
@@ -95,6 +98,7 @@ public class MovableItem {
                     moveDir = MoveDir.NONE;
                 }
                 entity.setPosition(entityPos.x(), entityPos.y(), posZ);
+                changed = true;
             }
             case DOWN -> {
                 float posZ = entityPos.z() + inc;
@@ -104,7 +108,11 @@ public class MovableItem {
                     moveDir = MoveDir.NONE;
                 }
                 entity.setPosition(entityPos.x(), entityPos.y(), posZ);
+                changed = true;
             }
+        }
+        if (changed) {
+            entity.updateModelMatrix();
         }
     }
 
