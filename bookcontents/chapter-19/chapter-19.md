@@ -1,10 +1,9 @@
 # Chapter 19 - Indirect Drawing
 
-Until this chapter, we have rendered the models by submitting one draw command for each of the meshes they are composed. In this chapter, we
-will start our way to a more efficient way of rendering. This type of rendering does not receive a bunch of draw commands to draw the
-scene, instead they rely on indirect drawing commands.
-Indirect draw commands are, in essence, draw commands stored in a buffer that obtain the parameters required to perform the operation from
-a set of global buffers. This is a more efficient way of drawing because:
+Until this chapter, we have rendered the models by submitting one draw command for each of the meshes they are composed of. In this
+chapter, we will start our way to a more efficient way of rendering. This type of rendering does not receive a bunch of draw commands to
+draw the scene, instead they rely on indirect drawing commands. Indirect draw commands are, in essence, draw commands stored in a buffer
+that obtain the parameters required to perform the operation from a set of global buffers. This is a more efficient way of drawing because:
 
 - We need just to record a single draw call.
 - We can perform in-GPU operations, such as culling, that will operate over the buffer that stores the drawing parameters through compute
@@ -212,7 +211,7 @@ The buffers that we will use are:
 - `buffInstanceData`: This will hold instance data (model matrix index, material index and the addresses for the vertex and index buffers).
 - `buffModelMatrices`: This will hold model matrices for the entities.
 
-You may have noticed that we use array of buffers, we will have separate buffer instances per frame in flight. We then can update the
+You may have noticed that we use array sof buffers, we will have separate buffer instances per frame in flight. We then can update the
 contents of the buffers associated to current frame while the ones associated to a previous frame, which may still be in use, can be safely
 accessed by the GPU. We will be upsizing the buffers if we need more space. We will never shrink the buffers if the data to be used
 requires less space to avoid buffer recreation calls. This is why we need to keep track of the number of indirect commands to be
@@ -290,15 +289,23 @@ public class GlobalBuffers {
 }
 ```
 
-Prior to render each frame, we need to populate the buffers, by calling the `update` method which is defined like this:
+Before rendering each frame, we need to populate the buffers, by calling the `update` method which is defined like this:
 
 ```java
 public class GlobalBuffers {
     ...
     public void update(VkCtx vkCtx, Scene scene, ModelsCache modelsCache, AnimationsCache animationsCache,
                        MaterialsCache materialsCache, int frame) {
-        try (var stack = MemoryStack.stackPush()) {
-            Map<String, List<Entity>> entitiesMap = scene.getEntities();
+        Map<String, List<Entity>> entitiesMap = scene.getEntities();
+
+        int numCommands = 0;
+        for (var entry : entitiesMap.entrySet()) {
+            VulkanModel model = modelsCache.getModel(entry.getKey());
+            int numMeshes = model.getVulkanMeshList().size();
+            numCommands += model.hasAnimations() ? numMeshes * entry.getValue().size() : numMeshes;
+        }
+
+        try (var commands = VkDrawIndirectCommand.calloc(Math.max(1, numCommands))) {
             var indCommandList = new ArrayList<VkDrawIndirectCommand>();
 
             int baseEntityIdx = 0;
@@ -313,8 +320,7 @@ public class GlobalBuffers {
                     for (int i = 0; i < numMeshes; i++) {
                         for (int j = 0; j < numEntities; j++) {
                             var vulkanMesh = vulkanMeshList.get(i);
-
-                            var indCommand = VkDrawIndirectCommand.calloc(stack)
+                            var indCommand = commands.get(indCommandList.size())
                                     .vertexCount(vulkanMesh.numIndices())
                                     .instanceCount(1)
                                     .firstVertex(0)
@@ -327,7 +333,7 @@ public class GlobalBuffers {
                 } else {
                     for (int j = 0; j < numMeshes; j++) {
                         var vulkanMesh = vulkanMeshList.get(j);
-                        var indCommand = VkDrawIndirectCommand.calloc(stack)
+                        var indCommand = commands.get(indCommandList.size())
                                 .vertexCount(vulkanMesh.numIndices())
                                 .instanceCount(numEntities)
                                 .firstVertex(0)
@@ -350,26 +356,28 @@ public class GlobalBuffers {
 ```
 
 Let's dissect the method:
-- We first iterate over the models and their associated entities.
+- We first iterate over the models and their associated entities to count how many indirect commands we will need (one per mesh per entity
+for animated models, one per mesh for non animated ones) and allocate that many `VkDrawIndirectCommand` structures.
 - We get the meshes associated to the model.
 - If the model is animated, we need to create an indirect command for each of the entities and meshes, no instanced render will be used.
-This is why we create always the commands with `instanceCount` equal to `1`. We need to properly set the `firstInstance` value. In this
-case, for  each mesh of the entity we just increase the value with one. Later on, in the shaders we will use the built in variable
+This is why we always create the commands with `instanceCount` equal to `1`. We need to properly set the `firstInstance` value. In this
+case, for each mesh of the entity we just increase the value with one. Later on, in the shaders we will use the built in variable
 `gl_InstanceIndex`, which will help us to navigate through the `buffInstanceData` data. In each mesh that we will process for animated
 models for each entity the `gl_InstanceIndex` will be equal to the value set in the `firstInstance` field.
 - For non animated models, we will just create one `VkDrawIndirectCommand` per mesh, setting the `instanceCount` to the number of entities
 associated to the model. In this case we increment the `firstInstance` field by the number of entities. Imagine we are processing `Mesh 1`
 from the examples above. We will create just one `VkDrawIndirectCommand` structure, setting the `instanceCount` field to `2` (since
 `Entity A` and `Entity B` are associated to the same model). When processing the vertices of `Mesh 1` for `Entity A`, which we assume will
-be the first instance, the `gl_InstanceIndex` will have the value of the `firstInstance` field, that is `0`. When processing the  vertices
+be the first instance, the `gl_InstanceIndex` will have the value of the `firstInstance` field, that is `0`. When processing the vertices
 of `Mesh 1` for `Entity B`, which we assume will be the second instance, `gl_InstanceIndex` will have the value of the `firstInstance` field
 plus `1`, that is `1`. Now, for `Mesh 2`, when we create the `VkDrawIndirectCommand` we will set up the `firstInstance` to `2`. When
 processing the vertices of `Mesh 2` for `Entity A` the `gl_InstanceIndex` will have the value of the `firstInstance` field, that is `2`.
-When processing the  vertices of `Mesh 2` for `Entity B` `gl_InstanceIndex` will have the value of the `firstInstance` field plus `1`, that
+When processing the vertices of `Mesh 2` for `Entity B` `gl_InstanceIndex` will have the value of the `firstInstance` field plus `1`, that
 is `3`. You can see how this goes.
-- After we have properly created the list of `VkDrawIndirectCommand` structures, we call to the `createOrUpdateBuffers` to properly size the
-buffers and after that we call the `updateCmdIndirectCommands` to dump the list of `VkDrawIndirectCommand` structures into the proper buffer
-and the `updateInstanceData` to populate the `buffInstanceData` and the `buffModelMatrices` buffers.
+- After we have properly created the list of `VkDrawIndirectCommand` structures, we call `createOrUpdateBuffers` to properly size the
+buffers using the number of commands and the number of instance data entries (`numInstanceData`, which tracks the same increments as
+`firstInstance`). After that we call the `updateCmdIndirectCommands` to dump the list of `VkDrawIndirectCommand` structures into the proper
+buffer and the `updateInstanceData` to populate the `buffInstanceData` and the `buffModelMatrices` buffers.
 
 The `updateCmdIndirectCommands` method is defined like this:
 
@@ -549,7 +557,7 @@ void main()
 
 First we need to pass the material index to the fragment shader as an output variable (`outMaterialIdx`), since it will not be available
 through push constants. We use the `flat` modifier since we do not want to perform any kind of interpolation. Push constants now just define
-addresses for the instances buffer (the one we defined in the `GlobalBuffers` class as `buffInstanceData`) and the buffer that hold models
+addresses for the instances buffer (the one we defined in the `GlobalBuffers` class as `buffInstanceData`) and the buffer that holds models
 matrices. The `InstancesDataBuffer` just defines the data explained above, the model matrix index, the material index and the addresses of
 the vertices and indices buffers. In order to access the proper element in that buffer, we just use the `gl_InstanceIndex` built in variable
 as explained previously. The rest of the code is quite similar, once we get the proper references, we process the vertices in the same way.
@@ -864,7 +872,7 @@ public class AnimRender {
 }
 ```
 
-Finally, the `Render` class needs also to be updated to adapt to the changes in the signatures on some of the classes it uses and the need
+Finally, the `Render` class also needs to be updated to adapt to the changes in the signatures on some of the classes it uses and the need
 to instantiate a  `GlobalBuffers` instance:
 
 ```java
@@ -895,8 +903,8 @@ public class Render {
 }
 ```
 
-With all these changes we have BDA plus indirect drawing. If you want to even create a more performant code, you could use a single buffer
-to hold vertices buffers for all the meshes of all the models. you will just need to update the offset fields when filling up the indirect
+With all these changes we have BDA plus indirect drawing. If you want to create even more performant code, you could use a single buffer
+to hold vertices buffers for all the meshes of all the models. You will just need to update the offset fields when filling up the indirect
 command buffer. Depending on whether you use indexed render or not that offset would refer to the indices buffer or the vertices one (taking
 care of adapting indices to the fact that all the vertices are now in a single structure).
 
