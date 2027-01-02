@@ -430,6 +430,9 @@ public class GuiRender {
             ImVec4 imVec4 = new ImVec4();
             VkRect2D.Buffer rect = VkRect2D.calloc(1, stack);
             ImDrawData imDrawData = ImGui.getDrawData();
+            if (imDrawData.ptr == 0) {
+                return;
+            }
             int numCmdLists = imDrawData.getCmdListsCount();
             int offsetIdx = 0;
             int offsetVtx = 0;

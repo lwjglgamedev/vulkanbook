@@ -30,9 +30,9 @@ public class LightsController {
     public void input(EngCtx engCtx) {
         float angleInc = 0.0f;
         KeyboardInput ki = engCtx.window().getKeyboardInput();
-        if (ki.keyPressed(GLFW_KEY_LEFT_CONTROL)) {
+        if (ki.keyPressed(GLFW_KEY_J)) {
             angleInc -= 0.5f;
-        } else if (ki.keyPressed(GLFW_KEY_RIGHT_CONTROL)) {
+        } else if (ki.keyPressed(GLFW_KEY_K)) {
             angleInc += 0.5f;
         }
         lightAngle += angleInc;
@@ -46,7 +46,7 @@ public class LightsController {
 
     private void updateDirectionalLight() {
         float zValue = (float) Math.cos(Math.toRadians(lightAngle));
-        float yValue = (float) Math.sin(Math.toRadians(lightAngle));
+        float yValue = -(float) Math.sin(Math.toRadians(lightAngle));
         Float3 lightDirection = new Float3(0, yValue, zValue).normalize();
         directionalLight.setPosition(lightDirection);
     }
