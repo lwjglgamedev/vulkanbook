@@ -29,7 +29,7 @@ public class Engine {
         render.init(engCtx, initData);
         executor = Executors.newFixedThreadPool(WORKER_COUNT);
         renderTask = () -> {
-            render.render(engCtx, currentUpdateFrame);
+            render.render(engCtx, currentRenderFrame);
             phaser.arriveAndDeregister();
             return null;
         };

@@ -37,7 +37,7 @@ public class Engine {
         ...
         executor = Executors.newFixedThreadPool(EXECUTOR_THREADS);
         renderTask = () -> {
-            render.render(engCtx, currentUpdateFrame);
+            render.render(engCtx, currentRenderFrame);
             return null;
         };
         currentUpdateFrame = 1;
