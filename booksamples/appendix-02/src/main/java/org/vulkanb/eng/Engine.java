@@ -72,6 +72,7 @@ public class Engine {
                 updateTime = now;
                 deltaUpdate--;
             }
+            render.waitForFrame(currentUpdateFrame);
             render.updateGlobalBuffers(engCtx, currentUpdateFrame);
 
             if (!firstExec) {

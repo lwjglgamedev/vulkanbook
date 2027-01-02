@@ -64,8 +64,6 @@ public class Engine {
             long now = System.currentTimeMillis();
             deltaUpdate += (now - initialTime) / timeU;
 
-            var future = executor.submit(renderTask);
-
             window.pollEvents();
             gameLogic.input(engCtx, now - initialTime);
             window.resetInput();
@@ -76,6 +74,10 @@ public class Engine {
                 updateTime = now;
                 deltaUpdate--;
             }
+
+            var future = executor.submit(renderTask);
+
+            render.waitForFrame(currentUpdateFrame);
             render.updateGlobalBuffers(engCtx, currentUpdateFrame);
 
             waitTasks(future);

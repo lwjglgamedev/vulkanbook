@@ -30,11 +30,11 @@ public class Render {
     private final GlobalBuffers globalBuffers;
     private final Queue.GraphicsQueue graphQueue;
     private final GuiRender guiRender;
-    private final Semaphore[] presCompleteSemphs;
     private final LightRender lightRender;
     private final MaterialsCache materialsCache;
     private final ModelsCache modelsCache;
     private final PostRender postRender;
+    private final Semaphore[] presCompleteSemphs;
     private final Queue.PresentQueue presentQueue;
     private final Semaphore[] renderCompleteSemphs;
     private final ScnRender scnRender;
@@ -238,5 +238,9 @@ public class Render {
 
     private void waitForFence(int currentFrame) {
         fences[currentFrame].fenceWait(vkCtx);
+    }
+
+    public void waitForFrame(int frame) {
+        waitForFence(frame);
     }
 }
