@@ -46,7 +46,7 @@ public class GameLevel {
                                     new Float3(col, 0.0f, row));
                             scene.addEntity(playerEntity);
                             playerEntity.setEntityAnimation(new EntityAnimation(true, PlayerAnim.IDLE.getValue(), 0));
-                            playerEntity.getRotation().rotateY((float) Math.toRadians(90.0f));
+                            playerEntity.setRotation(playerEntity.getRotation().rotateY((float) Math.toRadians(90.0f)));
                             playerEntity.updateModelMatrix();
                             movableItems.add(new MovableItem(MovableItem.MovableItemType.PLAYER, playerEntity, col, row));
                         }
